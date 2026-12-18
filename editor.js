@@ -205,7 +205,7 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
 function drawSheets(){const g=$('#xboards');if(!g)return;const S=allSheets(),many=S.length>1,k=1/V.z,fill=gridOn?'url(#mmgrid)':(doc.theme.paper||'#fff');
  g.innerHTML=(doc.sheets||[]).map(q=>`<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="${fill}" style="filter:drop-shadow(0 1px 3px rgba(0,0,0,.18))"/>`).join('')+(many?S.map(q=>{const full=`${q.name} · ${r2(q.w)}×${r2(q.h)} mm`,max=Math.max(3,Math.floor(q.w*V.z/6.4)),t=full.length<=max?full:q.name.length<=max?q.name:q.name.slice(0,Math.max(1,max-1))+'…';return`<text x="${q.x}" y="${q.y-6*k}" font-size="${11*k}" font-family="Geist, system-ui, sans-serif" fill="#71717a"><title>${esc(full)}</title>${esc(t)}</text>`}).join(''):'')}
 const gridDef=()=>`<pattern id="mmgrid" patternUnits="userSpaceOnUse" width="5" height="5"><rect width="5" height="5" fill="${esc(doc.theme.paper||'#fff')}"/><path d="M5 0V5H0" fill="none" stroke="#dbe8f5" stroke-width="${r2(1/V.z)}"/></pattern>`;
-function applyView(){world.setAttribute('transform',`matrix(${V.z} 0 0 ${V.z} ${V.tx} ${V.ty})`);$('#z-pct').textContent=Math.round(V.z/3.7795*100)+'%';const g=$('#mmgrid path');if(g)g.setAttribute('stroke-width',r2(1/V.z));if((doc.sheets||[]).length)drawSheets();drawPG();drawOverlay();drawRulers()}
+function applyView(){world.setAttribute('transform',`matrix(${V.z} 0 0 ${V.z} ${V.tx} ${V.ty})`);if(VSN.s!=='held')requestAnimationFrame(applySeat);$('#z-pct').textContent=Math.round(V.z/3.7795*100)+'%';const g=$('#mmgrid path');if(g)g.setAttribute('stroke-width',r2(1/V.z));if((doc.sheets||[]).length)drawSheets();drawPG();drawOverlay();drawRulers()}
 let guides=[],hoverId=null;
 function drawOverlay(){const k=1/V.z;let s='';
  FIND.forEach((f,id)=>{const e=byId(id);if(!e||e.hidden)return;const a=aabb(e),gt=f.some(x=>x.gate),r=7*k,cx=a.x+a.w,cy=a.y;s+=`<g class="chkb" data-chk="${id}"><title>${esc(f.map(x=>x.msg).join('\n'))}</title><circle cx="${r2(cx)}" cy="${r2(cy)}" r="${r2(r)}" fill="${gt?'#d92d20':'#f5a524'}" stroke="#fff" stroke-width="${r2(1.5*k)}"/><text x="${r2(cx)}" y="${r2(cy+3.6*k)}" font-size="${r2(10*k)}" font-weight="700" text-anchor="middle" fill="${gt?'#fff':'#1a1a1a'}" font-family="system-ui,sans-serif">${f.length}</text></g>`});
@@ -1100,24 +1100,40 @@ function mergeInspector(el){const p=el.p,t=T[p.tpl]||T.counter,d=(doc.data||[]).
    converted to mm on the sheet at that distance. With it, a Snellen-threshold letter lands near the ~1.5 cycles per
    letter where letter recognition fails (Kwon & Legge), which is also where Draftboard's blur test calibrates.
    Size: a 20/X reader resolves a capital X/20 × 5 arcmin tall; spot-reading needs ~1.3× that (Whittaker & Lovie-Kitchin 1993). */
-const VSN={c:'normal',a:20,d:400};
+const VSN={c:'normal',a:20,d:400,s:'held'};
+/* a sheet lying on the table, seen by a seated player. Eye 49 cm above the tabletop: median sitting eye height about 78 cm
+   (NCSU Ergonomics Center tables) less about 28 cm from seat to tabletop (tables 73-76 cm, seats 45-48 cm). Horizontal offsets
+   assume the eye over the table's edge, as when leaning in to play; 'across' is the far side of a table 80-90 cm deep, upside down. */
+const EYE_ABOVE_TABLE=490,SEATS={own:{d:250,label:'your sheet on the table'},mid:{d:450,label:'the middle of the table'},across:{d:800,label:'the far side of the table',flip:true}};
+const seatOf=()=>SEATS[VSN.s]||null;
+const vDist=()=>{const q=seatOf();return q?Math.hypot(EYE_ABOVE_TABLE,q.d):VSN.d};
+const vElev=()=>{const q=seatOf();return q?Math.atan2(EYE_ABOVE_TABLE,q.d):Math.PI/2};
+const vFore=()=>Math.sin(vElev());
 const visMat=k=>{if(k==='mono')return'.2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 0 0 0 1 0';const M=RW.vision.CVD[k[0]];return M.map(r=>r.join(' ')+' 0 0').join(' ')+' 0 0 0 1 0'};
 const visSigDeg=X=>X/(600*Math.PI*Math.SQRT2),visSigmaMM=(X,d)=>{const s=Math.sqrt(Math.max(0,visSigDeg(X)**2-visSigDeg(20)**2));return d*Math.tan(s*Math.PI/180)};
 const capNeed=(X,d)=>d*Math.tan(5/60*Math.PI/180)*X/20*1.3;
-function applyVision(){const g=$('#vis'),on=VSN.c!=='normal'||VSN.a>20;$('#t-vis').setAttribute('aria-pressed',on||!$('#vispop').hidden?'true':'false');
+function applySeat(){const sc=$('#scene'),vw=$('#view'),q=seatOf();let note=$('#pv-note');
+ $('#vis-d').classList.toggle('off',!!q);
+ if(!q){sc.style.transform='';sc.style.transformOrigin='';vw.classList.remove('pview');if(note)note.remove();return}
+ /* pivot on the page centre, from the view's own zoom and pan (a measured box would include any tilt already applied) */
+ const bd=$('#board'),bx=+bd.getAttribute('x')||0,by=+bd.getAttribute('y')||0,pxmm=V.z,ox=V.tx+V.z*(bx+doc.board.w/2),oy=V.ty+V.z*(by+doc.board.h/2),tilt=90-vElev()*180/Math.PI;
+ sc.style.transformOrigin=`${ox}px ${oy}px`;sc.style.transform=`perspective(${(vDist()*pxmm).toFixed(0)}px) rotateX(${tilt.toFixed(1)}deg)${q.flip?' rotateZ(180deg)':''}`;vw.classList.add('pview');
+ if(!note){note=document.createElement('div');note.id='pv-note';note.className='pv-note';vw.appendChild(note)}
+ note.textContent=`Player\u2019s view: ${q.label}, ${Math.round(vDist()/10)} cm from the eye at ${Math.round(vElev()*180/Math.PI)}\u00b0. Editing is paused; choose Held up to edit.`}
+function applyVision(){applySeat();const g=$('#vis'),on=VSN.c!=='normal'||VSN.a>20||!!seatOf();$('#t-vis').setAttribute('aria-pressed',on||!$('#vispop').hidden?'true':'false');
  if(!on){g.removeAttribute('filter');$('#visdefs').innerHTML='';return}
- const sg=visSigmaMM(VSN.a,VSN.d);$('#visdefs').innerHTML=`<filter id="visf" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="linearRGB">${VSN.c!=='normal'?`<feColorMatrix type="matrix" values="${visMat(VSN.c)}"/>`:''}${sg>0?`<feGaussianBlur stdDeviation="${sg.toFixed(3)}"/>`:''}</filter>`;g.setAttribute('filter','url(#visf)')}
+ const sg=visSigmaMM(VSN.a,vDist());if(VSN.c==='normal'&&!(sg>0)){g.removeAttribute('filter');$('#visdefs').innerHTML='';return}/* an empty filter would hide the drawing */$('#visdefs').innerHTML=`<filter id="visf" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="linearRGB">${VSN.c!=='normal'?`<feColorMatrix type="matrix" values="${visMat(VSN.c)}"/>`:''}${sg>0?`<feGaussianBlur stdDeviation="${sg.toFixed(3)}"/>`:''}</filter>`;g.setAttribute('filter','url(#visf)')}
 function visSeg(id,key,num){$(id).addEventListener('click',ev=>{const b=ev.target.closest('button[data-v]');if(!b)return;$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));VSN[key]=num?+b.dataset.v:b.dataset.v;applyVision();if($('#vis-rep').dataset.done)visCheck()})}
-visSeg('#vis-c','c');visSeg('#vis-a','a',1);visSeg('#vis-d','d',1);
+visSeg('#vis-c','c');visSeg('#vis-a','a',1);visSeg('#vis-d','d',1);visSeg('#vis-s','s');
 $('#t-vis').addEventListener('click',()=>{const p=$('#vispop');p.hidden=!p.hidden;$('#t-vis').setAttribute('aria-expanded',String(!p.hidden));applyVision()});
-$('#vis-off').addEventListener('click',()=>{VSN.c='normal';VSN.a=20;['#vis-c','#vis-a'].forEach(id=>$(id).querySelectorAll('button').forEach((x,i)=>x.setAttribute('aria-pressed',i?'false':'true')));applyVision()});
+$('#vis-off').addEventListener('click',()=>{VSN.c='normal';VSN.a=20;VSN.s='held';['#vis-c','#vis-a','#vis-s'].forEach(id=>$(id).querySelectorAll('button').forEach((x,i)=>x.setAttribute('aria-pressed',i?'false':'true')));applyVision()});
 $('#vis-check').addEventListener('click',()=>visCheck());
 const hexOk=c=>/^#[0-9a-f]{6}$/i.test(c||'');
 const rgbHex=(r,g,b)=>'#'+[r,g,b].map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
 function visRaster(svg,w,h,K){return new Promise(ok=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(w*K));c.height=Math.max(1,Math.ceil(h*K));const g=c.getContext('2d');g.drawImage(im,0,0,c.width,c.height);try{ok(g.getImageData(0,0,c.width,c.height))}catch(e){ok(null)}URL.revokeObjectURL(im.src)};im.onerror=()=>ok(null);im.src=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))})}
 async function visCheck(){const rep=$('#vis-rep');rep.innerHTML='<p>Checking…</p>';const K=8,out=[],host=document.createElement('div');host.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden';document.body.appendChild(host);
  const leaves=[];const walk=(list)=>list.forEach(e=>{if(e.hidden)return;if(e.type==='group')walk(e.children);else leaves.push(e)});walk(doc.els);
- const Xs=VSN.a>20?VSN.a:40,need=Math.ceil(capNeed(Xs,VSN.d)*10)/10;
+ const Xs=VSN.a>20?VSN.a:40,need=Math.ceil(capNeed(Xs,vDist())*10)/10,fore=vFore();
  for(const el of leaves){const st={...RW.STYLE_DEF,...eff(el)};const c=built(el),b=c.b;const vb=`${b.x-1} ${b.y-1} ${b.w+2} ${b.h+2}`;
   host.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${b.w+2}" height="${b.h+2}"><defs>${c.defs}</defs>${b.body}</svg>`;const sv=host.firstChild;const T=[...sv.querySelectorAll('text[data-cap]:not([data-deco])')];if(!T.length)continue;
   const boxes=T.map(t=>{const r=t.getBBox(),m=sv.getCTM().inverse().multiply(t.getCTM()),p=(x,y)=>({x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f}),q=[p(r.x,r.y),p(r.x+r.width,r.y+r.height)];return{t,x0:Math.min(q[0].x,q[1].x),x1:Math.max(q[0].x,q[1].x),y0:Math.min(q[0].y,q[1].y),y1:Math.max(q[0].y,q[1].y)}});
@@ -1130,12 +1146,12 @@ async function visCheck(){const rep=$('#vis-rep');rep.innerHTML='<p>Checking…<
    const cap=+t.getAttribute('data-cap'),wt=+t.getAttribute('font-weight')||400,nd=RW.vision.needFor(cap,wt),v=RW.vision.crViews(col,bg),cvd=Math.min(v[1],v[2],v[3]);
    const probs=[];if(v[0]<nd)probs.push(`contrast ${v[0].toFixed(1)}:1, needs ${nd}:1`);else if(cvd<Math.min(nd,3))probs.push(`drops to ${cvd.toFixed(1)}:1 for ${['','protan','deutan','tritan'][v.indexOf(cvd)]} readers`);
    if(t.getAttribute('data-over'))probs.push(`too long for its space even at the smallest size (${RW.FIT_FLOOR} mm or 15% under the set size); abbreviate it or give it more room`);
-   if(Math.round(cap*10)/10<need)probs.push(`${cap.toFixed(1)} mm capitals; 20/${Xs} at ${VSN.d/10} cm needs ${need.toFixed(1)} mm`);
+   if(Math.round(cap*fore*10)/10<need)probs.push(`${cap.toFixed(1)} mm capitals${fore<.995?` (read as ${(cap*fore).toFixed(1)} mm tall from this seat)`:''}; 20/${Xs} at ${Math.round(vDist()/10)} cm needs ${need.toFixed(1)} mm`);
    out.push({el,s,cap,v,bg,col,probs})}}
  host.remove();
  const bad=out.filter(o=>o.probs.length),byEl=new Map();bad.forEach(o=>{if(!byEl.has(o.el.id))byEl.set(o.el.id,[]);byEl.get(o.el.id).push(o)});
- const minCap=out.length?Math.min(...out.map(o=>o.cap)):0,lim=minCap?Math.floor(20*minCap/(VSN.d*Math.tan(5/60*Math.PI/180)*1.3)):0;
- let h=`<p>${out.length} labels and numbers checked on ${leaves.length} elements. Size target: a 20/${Xs} reader at ${VSN.d/10} cm, which needs capitals of ${need.toFixed(1)} mm${VSN.a>20?'':' (20/40 is the usual line between typical and impaired sight)'}. Smallest text is ${minCap.toFixed(1)} mm, readable to about 20/${lim} at that distance.</p>`;
+ const minCap=out.length?Math.min(...out.map(o=>o.cap)):0,lim=minCap?Math.floor(20*minCap*fore/(vDist()*Math.tan(5/60*Math.PI/180)*1.3)):0;
+ let h=`<p>${out.length} labels and numbers checked on ${leaves.length} elements. Size target: a 20/${Xs} reader ${seatOf()?`seated, reading ${seatOf().label} (${Math.round(vDist()/10)} cm away, seen at ${Math.round(vElev()*180/Math.PI)}\u00b0, so heights read at ${Math.round(fore*100)}%)`:`at ${VSN.d/10} cm`}, which needs capitals of ${need.toFixed(1)} mm${VSN.a>20?'':' (20/40 is the usual line between typical and impaired sight)'}. Smallest text is ${minCap.toFixed(1)} mm, readable to about 20/${lim} at that distance.</p>`;
  h+=bad.length?`<h4>${byEl.size} element${byEl.size>1?'s':''} with text that fails</h4>`+[...byEl.values()].map(L=>{const o=L[0],ex=L.slice(0,3).map(x=>`“${esc(x.s.slice(0,18))}”`).join(', ');return`<div class="vi" data-vid="${o.el.id}"><b>${esc(o.el.name||o.el.type)}</b><span>${L.length}</span><small>${ex}: ${esc(o.probs.join('; '))}</small></div>`}).join(''):`<p class="ok">Every label and number passes for this reader.</p>`;
  h+=`<div id="vis-print">${printReport()}</div>`+visPalette();rep.innerHTML=h;rep.dataset.done='1';
  rep.onclick=e=>{const fb=e.target.closest('[data-fix]');if(fb){previewFix(fb.dataset.fid,fb.dataset.fix);return}const fg=e.target.closest('[data-fixgo]');if(fg){fg.dataset.fixgo==='apply'?applyFix():cancelFix();return}const d=e.target.closest('[data-vid]');if(d)select([d.dataset.vid])}}

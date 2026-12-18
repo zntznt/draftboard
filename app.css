@@ -296,3 +296,9 @@ kbd{font:500 11.5px "Geist Mono",ui-monospace,monospace;border:1px solid var(--l
 .vrep .fixb:hover{border-color:var(--ink)}
 .vrep .fixbar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 10px;margin:6px 0 10px;border-radius:8px;background:light-dark(#fff4e5,#3a2a12);font-size:12.5px}
 .vrep .fixbar span{display:flex;gap:6px;margin-left:auto}
+/* player's view: the canvas tilted as a seated player sees a sheet on the table */
+#scene{transition:transform .35s ease}
+.view.pview #scene{pointer-events:none}
+.pv-note{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:min(620px,90%);padding:6px 12px;border-radius:8px;background:light-dark(#1a1a1a,#f2f2f2);color:light-dark(#fff,#111);font-size:12.5px;z-index:5;pointer-events:none;text-align:center}
+.seg.off button{opacity:.45}
+@media (prefers-reduced-motion:reduce){#scene{transition:none}}

@@ -1126,6 +1126,7 @@ async function visCheck(){const rep=$('#vis-rep');rep.innerHTML='<p>Checking…<
    let mv=null;cnt.forEach(v=>{if(!mv||v[0]>mv[0])mv=v});if(!mv)continue;const bg=rgbHex(mv[1]/mv[0],mv[2]/mv[0],mv[3]/mv[0]);
    const cap=+t.getAttribute('data-cap'),wt=+t.getAttribute('font-weight')||400,nd=RW.vision.needFor(cap,wt),v=RW.vision.crViews(col,bg),cvd=Math.min(v[1],v[2],v[3]);
    const probs=[];if(v[0]<nd)probs.push(`contrast ${v[0].toFixed(1)}:1, needs ${nd}:1`);else if(cvd<Math.min(nd,3))probs.push(`drops to ${cvd.toFixed(1)}:1 for ${['','protan','deutan','tritan'][v.indexOf(cvd)]} readers`);
+   if(t.getAttribute('data-over'))probs.push(`too long for its space even at the smallest size (${RW.FIT_FLOOR} mm or 15% under the set size); abbreviate it or give it more room`);
    if(Math.round(cap*10)/10<need)probs.push(`${cap.toFixed(1)} mm capitals; 20/${Xs} at ${VSN.d/10} cm needs ${need.toFixed(1)} mm`);
    out.push({el,s,cap,v,bg,col,probs})}}
  host.remove();

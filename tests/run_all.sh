@@ -23,3 +23,4 @@ python3 /home/claude/rw-forge-tests/d32_die.py
 node /home/claude/rw-forge-tests/d33_track.js
 timeout 300 python3 /home/claude/rw-forge-tests/d34_origfonts.py
 timeout 400 python3 /home/claude/rw-forge-tests/d35_download.py
+node /home/claude/rw-forge-tests/d36_fit.js | tail -1

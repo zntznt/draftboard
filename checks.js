@@ -1,0 +1,68 @@
+/* Draftboard checks: findings read as "<model> needs <condition>". One finding format for everything the editor checks on a built element.
+   A finding: {check, gate, model, condition, msg, fix, at:{x,y,w,h}|null}
+   - gate: a silent physical failure (prints wrong with no sign on screen). Export warns and asks before going on.
+   - otherwise a badge: visible or a matter of judgement; shown, never blocking.
+   Every finding names the model it was tested against and the condition, so it reads "fails <model> at <condition>". */
+(function(){
+const MM_PER_PT=25.4/72;
+/* Print houses give 0.25 pt (0.09 mm) as the thinnest line that holds on press (Tradeprint; Onlineprinters). A desktop printer
+   rounds a thinner line up to one dot (0.12 pt at 600 dpi) instead of dropping it, so for print-and-play this is a badge, not a gate. */
+const LINE_MIN=.25*MM_PER_PT;
+/* The Game Crafter: bleed 1/8 in beyond the cut; safe zone 1/8 in inside it. */
+const BLEED=3.175,SAFE=3.175;
+/* graphite at its darkest is about Munsell value 3 (Y 6.4%); WCAG 1.4.11 non-text contrast 3:1 */
+const PENCIL_Y=.064,MARK_CR=3;
+/* ABS forms design standard: tick boxes under 4 mm are hard to use */
+const BOX_MIN=4;
+/* elements nobody writes on: their fills are not writing surfaces */
+const NOWRITE=new Set(['card','icon','banner','panel','counter','tokens','shape','image','merge','hex','divider','text','backdrop','cutmarks','tuckbox','fold','compass','legend','note','slot','volvelle','route','dieFace','dieNet','arrow','path','seasons','steps']);
+const lin=c=>{c/=255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4};
+const lum=h=>{const m=/^#?([0-9a-f]{6})$/i.exec(h||'');if(!m)return null;const n=parseInt(m[1],16);return .2126*lin(n>>16&255)+.7152*lin(n>>8&255)+.0722*lin(n&255)};
+const cr=(a,b)=>(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+const layerOf=el=>{for(let n=el;n&&n.tagName;n=n.parentNode){const id=n.getAttribute&&n.getAttribute('id');if(id&&/^[a-zA-Z]+-[a-z-]+$/.test(id))return id.replace(/^[a-zA-Z]+-/,'')}return''};
+const unprinted=el=>{const L=layerOf(el);if(L==='guides')return true;for(let n=el;n&&n.tagName;n=n.parentNode){if(n.getAttribute&&(n.getAttribute('data-die')&&/ec008c/i.test(n.getAttribute('stroke')||'')))return true;if(n.tagName==='defs'||n.tagName==='pattern'||n.tagName==='clipPath'||n.tagName==='mask')return true}return false};
+
+/* string checks: no DOM, no fonts. body is the element's SVG body. */
+function markChecks(type,body){const out=[];if(NOWRITE.has(type))return out;
+ const m=body.match(new RegExp(`<g id="${type}-cells">([\\s\\S]*?)</g>(?=<g id="${type}-|$)`));
+ if(m){const els=[];for(const e of m[1].matchAll(/<(rect|circle)\b([^>]*?)\/?>/g)){const a=e[2];if(/transform=/.test(a))continue;const f=(a.match(/fill="(#[0-9a-f]{6}|url\(#tx0?-[a-z]+-([0-9a-f]{6})[^)]*\))"/i)||[]);if(!f[1]||/fill-opacity="0?\.[0-4]/.test(a))continue;const hex=f[2]?'#'+f[2]:f[1],g=k=>+(a.match(new RegExp('\\b'+k+'="([-\\d.]+)"'))||[])[1];
+   if(e[1]==='rect')els.push({x:g('x')||0,y:g('y')||0,w:g('width'),h:g('height'),hex});else{const r=g('r');els.push({x:g('cx')-r*.7,y:g('cy')-r*.7,w:r*1.4,h:r*1.4,hex})}}
+  const bad=new Map();els.forEach((c,i)=>{if(!(c.w>=4&&c.h>=4))return;const cx=c.x+c.w/2,cy=c.y+c.h/2;let top=c;for(let j=i+1;j<els.length;j++){const d=els[j];if(d.w>0&&d.h>0&&cx>=d.x&&cx<=d.x+d.w&&cy>=d.y&&cy<=d.y+d.h)top=d}
+   const y=lum(top.hex);if(y==null)return;const k=cr(y,PENCIL_Y);if(k<MARK_CR&&!bad.has(top.hex))bad.set(top.hex,{k,at:{x:c.x,y:c.y,w:c.w,h:c.h}})});
+  bad.forEach((v,hex)=>out.push({check:'pencil',gate:true,model:'a pencil mark (graphite, about Munsell value 3)',condition:'3:1 contrast with its ground (WCAG 1.4.11)',msg:`a pencil mark on ${hex} reaches ${v.k.toFixed(1)}:1`,fix:'lighten this fill, or make it a frame rather than a fill',at:v.at}))}
+ const small=[];for(const e of body.matchAll(/<rect\b[^>]*>/g)){const W=+(e[0].match(/width="([\d.]+)"/)||[])[1],H=+(e[0].match(/height="([\d.]+)"/)||[])[1];if(W>.9&&H>.9&&W<BOX_MIN-.05&&H<BOX_MIN-.05&&Math.abs(W-H)<.3&&/stroke="#/.test(e[0]))small.push(W)}
+ if(small.length)out.push({check:'box',gate:false,model:'a tick box',condition:`at least ${BOX_MIN} mm a side (ABS forms design standard)`,msg:`${small.length} box${small.length>1?'es are':' is'} ${Math.min(...small).toFixed(1)} mm`,fix:'make the boxes larger',at:null});
+ return out}
+
+/* geometry checks on a mounted SVG (svg: the element's own <svg>, body in user units = mm). */
+function lineChecks(svg){let worst=1e9,n=0,at=null;const root=svg.getCTM();
+ for(const el of svg.querySelectorAll('path,line,rect,circle,ellipse,polyline,polygon')){const st=el.getAttribute('stroke');if(!st||st==='none')continue;if(unprinted(el))continue;
+  const op=+(el.getAttribute('stroke-opacity')||1);if(op<.2)continue;const sw=+(el.getAttribute('stroke-width')||1);let M;try{M=root.inverse().multiply(el.getCTM())}catch(e){continue}
+  const w=sw*Math.sqrt(Math.abs(M.a*M.d-M.b*M.c));if(!(w>0))continue;if(w<LINE_MIN){n++;if(w<worst){worst=w;try{const b=el.getBBox(),p=[[b.x,b.y],[b.x+b.width,b.y+b.height]].map(([u,v])=>[M.a*u+M.c*v+M.e,M.b*u+M.d*v+M.f]);at={x:Math.min(p[0][0],p[1][0]),y:Math.min(p[0][1],p[1][1]),w:Math.abs(p[1][0]-p[0][0]),h:Math.abs(p[1][1]-p[0][1])}}catch(e){}}}}
+ const out=[];
+ if(n)out.push({check:'line',gate:false,model:'an offset press',condition:'lines of at least 0.25 pt (0.09 mm)',msg:`${n} line${n>1?'s':''} as thin as ${worst.toFixed(2)} mm may drop out on a press (a desktop printer thickens them)`,fix:'thicken the line, or raise this style\u2019s line weight',at});
+ return out}
+
+/* trim, bleed and safe zone for cut pieces. trim: {x,y,w,h} in the element's mm, bleed: mm drawn beyond it, printerDie: a printer's die cuts it.
+   texts: [{s,L,R,T,B}] ink boxes; img: ImageData of the art (no text) over viewBox vb at K px/mm */
+function pieceChecks(type,trim,bleed,printerDie,texts,img,vb,K,paper){const out=[];if(!trim)return out;
+ if(printerDie&&!(bleed>0)&&img){/* a printer's die drifts: art at the trim edge with nothing beyond it shows paper (The Game Crafter requires 1/8 in of bleed). Hand-cut pieces are cut on their printed line instead. */
+  const D=img.data,IW=img.width,px=(x,y)=>{const X=Math.round((x-vb.x)*K),Y=Math.round((y-vb.y)*K);if(X<0||Y<0||X>=IW||Y>=img.height)return null;const i=(Y*IW+X)*4;return D[i+3]<128?null:[D[i],D[i+1],D[i+2]]};
+  const P=lum(paper)??1,band=.3;let ink=0,tot=0;for(let t=0;t<=1;t+=.02)for(const [x,y] of [[trim.x+trim.w*t,trim.y+band],[trim.x+trim.w*t,trim.y+trim.h-band],[trim.x+band,trim.y+trim.h*t],[trim.x+trim.w-band,trim.y+trim.h*t]]){const c=px(x,y);tot++;if(!c)continue;const y2=.2126*lin(c[0])+.7152*lin(c[1])+.0722*lin(c[2]);if(cr(y2,P)>1.25)ink++}
+  if(ink/tot>.25)out.push({check:'bleed',gate:true,model:'a printer\u2019s die (The Game Crafter)',condition:`${(BLEED).toFixed(1)} mm (1/8 in) of bleed past the cut`,msg:`art reaches the cut on ${Math.round(100*ink/tot)}% of the edge with no bleed`,fix:'set Bleed to 3 mm',at:trim})}
+ const close=texts.filter(q=>q.L<trim.x+SAFE||q.R>trim.x+trim.w-SAFE||q.T<trim.y+SAFE||q.B>trim.y+trim.h-SAFE);
+ if(close.length&&type==='card')out.push({check:'safe',gate:false,model:'a printer\u2019s cut (The Game Crafter)',condition:'text 3.2 mm (1/8 in) inside the cut line',msg:`${close.length} text${close.length>1?'s':''} inside the drift zone: \u201c${close[0].s.slice(0,18)}\u201d`,fix:'raise the card\u2019s inset, or move the text in',at:{x:close[0].L,y:close[0].T,w:close[0].R-close[0].L,h:close[0].B-close[0].T}});
+ const cut=texts.filter(q=>q.L<trim.x-.15||q.R>trim.x+trim.w+.15||q.T<trim.y-.15||q.B>trim.y+trim.h+.15);
+ if(cut.length)out.push({check:'cut',gate:true,model:'trimming',condition:'all text inside the cut line',msg:`\u201c${cut[0].s.slice(0,18)}\u201d runs past the cut and will be trimmed off`,fix:'shorten it or move it in',at:{x:cut[0].L,y:cut[0].T,w:cut[0].R-cut[0].L,h:cut[0].B-cut[0].T}});
+ return out}
+
+/* text against the drawing under it and the element's edge: a line through a label, or a label outside its element */
+function collisionChecks(texts,img,vb,K,bounds){const out=[];if(!img)return out;const D=img.data,IW=img.width;
+ for(const q of texts){if(q.halo)continue;const sh=.12,x0=Math.max(0,Math.floor((q.L+sh-vb.x)*K)),x1=Math.min(IW-1,Math.ceil((q.R-sh-vb.x)*K)),y0=Math.max(0,Math.floor((q.T+sh-vb.y)*K)),y1=Math.min(img.height-1,Math.ceil((q.B-sh-vb.y)*K));
+  if(x1<=x0||y1<=y0)continue;const cnt=new Map();let n=0;for(let y=y0;y<=y1;y+=2)for(let x=x0;x<=x1;x+=2){const i=(y*IW+x)*4,k=(D[i]>>4)+','+(D[i+1]>>4)+','+(D[i+2]>>4)+','+(D[i+3]>>6);cnt.set(k,(cnt.get(k)||0)+1);n++}
+  let mc=0;cnt.forEach(v=>{if(v>mc)mc=v});const odd=(n-mc)/n;
+  if(odd>.04)out.push({check:'collision',gate:false,model:'reading a label',condition:'no more than 4% of its box crossed by other marks',msg:`\u201c${q.s.slice(0,18)}\u201d sits on lines or shapes (${Math.round(odd*100)}% of its box)`,fix:'move the text or the mark, or give the text a halo',at:{x:q.L,y:q.T,w:q.R-q.L,h:q.B-q.T}})}
+ return out}
+
+window.DBChecks={markChecks,lineChecks,pieceChecks,collisionChecks,NOWRITE,constants:{LINE_MIN,BLEED,SAFE,PENCIL_Y,MARK_CR,BOX_MIN}};
+})();

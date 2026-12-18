@@ -175,7 +175,7 @@ const fontCSS=fams=>CF.filter(c=>fams.has(c.family)).map(c=>`@font-face{font-fam
 function draw(){const defs=[];syncSizes();syncData();{const ic=doc.icons||(doc.icons={});if(RW.CUST!==ic){RW.setIcons(ic);specCache.clear();vCache.clear()}}elsG.innerHTML=doc.els.filter(e=>!e.hidden).map(e=>elSVG(e,{defs})).join('');
  const d=defsOf(defs)+gridDef();if(d!==lastDefs){defsEl.innerHTML=d;lastDefs=d}
  const B=doc.board;board.setAttribute('visibility',B.show&&B.w?'visible':'hidden');board.setAttribute('width',B.w||0);board.setAttribute('height',B.h||0);board.setAttribute('fill',gridOn?'url(#mmgrid)':(doc.theme.paper||'#fff'));ensureFonts(doc.theme);doc.els.forEach(e=>{if(e.style)ensureFonts({...doc.theme,...e.style})});
- board.setAttribute('filter','');drawSheets();drawPG();drawTex(d);drawOverlay();saveSoon()}
+ board.setAttribute('filter','');drawSheets();drawPG();drawTex(d);drawOverlay();saveSoon();scheduleChecks()}
 let lastTex='';function drawTex(){const g=$('#ptex');if(!g)return;const D=[];const h=allSheets().map(q=>{const t=pageTex(q.w,q.h);if(!t)return'';D.push(t.defs);return`<g transform="translate(${q.x} ${q.y})">${t.body}</g>`}).join('');const s=(D.length?`<defs>${defsOf(D)}</defs>`:'')+h;if(s!==lastTex){g.innerHTML=s;lastTex=s}}
 function sizesUI(){const L=doc.sizes||[];return `<div class="lbl" style="margin-top:12px">Component sizes</div><p class="hint" style="margin:2px 0 6px">Your own card, tile or token sizes. They appear in every size menu (cards, slots, crop marks, tuck boxes) and elements using one follow when you change it.</p>
  <div class="shl">${L.map((z,i)=>`<div class="shr"><input data-szk="name" data-szi="${i}" value="${esc(z.name)}" aria-label="Size name"><div class="ctl"><input type="number" data-szk="w" data-szi="${i}" value="${z.w}" class="hasu" step="0.5" aria-label="Width"><span class="u">W</span></div><div class="ctl"><input type="number" data-szk="h" data-szi="${i}" value="${z.h}" class="hasu" step="0.5" aria-label="Height"><span class="u">H</span></div><button class="ib" data-szdel="${i}" title="Delete size">×</button></div>`).join('')}</div>
@@ -208,6 +208,7 @@ const gridDef=()=>`<pattern id="mmgrid" patternUnits="userSpaceOnUse" width="5" 
 function applyView(){world.setAttribute('transform',`matrix(${V.z} 0 0 ${V.z} ${V.tx} ${V.ty})`);$('#z-pct').textContent=Math.round(V.z/3.7795*100)+'%';const g=$('#mmgrid path');if(g)g.setAttribute('stroke-width',r2(1/V.z));if((doc.sheets||[]).length)drawSheets();drawPG();drawOverlay();drawRulers()}
 let guides=[],hoverId=null;
 function drawOverlay(){const k=1/V.z;let s='';
+ FIND.forEach((f,id)=>{const e=byId(id);if(!e||e.hidden)return;const a=aabb(e),gt=f.some(x=>x.gate),r=7*k,cx=a.x+a.w,cy=a.y;s+=`<g class="chkb" data-chk="${id}"><title>${esc(f.map(x=>x.msg).join('\n'))}</title><circle cx="${r2(cx)}" cy="${r2(cy)}" r="${r2(r)}" fill="${gt?'#d92d20':'#f5a524'}" stroke="#fff" stroke-width="${r2(1.5*k)}"/><text x="${r2(cx)}" y="${r2(cy+3.6*k)}" font-size="${r2(10*k)}" font-weight="700" text-anchor="middle" fill="${gt?'#fff':'#1a1a1a'}" font-family="system-ui,sans-serif">${f.length}</text></g>`});
  if(hoverId&&!sel.has(hoverId)){const e=byId(hoverId);if(e)s+=`<polygon points="${corners(e).map(p=>p.map(r2).join(',')).join(' ')}" fill="none" stroke="#0d99ff" stroke-width="${r2(k*1.2)}"/>`}
  const L=selEls();L.forEach(e=>{s+=`<polygon points="${corners(e).map(p=>p.map(v=>+v.toFixed(3)).join(',')).join(' ')}" fill="none" stroke="#0d99ff" stroke-width="${r2(k*1.5)}"/>`});
  if(alignBy==='edges')L.forEach(e=>{if(e.rot)return;const c=coreBox(e),a=aabb(e);if(Math.abs(c.x-a.x)+Math.abs(c.y-a.y)+Math.abs(c.w-a.w)+Math.abs(c.h-a.h)<.05)return;s+=`<rect x="${+c.x.toFixed(3)}" y="${+c.y.toFixed(3)}" width="${+c.w.toFixed(3)}" height="${+c.h.toFixed(3)}" fill="none" stroke="#ff4f00" stroke-width="${r2(k)}" stroke-dasharray="${r2(2*k)} ${r2(2*k)}"/>`});
@@ -384,7 +385,7 @@ function align(m){const S=selEls().filter(e=>!e.locked);if(!S.length)return;befo
 
 /* ---------------- pointer interaction ---------------- */
 let drag=null,spaceDown=false;
-view.addEventListener('pointerdown',e=>{view.setPointerCapture(e.pointerId);const w=toWorld(e);closePop();
+view.addEventListener('pointerdown',e=>{const cb=e.target.closest&&e.target.closest('.chkb');if(cb){e.preventDefault();select([cb.dataset.chk]);const p=$('#vispop');if(p.hidden)$('#t-vis').click();visCheck();return}view.setPointerCapture(e.pointerId);const w=toWorld(e);closePop();
  if(e.button===1||tool==='hand'||spaceDown||(e.pointerType==='touch'&&!e.target.closest('#els [data-id]'))){drag={k:'pan',sx:e.clientX,sy:e.clientY,tx:V.tx,ty:V.ty};view.classList.add('panning');return}
  if(e.button!==0)return;const g=e.target.closest('#els [data-id]');
  if(g){const id=g.dataset.id;if(e.shiftKey||e.metaKey||e.ctrlKey){const s=new Set(sel);s.has(id)?s.delete(id):s.add(id);select([...s]);return}
@@ -691,7 +692,9 @@ const baseName=()=>EX.name||(EX.scope==='sheets'?slug(doc.name)+'-sheets':EX.sco
 function single(){const L=exList();return EX.fmt==='sym'?symbolSheet(L,{guides:EX.guides,labels:EX.labels}):sceneSVG(L,{board:EX.scope==='board',margin:EX.margin,guides:EX.guides,paper:EX.paper,pdf:EX.fmt==='pdf'})}
 $('#m-export').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const msg=$('#ex-msg');
  if(b.id==='ex-copy'){try{const s=EX.scope==='each'?sceneSVG(exList(),{margin:EX.margin,guides:EX.guides}):single();await navigator.clipboard.writeText(s.svg);msg.textContent='SVG copied. In Illustrator, paste onto an artboard.'}catch(err){msg.textContent='Copy was blocked by the browser.'}return}
- if(b.id!=='ex-go'||!DL)return;b.disabled=true;const o=b.innerHTML;b.textContent='Working…';
+ if(b.id!=='ex-go'||!DL)return;
+ {const G=gatesFor(exList().flatMap(e=>e.type==='group'?[e]:[e]));if(G.length&&!b.dataset.ok){b.dataset.ok='1';b.textContent='Export anyway';msg.innerHTML=`<b>${G.length} print problem${G.length>1?'s':''}:</b> ${G.slice(0,3).map(x=>`${esc(x.el.name||x.el.type)}: ${esc(x.msg)}`).join('; ')}${G.length>3?'; and more (see Check this sheet)':''}.`;return}}
+ delete b.dataset.ok;b.disabled=true;const o=b.innerHTML;b.textContent='Working…';
  try{const produce=async()=>{let file,data;
   if(EX.scope==='sheets'){const SH=allSheets(),pages=SH.map(q=>({...sceneSVG(exList(),{sheet:q,guides:EX.guides,pdf:EX.fmt==='pdf',paper:EX.paper}),name:q.name}));
    if(EX.fmt==='pdf'){data=await toPDF(pages);file=baseName()+'.pdf'}else{await loadJS('vendor/jszip.min.js');const z=new window.JSZip(),used={};
@@ -1134,8 +1137,39 @@ async function visCheck(){const rep=$('#vis-rep');rep.innerHTML='<p>Checking…<
  const minCap=out.length?Math.min(...out.map(o=>o.cap)):0,lim=minCap?Math.floor(20*minCap/(VSN.d*Math.tan(5/60*Math.PI/180)*1.3)):0;
  let h=`<p>${out.length} labels and numbers checked on ${leaves.length} elements. Size target: a 20/${Xs} reader at ${VSN.d/10} cm, which needs capitals of ${need.toFixed(1)} mm${VSN.a>20?'':' (20/40 is the usual line between typical and impaired sight)'}. Smallest text is ${minCap.toFixed(1)} mm, readable to about 20/${lim} at that distance.</p>`;
  h+=bad.length?`<h4>${byEl.size} element${byEl.size>1?'s':''} with text that fails</h4>`+[...byEl.values()].map(L=>{const o=L[0],ex=L.slice(0,3).map(x=>`“${esc(x.s.slice(0,18))}”`).join(', ');return`<div class="vi" data-vid="${o.el.id}"><b>${esc(o.el.name||o.el.type)}</b><span>${L.length}</span><small>${ex}: ${esc(o.probs.join('; '))}</small></div>`}).join(''):`<p class="ok">Every label and number passes for this reader.</p>`;
- h+=visPalette();rep.innerHTML=h;rep.dataset.done='1';
- rep.querySelectorAll('[data-vid]').forEach(d=>d.onclick=()=>{select([d.dataset.vid])})}
+ h+=`<div id="vis-print">${printReport()}</div>`+visPalette();rep.innerHTML=h;rep.dataset.done='1';
+ rep.onclick=e=>{const d=e.target.closest('[data-vid]');if(d)select([d.dataset.vid])}}
+
+/* ---------------- checks (checks.js): print-and-play findings per element, cached per build, run shortly after edits ---------------- */
+const CHK=new WeakMap(),chkCtx=document.createElement('canvas').getContext('2d');let chkT=0,chkRun=0,FIND=new Map();
+const leafList=list=>{const out=[];const w=(L,top)=>L.forEach(e=>{if(e.hidden)return;if(e.type==='group')w(e.children,top||e);else out.push([e,top||e])});w(list,null);return out};
+function inkBoxes(svg){const K=24,out=[],S0=svg.getCTM(),T=[...svg.querySelectorAll('text')],halo=new Set(T.filter(t=>t.getAttribute('data-deco')&&t.getAttribute('stroke')).map(t=>t.getAttribute('x')+','+t.getAttribute('y')+','+t.textContent));
+ for(const te of T){if(te.getAttribute('data-deco'))continue;const ts=[...te.querySelectorAll('tspan')],units=ts.length?ts:[te];
+  for(const tn of units){const fs=+te.getAttribute('font-size'),fam=(te.getAttribute('font-family')||'').split(',')[0].replace(/['"]/g,'').trim(),wt=te.getAttribute('font-weight')||400,lsr=te.getAttribute('letter-spacing')||'0',ls=/em$/.test(lsr)?parseFloat(lsr)*fs:+lsr,an=te.getAttribute('text-anchor')||'start',str=tn.textContent;if(!str.trim())continue;
+   chkCtx.font=`${te.getAttribute('font-style')||'normal'} ${wt} ${fs*K}px '${RW.OLDSTYLE.includes(fam)&&/\d/.test(str)?'LN '+fam:fam}'`;chkCtx.letterSpacing=(ls*K)+'px';chkCtx.textAlign=an==='middle'?'center':an==='end'?'right':'left';const m=chkCtx.measureText(str);
+   let M;try{M=S0.inverse().multiply(te.getCTM())}catch(e){continue}const x=+(tn.getAttribute('x')||te.getAttribute('x')||0),y=+(tn.getAttribute('y')||te.getAttribute('y')||0);
+   const C=[[x-m.actualBoundingBoxLeft/K,y-m.actualBoundingBoxAscent/K],[x+m.actualBoundingBoxRight/K-(ls>0?ls:0),y+m.actualBoundingBoxDescent/K]];const P=[[C[0][0],C[0][1]],[C[1][0],C[0][1]],[C[0][0],C[1][1]],[C[1][0],C[1][1]]].map(([u,v])=>[M.a*u+M.c*v+M.e,M.b*u+M.d*v+M.f]);
+   out.push({s:str,L:Math.min(...P.map(q=>q[0])),R:Math.max(...P.map(q=>q[0])),T:Math.min(...P.map(q=>q[1])),B:Math.max(...P.map(q=>q[1])),halo:halo.has(te.getAttribute('x')+','+te.getAttribute('y')+','+te.textContent)})}}return out}
+async function checkEl(el){const c=built(el);if(CHK.has(c))return CHK.get(c);const b=c.b,st=eff(el),DC=window.DBChecks;if(!DC)return[];const F=[...DC.markChecks(el.type,b.body)];
+ if(/data-over="1"/.test(b.body.replace(/<text[^>]*data-deco="1"[^>]*>[^<]*<\/text>/g,'')))F.push({check:'overflow',gate:false,model:'fitting text',condition:`room at capitals of ${RW.FIT_FLOOR} mm, or 15% under the set size`,msg:'text too long for its space even at the smallest size',fix:'abbreviate it or give it more room',at:null});
+ if(el.type!=='merge'){const K=Math.min(24,Math.sqrt(6e6/Math.max(1,(b.w+2)*(b.h+2)))),vb={x:b.x-1,y:b.y-1,w:b.w+2,h:b.h+2},host=document.createElement('div');host.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden';document.body.appendChild(host);
+  try{host.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w}" height="${vb.h}"><defs>${c.defs}</defs>${b.body}</svg>`;const svg=host.firstChild;
+   F.push(...DC.lineChecks(svg));const texts=inkBoxes(svg);
+   const img=await visRaster(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w}mm" height="${vb.h}mm"><defs>${c.defs}</defs>${b.body.replace(/<text[\s\S]*?<\/text>/g,'').replace(/<g data-fin="1"[^>]*>[\s\S]*?<\/g>/g,'').replace(/<g id="[a-zA-Z]+-guides">[\s\S]*?<\/g>(?=<g id=|$)/,'')}</svg>`,vb.w,vb.h,K);
+   F.push(...DC.collisionChecks(texts,img,vb,K));
+   if((el.type==='card'||el.type==='counter')&&b.core)F.push(...DC.pieceChecks(el.type,b.core,+el.p.bleed||0,el.p.dieColor==='magenta',texts,img,vb,K,hexOk(st.paper)?st.paper:'#ffffff'))}
+  finally{host.remove()}}
+ F.sort((a,b)=>b.gate-a.gate);CHK.set(c,F);return F}
+function scheduleChecks(){clearTimeout(chkT);chkT=setTimeout(runChecks,700)}
+async function runChecks(){const my=++chkRun;try{await document.fonts.ready}catch(e){}const out=new Map();
+ for(const [el,top] of leafList(doc.els)){if(my!==chkRun)return;let f=[];try{f=await checkEl(el)}catch(e){}if(f.length){if(!out.has(top.id))out.set(top.id,[]);out.get(top.id).push(...f.map(x=>({...x,el})))}await new Promise(r=>setTimeout(r,0))}
+ if(my!==chkRun)return;FIND=out;drawOverlay();if(!$('#vispop').hidden&&$('#vis-rep').dataset.done)$('#vis-print').innerHTML=printReport()}
+const gatesFor=list=>{const ids=new Set(list.map(e=>e.id));return[...FIND.entries()].filter(([id])=>ids.has(id)).flatMap(([,f])=>f.filter(x=>x.gate))};
+const cap1=t=>t.charAt(0).toUpperCase()+t.slice(1);
+function findingLine(x){return`${esc(cap1(x.msg))}. ${esc(cap1(x.model))} needs ${esc(x.condition)}. <i>${esc(cap1(x.fix))}.</i>`}
+function printReport(){/* overflow is listed with readability above, so it is badged on the canvas but not repeated here */const rows=[...FIND.entries()].map(([id,f])=>[byId(id),f.filter(x=>x.check!=='overflow')]).filter(([e,f])=>e&&f.length);const g=rows.reduce((n,[,f])=>n+f.filter(x=>x.gate).length,0),bd=rows.reduce((n,[,f])=>n+f.filter(x=>!x.gate).length,0);
+ if(!rows.length)return`<h4>Print and play</h4><p class="ok">Nothing to report: lines print, pencil marks show, text clears the cut and the drawing.</p>`;
+ return`<h4>Print and play</h4><p>${g?`${g} problem${g>1?'s':''} that won\u2019t show on screen but will in print (export asks before going on)`:'No print failures'}${bd?`; ${bd} thing${bd>1?'s':''} to look at`:''}.</p>`+rows.sort((a,b)=>b[1].filter(x=>x.gate).length-a[1].filter(x=>x.gate).length).map(([e,f])=>`<div class="vi${f.some(x=>x.gate)?' gate':''}" data-vid="${e.id}"><b>${esc(e.name||e.type)}</b><span>${f.length}</span>${f.map(x=>`<small>${x.gate?'<span class="gtag">Print</span> ':''}${findingLine(x)}</small>`).join('')}</div>`).join('')}
 /* the six palette colours as small marks (a 4 mm swatch at 40 cm): Szafir (2017) noticeable-difference model for point marks */
 function visPalette(){const st={...RW.STYLE_DEF,...doc.theme},P=[1,2,3,4,5,6].map(i=>st['a'+i]).filter(hexOk);if(P.length<2)return'';const V=RW.vision,D=Math.max(.25,2*Math.atan(2/400)*180/Math.PI),nd=[.5/(.0937-.0085/D),.5/(.0775-.0121/D),.5/(.0611-.0096/D)];
  const simC=(c,k)=>{if(!k)return c;const n=parseInt(c.slice(1),16),l=[n>>16&255,n>>8&255,n&255].map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4}),M=V.CVD[k],o=M.map(r=>r[0]*l[0]+r[1]*l[1]+r[2]*l[2]);return rgbHex(...o.map(x=>{x=Math.max(0,Math.min(1,x));return(x<=.0031308?x*12.92:1.055*x**(1/2.4)-.055)*255}))};
@@ -1145,5 +1179,5 @@ function visPalette(){const st={...RW.STYLE_DEF,...doc.theme},P=[1,2,3,4,5,6].ma
  return`<h4>Palette colours as small marks</h4>`+(pairs.length?`<p>${pairs.length} pair${pairs.length>1?'s':''} of palette colours sit under two noticeable differences apart for some readers, so a 4 mm mark in one could be taken for the other. Where colour carries meaning (player colours, tones, premiums), print a word, number or symbol with it as well.</p>`+pairs.slice(0,6).map(p=>`<p>${sw(P[p.i])}${sw(P[p.j])} a${p.i+1} and a${p.j+1} — ${p.nm} (${p.d.toFixed(1)})</p>`).join(''):`<p class="ok">All six palette colours stay apart for typical, protan, deutan and tritan readers.</p>`)}
 loadImages();
 refreshAll();requestAnimationFrame(()=>fit());
-window.__forge={setExRun:o=>{EXRUN={...EXRUN,...o}},fmtOf,foldLines,openLibrary,openKeys,addPage,draw,switchProject,cur:()=>curId,doc:()=>doc,coreBox,aabb,tidy,select,add,sceneSVG,symbolSheet,toPDF,toPNG,bundledFont,ORIGINAL_TTF,PDF_FONTS,loadJS,align,group,ungroup,undo,redo,fit,V};
+window.__forge={checkEl,runChecks,findings:()=>FIND,ensureFonts,setExRun:o=>{EXRUN={...EXRUN,...o}},fmtOf,foldLines,openLibrary,openKeys,addPage,draw,switchProject,cur:()=>curId,doc:()=>doc,coreBox,aabb,tidy,select,add,sceneSVG,symbolSheet,toPDF,toPNG,bundledFont,ORIGINAL_TTF,PDF_FONTS,loadJS,align,group,ungroup,undo,redo,fit,V};
 })();

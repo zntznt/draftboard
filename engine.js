@@ -2016,13 +2016,17 @@ const CATS=['Fields','Maps','Scoring','Components','Data','Layout','Graphics'];
 const LN={bleed:'bleed',shadow:'shadow',band:'band',terrain:'terrain',tpattern:'terrain-pattern',hexgrid:'hex-grid',hexsides:'hexsides',routes:'roads-rail',art:'art',cells:'cells',lines:'rules',marks:'marks',connectors:'connectors',caps:'caps',symbols:'unit-symbols',text:'text',die:'die-lines',crease:'crease',perf:'perforation',kiss:'kiss-cut',guides:'guides'};
 const TONES=['accent','accent2','ink','1','2','3','4','5','6'];
 Object.values(T).forEach(t=>{if(!('tone' in t.def)){t.def.tone='accent';t.f.unshift(['#','Colour'],['tone','Tone','tone',TONES])}});
+/* the thinnest line a press holds is 0.25 pt (0.09 mm; Tradeprint, Onlineprinters): minor rules drawn as a fraction of a fine
+   style line weight are raised to it. Surface finishes (data-fin) and scaled glyphs, which use their own units, are left as drawn. */
+const LINE_MIN=.25*25.4/72;
+const printableLines=b=>b.replace(/(<g data-fin="1"[\s\S]*?<\/g>)|(<g transform="[^"]*scale\([\s\S]*?<\/g>)|stroke-width="(\d*\.?\d+)"/g,(m,fin,sc,w)=>fin||sc?m:+w>0&&+w<LINE_MIN?`stroke-width="${Math.ceil(LINE_MIN*1000)/1000}"`:m);
 function build(type,p,style,opt={}){S=resolve(style);REP=repNew();BB={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};CB={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};const P={...T[type].def,...p};
  const tn=P.tone;if(tn==='accent2')S.accent=S.accent2;else if(tn==='ink')S.accent=S.ink;else if(/^[1-6]$/.test(tn))S.accent=S.palette[+tn-1];
  /* 'auto' shapes follow the cell shape — except a banner's, which follows the style's label treatment */
  ['shape','node','endShape','specialShape'].forEach(k=>{if(P[k]==='auto'&&!(type==='banner'&&k==='shape'))P[k]=S.cellShape});
  const L=runB(type,P);koApply(L);if(BB.x0>BB.x1)BB={x0:0,y0:0,x1:1,y1:1};
  const DK=['die','crease','perf','kiss'],keys=Object.keys(L).filter(k=>L[k].length&&!(opt.noGuides&&k==='guides')&&!(opt.die==='none'&&DK.includes(k))&&!(opt.die==='only'&&!DK.includes(k)));
- const body=keys.map(k=>`<g id="${opt.prefix||type}-${LN[k]}">${L[k].join('')}</g>`).join('');
+ const body=printableLines(keys.map(k=>`<g id="${opt.prefix||type}-${LN[k]}">${L[k].join('')}</g>`).join(''));
  const core=CB.x0<CB.x1?{x:CB.x0,y:CB.y0,w:CB.x1-CB.x0,h:CB.y1-CB.y0}:null;
  const report=REP;REP=null;return{x:BB.x0,y:BB.y0,w:BB.x1-BB.x0,h:BB.y1-BB.y0,body,core,report}}
 

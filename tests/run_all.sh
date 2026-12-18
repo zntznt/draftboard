@@ -25,3 +25,4 @@ timeout 300 python3 /home/claude/rw-forge-tests/d34_origfonts.py
 timeout 400 python3 /home/claude/rw-forge-tests/d35_download.py
 node /home/claude/rw-forge-tests/d36_fit.js | tail -1
 node /home/claude/rw-forge-tests/d37_shapedcut.js | tail -1
+timeout 300 python3 /home/claude/rw-forge-tests/d38_checks.py | tail -1

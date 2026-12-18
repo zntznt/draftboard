@@ -286,3 +286,9 @@ kbd{font:500 11.5px "Geist Mono",ui-monospace,monospace;border:1px solid var(--l
 #inspector .ok{color:light-dark(#15803d,#4ade80);font-size:12px}
 #inspector code{font-family:'Geist Mono',monospace;font-size:11px}
 #datapane .hint{margin:0 0 8px;padding:0;max-width:none}
+
+/* print-and-play findings */
+.vrep .vi.gate b{color:light-dark(#b42318,#f97066)}
+.vrep .gtag{display:inline-block;font-size:10.5px;font-weight:700;padding:0 5px;border-radius:4px;background:#d92d20;color:#fff;margin-right:2px}
+.vrep .vi small i{font-style:normal;color:var(--ink)}
+#ovl .chkb{pointer-events:all;cursor:pointer}

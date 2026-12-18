@@ -608,7 +608,12 @@ function openKeys(){closeModals();const K=[['Command palette',MOD+'K'],['Select 
 document.addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeModals()});
 
 /* ---------------- export ---------------- */
-let DL=null;(async()=>{try{if(window.claude&&window.claude.use)DL=await window.claude.use('downloads')}catch(e){}})();
+/* Saving files: inside Claude the host's download service saves them; anywhere else (GitHub Pages, a local server)
+   the browser downloads them directly. DL is never null, so every save path works in both. */
+const MIME={pdf:'application/pdf',png:'image/png',svg:'image/svg+xml',zip:'application/zip',json:'application/json',csv:'text/csv'};
+const BROWSER_DL={kind:'browser',save:async({filename,data})=>{const ext=(filename.match(/\.([a-z0-9]+)$/i)||[])[1]||'',blob=data instanceof Blob?data:new Blob([data],{type:MIME[ext.toLowerCase()]||'application/octet-stream'});
+ const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=filename;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return{status:'saved'}}};
+let DL=BROWSER_DL;(async()=>{try{if(window.claude&&window.claude.use){const h=await window.claude.use('downloads');if(h)DL=h}}catch(e){}})();
 const slug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'element';
 function sceneSVG(list,o={}){const m=+(o.margin??2),defs=[];let box;const used={};if(o.sheet){list=list.filter(e=>{const a=aabb(e),q=o.sheet;return a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y});o={...o,board:true}}const ids=list.map(e=>{let s=slug(e.name);used[s]=(used[s]||0)+1;return used[s]>1?s+'-'+used[s]:s});
  const pg=o.sheet||(o.board?allSheets().find(q=>q.main)||{x:0,y:0,w:doc.board.w,h:doc.board.h}:null),PF=pg?fmtOf(pg):null;
@@ -682,7 +687,7 @@ function renderExport(){const n=sel.size,all=doc.els.filter(e=>!e.hidden).length
  <div class="ft"><span class="msg" id="ex-msg" style="margin-right:auto;color:var(--mut);font-size:12.5px;align-self:center"></span><button class="btn" id="ex-copy">Copy SVG</button><button class="btn pri" id="ex-go"${DL?'':' disabled'}>${ico('dl','').replace('class=""','style="width:16px;height:16px;vertical-align:-3px;margin-right:4px"')}Download</button></div>`}
 $('#m-export').addEventListener('change',e=>{const t=e.target;if(t.name)EX[t.name]=t.value;if(t.id==='ex-dpi')EX.dpi=+t.value;if(t.id==='ex-guides')EX.guides=t.checked;if(t.id==='ex-labels')EX.labels=t.checked;if(t.id==='ex-paper')EX.paper=t.checked;if(t.id==='ex-die')EX.die=t.value;if(t.id==='ex-nicks')EX.nicks=t.checked;if(t.id==='ex-margin')EX.margin=+t.value||0;if(t.id==='ex-name')EX.name=t.value.trim();try{localStorage.setItem(KEY+'-ex',JSON.stringify(EX))}catch(err){}if(t.name)renderExport()});
 const exList=()=>{const vis=doc.els.filter(e=>!e.hidden);return EX.scope==='sel'||(EX.scope==='each'&&sel.size)?vis.filter(e=>sel.has(e.id)):vis};
-const baseName=()=>EX.name||(EX.scope==='sheets'?slug(doc.name)+'-sheets':EX.scope==='board'?'artboard':EX.scope==='sel'&&sel.size===1?slug(selEls()[0].name):EX.scope==='sel'?'selection':'rw-assets');
+const baseName=()=>EX.name||(EX.scope==='sheets'?slug(doc.name)+'-sheets':EX.scope==='board'?'artboard':EX.scope==='sel'&&sel.size===1?slug(selEls()[0].name):EX.scope==='sel'?'selection':slug(doc.name));
 function single(){const L=exList();return EX.fmt==='sym'?symbolSheet(L,{guides:EX.guides,labels:EX.labels}):sceneSVG(L,{board:EX.scope==='board',margin:EX.margin,guides:EX.guides,paper:EX.paper,pdf:EX.fmt==='pdf'})}
 $('#m-export').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const msg=$('#ex-msg');
  if(b.id==='ex-copy'){try{const s=EX.scope==='each'?sceneSVG(exList(),{margin:EX.margin,guides:EX.guides}):single();await navigator.clipboard.writeText(s.svg);msg.textContent='SVG copied. In Illustrator, paste onto an artboard.'}catch(err){msg.textContent='Copy was blocked by the browser.'}return}
@@ -700,13 +705,13 @@ $('#m-export').addEventListener('click',async e=>{const b=e.target.closest('butt
   let file,data;if(EX.die==='separate'){EXRUN={die:'none',nicks:EX.nicks};const A=await produce();EXRUN={die:'with',nicks:EX.nicks};const B=await produce();EXRUN={die:'with',nicks:false};
    await loadJS('vendor/jszip.min.js');const z=new window.JSZip(),sfx=(f,s)=>f.replace(/(\.[a-z]+)$/,s+'$1');z.file(sfx(A.file,'-art'),A.data);z.file(sfx(B.file,'-dielines'),B.data);data=await z.generateAsync({type:'blob'});file=baseName()+'-print.zip'}
   else{EXRUN={die:EX.die,nicks:EX.nicks};({file,data}=await produce());EXRUN={die:'with',nicks:false}}
-  await DL.save({filename:file,data});msg.textContent=`Saved ${file}`}
+  await DL.save({filename:file,data});msg.textContent=`${DL.kind==='browser'?'Downloaded':'Saved'} ${file}`}
  catch(err){msg.textContent=err&&err.code==='declined'?'Download cancelled.':err&&err.code==='rate_limited'?'A save prompt is already open.':'Export failed: '+((err&&err.message)||err)}
  finally{EXRUN={die:'with',nicks:false};b.disabled=false;b.innerHTML=o}});
 $('#b-export').addEventListener('click',openExport);
 
 /* ---------------- project files ---------------- */
-async function saveProject(){saveNow();const fams=usedFamilies(doc),cf=CF.filter(c=>fams.has(c.family)).map(c=>({family:c.family,weight:c.weight,style:c.style,fileName:c.fileName,b64:b64(c.data)}));const js=JSON.stringify(doc),ims=[];for(const r of Object.values(IMGS)){if(js.includes(r.name)||(doc.data||[]).some(d=>d.rows.some(row=>row.some(c=>String(c).split(/[\\/]/).pop().toLowerCase()===r.name.toLowerCase())))){try{const cur=await idbTx('readonly',st=>st.get(r.name),'images');if(cur)ims.push({name:r.name,type:r.type,credit:r.credit||'',b64:b64(cur.data)})}catch(e){}}}const extra={...(cf.length?{customFonts:cf}:{}),...(ims.length?{customImages:ims}:{})};const data=JSON.stringify(Object.keys(extra).length?{...doc,...extra}:doc,null,1);if(DL){try{await DL.save({filename:slug(doc.name)+'.forge.json',data});toast('Project file saved')}catch(e){toast(e&&e.code==='declined'?'Save cancelled':'Save unavailable: '+(e.message||e.code))}}else openProjects(true)}
+async function saveProject(){saveNow();const fams=usedFamilies(doc),cf=CF.filter(c=>fams.has(c.family)).map(c=>({family:c.family,weight:c.weight,style:c.style,fileName:c.fileName,b64:b64(c.data)}));const js=JSON.stringify(doc),ims=[];for(const r of Object.values(IMGS)){if(js.includes(r.name)||(doc.data||[]).some(d=>d.rows.some(row=>row.some(c=>String(c).split(/[\\/]/).pop().toLowerCase()===r.name.toLowerCase())))){try{const cur=await idbTx('readonly',st=>st.get(r.name),'images');if(cur)ims.push({name:r.name,type:r.type,credit:r.credit||'',b64:b64(cur.data)})}catch(e){}}}const extra={...(cf.length?{customFonts:cf}:{}),...(ims.length?{customImages:ims}:{})};const data=JSON.stringify(Object.keys(extra).length?{...doc,...extra}:doc,null,1);if(DL){try{await DL.save({filename:slug(doc.name)+'.draftboard.json',data});toast('Project file saved')}catch(e){toast(e&&e.code==='declined'?'Save cancelled':'Save unavailable: '+(e.message||e.code))}}else openProjects(true)}
 function switchProject(id){if(id===curId)return closeModals();saveNow();const d=loadDoc(id);if(!d)return toast('Could not open that project');doc=d;curId=id;H.past=[];H.future=[];sel.clear();fixIds();refreshAll();fit();closeModals();toast(`Opened ${doc.name}`)}
 /* Components & aids sample: shelf-packed (left to right, wrapping) with measured sizes, so nothing overlaps in any style. */
 function componentEls(theme,bw=210,bh=297){uid=1;const st=theme||RW.STYLE_DEF,M=14,W=Math.max(150,bw)-2*M,G=6,E=[],P=(t,n)=>((T[t].pre||[]).find(q=>q[0]===n)||[0,{}])[1];

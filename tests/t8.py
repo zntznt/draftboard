@@ -17,11 +17,11 @@ with sync_playwright() as p:
     F=pg.evaluate('window.__f')
     for k,v in F.items():
         data=base64.b64decode(v); open('/tmp/out_'+k,'wb').write(data); print(k,len(data))
-    z=zipfile.ZipFile(io.BytesIO(base64.b64decode(F['rw-assets.zip']))); print(z.namelist())
+    z=zipfile.ZipFile(io.BytesIO(base64.b64decode(next(v for k,v in F.items() if k.endswith('.zip'))))); print(z.namelist())
     svg=base64.b64decode(F['artboard.svg']).decode()
     import re; print(re.findall(r'<g id="([^"]+)"',svg)[:14])
     pg.set_content('<body style="margin:0;background:#888">'+svg.split('?>',1)[1].replace('width="210mm" height="297mm"','width="840" height="1188"')+'</body>'); pg.wait_for_timeout(300); pg.screenshot(path='/tmp/exp_board.png',full_page=True)
-    sym=base64.b64decode(F['rw-assets-symbols.svg']).decode()
+    sym=base64.b64decode(next(v for k,v in F.items() if k.endswith('-symbols.svg'))).decode()
     m=re.search(r'width="([\d.]+)mm" height="([\d.]+)mm"',sym); W=float(m.group(1));H=float(m.group(2))
     pg.set_content('<body style="margin:0;background:#fff">'+sym.split('?>',1)[1].replace(m.group(0),f'width="{W*3}" height="{H*3}"')+'</body>'); pg.wait_for_timeout(300); pg.screenshot(path='/tmp/exp_sym.png',full_page=True)
     print('errs',errs)

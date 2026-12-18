@@ -27,3 +27,4 @@ node /home/claude/rw-forge-tests/d36_fit.js | tail -1
 node /home/claude/rw-forge-tests/d37_shapedcut.js | tail -1
 timeout 300 python3 /home/claude/rw-forge-tests/d38_checks.py | tail -1
 timeout 300 python3 /home/claude/rw-forge-tests/d39_playerview.py | tail -1
+timeout 900 python3 /home/claude/rw-forge-tests/d40_blur_ocr.py | tail -1

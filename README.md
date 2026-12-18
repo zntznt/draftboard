@@ -15,7 +15,7 @@ It is a static site: open `index.html` from any web server. Everything runs in y
 - `ext/`: pattern modules used by some styles
 - `fonts/`: bundled fonts for exports (Latin subsets, or original files where the licence reserves the name; see `THIRD_PARTY.md`)
 - `icons/`: bundled icon sets
-- `vendor/`: jsPDF, svg2pdf.js and JSZip, kept here so Draftboard works offline
+- `vendor/`: jsPDF, svg2pdf.js, JSZip and Tesseract.js (OCR for the blur test, loaded on demand), kept here so Draftboard works offline
 - `tests/`: the regression and readability suite (see `tests/README.md`)
 - `licenses/`: licence texts for everything bundled
 

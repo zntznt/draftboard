@@ -1125,6 +1125,11 @@ function applyVision(){applySeat();const g=$('#vis'),on=VSN.c!=='normal'||VSN.a>
  const sg=visSigmaMM(VSN.a,vDist());if(VSN.c==='normal'&&!(sg>0)){g.removeAttribute('filter');$('#visdefs').innerHTML='';return}/* an empty filter would hide the drawing */$('#visdefs').innerHTML=`<filter id="visf" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="linearRGB">${VSN.c!=='normal'?`<feColorMatrix type="matrix" values="${visMat(VSN.c)}"/>`:''}${sg>0?`<feGaussianBlur stdDeviation="${sg.toFixed(3)}"/>`:''}</filter>`;g.setAttribute('filter','url(#visf)')}
 function visSeg(id,key,num){$(id).addEventListener('click',ev=>{const b=ev.target.closest('button[data-v]');if(!b)return;$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));VSN[key]=num?+b.dataset.v:b.dataset.v;applyVision();if($('#vis-rep').dataset.done)visCheck()})}
 visSeg('#vis-c','c');visSeg('#vis-a','a',1);visSeg('#vis-d','d',1);visSeg('#vis-s','s');
+$('#vis-blur').addEventListener('click',async()=>{const bt=$('#vis-blur'),rep=$('#vis-rep');if(bt.dataset.busy){blurRun++;delete bt.dataset.busy;bt.textContent='Blur test';return}
+ bt.dataset.busy='1';bt.textContent='Stop';let box=$('#vis-blurrep');if(!box){box=document.createElement('div');box.id='vis-blurrep';rep.appendChild(box)}box.innerHTML='<p>Loading the reader (about 15 MB, once)…</p>';
+ try{const r=await runBlur((i,n)=>{box.innerHTML=`<p>Reading label ${i} of ${n}…</p>`});if(r){box.innerHTML=blurReport(r);BLUR.forEach((f,id)=>{FIND.set(id,[...(FIND.get(id)||[]).filter(x=>x.check!=='blur'),...f])});drawOverlay()}}
+ catch(e){box.innerHTML=`<p>The blur test could not start: ${esc(String(e&&e.message||e))}</p>`}
+ delete bt.dataset.busy;bt.textContent='Blur test'});
 $('#t-vis').addEventListener('click',()=>{const p=$('#vispop');p.hidden=!p.hidden;$('#t-vis').setAttribute('aria-expanded',String(!p.hidden));applyVision()});
 $('#vis-off').addEventListener('click',()=>{VSN.c='normal';VSN.a=20;VSN.s='held';['#vis-c','#vis-a','#vis-s'].forEach(id=>$(id).querySelectorAll('button').forEach((x,i)=>x.setAttribute('aria-pressed',i?'false':'true')));applyVision()});
 $('#vis-check').addEventListener('click',()=>visCheck());
@@ -1165,7 +1170,8 @@ function inkBoxes(svg){const K=24,out=[],S0=svg.getCTM(),T=[...svg.querySelector
    chkCtx.font=`${te.getAttribute('font-style')||'normal'} ${wt} ${fs*K}px '${RW.OLDSTYLE.includes(fam)&&/\d/.test(str)?'LN '+fam:fam}'`;chkCtx.letterSpacing=(ls*K)+'px';chkCtx.textAlign=an==='middle'?'center':an==='end'?'right':'left';const m=chkCtx.measureText(str);
    let M;try{M=S0.inverse().multiply(te.getCTM())}catch(e){continue}const x=+(tn.getAttribute('x')||te.getAttribute('x')||0),y=+(tn.getAttribute('y')||te.getAttribute('y')||0);
    const C=[[x-m.actualBoundingBoxLeft/K,y-m.actualBoundingBoxAscent/K],[x+m.actualBoundingBoxRight/K-(ls>0?ls:0),y+m.actualBoundingBoxDescent/K]];const P=[[C[0][0],C[0][1]],[C[1][0],C[0][1]],[C[0][0],C[1][1]],[C[1][0],C[1][1]]].map(([u,v])=>[M.a*u+M.c*v+M.e,M.b*u+M.d*v+M.f]);
-   out.push({s:str,L:Math.min(...P.map(q=>q[0])),R:Math.max(...P.map(q=>q[0])),T:Math.min(...P.map(q=>q[1])),B:Math.max(...P.map(q=>q[1])),halo:halo.has(te.getAttribute('x')+','+te.getAttribute('y')+','+te.textContent)})}}return out}
+   chkCtx.font=`${te.getAttribute('font-style')||'normal'} ${wt} ${fs*K}px '${fam}'`;chkCtx.letterSpacing='0px';const xm=chkCtx.measureText('x'),xH=chkCtx.measureText('H'),sc=Math.sqrt(Math.abs(M.a*M.d-M.b*M.c));
+   out.push({s:str,L:Math.min(...P.map(q=>q[0])),R:Math.max(...P.map(q=>q[0])),T:Math.min(...P.map(q=>q[1])),B:Math.max(...P.map(q=>q[1])),halo:halo.has(te.getAttribute('x')+','+te.getAttribute('y')+','+te.textContent),fam,wt,fst:te.getAttribute('font-style')||'normal',fs:fs*sc,ls:ls*sc,xh:xm.actualBoundingBoxAscent/K*sc,cap:xH.actualBoundingBoxAscent/K*sc,rot:Math.abs(M.b)>1e-3||Math.abs(M.c)>1e-3})}}return out}
 async function checkEl(el){const c=built(el);if(CHK.has(c))return CHK.get(c);const b=c.b,st=eff(el),DC=window.DBChecks;if(!DC)return[];const F=[...DC.markChecks(el.type,b.body)];
  if(/data-over="1"/.test(b.body.replace(/<text[^>]*data-deco="1"[^>]*>[^<]*<\/text>/g,'')))F.push({check:'overflow',gate:false,model:'fitting text',condition:`room at capitals of ${RW.FIT_FLOOR} mm, or 15% under the set size`,msg:'text too long for its space even at the smallest size',fix:'abbreviate it or give it more room',at:null});
  {const K=Math.min(24,Math.sqrt(6e6/Math.max(1,(b.w+2)*(b.h+2)))),vb={x:b.x-1,y:b.y-1,w:b.w+2,h:b.h+2},host=document.createElement('div');host.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden';document.body.appendChild(host);
@@ -1180,6 +1186,51 @@ async function checkEl(el){const c=built(el);if(CHK.has(c))return CHK.get(c);con
    agg.forEach(({f,n})=>F.push(merged&&pcs.length>1?{...f,msg:`${f.msg} (on ${n} of ${pcs.length} pieces)`}:f))}
   finally{host.remove()}}
  F.sort((a,b)=>b.gate-a.gate);CHK.set(c,F);return F}
+
+/* ---------------- blur legibility, on demand: the test suite's method (tests/blur) in the browser ----------------
+   Each label is cropped as printed and as the same string in black on white, scaled to a 28 px x-height, and blurred down a
+   ladder of cut-offs in cycles per letter (a Gaussian with its 1/e point at c cycles per x-height: Legge, Pelli, Rubin &
+   Schleske 1985). OCR (Tesseract, vendored) reads each step; a label's limit is the most blur it still reads through. It fails
+   if it needs 2.8 times the size to read as well as the black-on-white version. Clean text gives out near 1.5 cycles per letter,
+   so a label that still reads at 2.83 passes on one OCR pass; only the rest climb the whole ladder, and those at 1.9x or more are
+   confirmed with jittered crops before they count. */
+const BL_LEV=[null,8,5.66,4,2.83,2,1.41,1],BL_XH=28,BL_PEN=2.8,BL_WL='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-%/',BL_WD='0123456789+-%/x';
+let OCRW=null,BLUR=new Map(),blurRun=0;
+async function ocrWorker(){if(OCRW)return OCRW;await loadJS('vendor/tesseract/tesseract.min.js');
+ OCRW=await Tesseract.createWorker('eng',1,{workerPath:'vendor/tesseract/worker.min.js',corePath:'vendor/tesseract/',langPath:'vendor/tesseract',gzip:true,workerBlobURL:false,cacheMethod:'none',logger:()=>{}});return OCRW}
+const blNorm=t=>t.toLowerCase().replace(/[^a-z0-9]/g,''),blNum=t=>/^[\s0-9+\-\u2212\u2013%/x\u00d7]+$/.test(t);
+async function blReads(w,src,c,str,invert,jit=0){const k=jit===2?1.04:1,cv=document.createElement('canvas');cv.width=Math.round(src.width*k);cv.height=Math.round(src.height*k);const g=cv.getContext('2d');g.fillStyle=invert?'#000':'#fff';g.fillRect(0,0,cv.width,cv.height);
+ g.filter=`grayscale(1)${invert?' invert(1)':''}${c?` blur(${(BL_XH*k/(Math.PI*Math.SQRT2*c)).toFixed(3)}px)`:''}`;g.drawImage(src,jit===1?1:0,0,cv.width,cv.height);
+ await w.setParameters({tessedit_pageseg_mode:blNorm(str).length===1?'10':(str.trim().includes(' ')?'7':'8'),tessedit_char_whitelist:blNum(str)?BL_WD:BL_WL});
+ const r=await w.recognize(cv);return blNorm(r.data.text).includes(blNorm(str))}
+const blAny=async(w,src,c,str,act,jit=0)=>await blReads(w,src,c,str,false,jit)||(act&&await blReads(w,src,c,str,true,jit));
+/* tests/blur/confirm.py: OCR on a single noisy character can stop the ladder early, so a flagged label is re-read with three
+   jittered crops (as is, 1 px shift, 4% larger); a step reads when two of the three do, and the ladder ends after two missed steps */
+async function blConfirm(w,src,str,act){let lim=null,miss=0;for(const c of BL_LEV){let n=0;for(const j of [0,1,2])if(await blAny(w,src,c,str,act,j))n++;
+ if(n>=2){lim=c===null?99:c;miss=0}else if(++miss>=2||c===null)break}return lim}
+async function blLimit(w,src,str,act){let lim=null;for(const c of BL_LEV){if(!(await blAny(w,src,c,str,act)))break;lim=c===null?99:c}return lim}
+function blRef(q,m,K){const W=Math.ceil((q.R-q.L+2*m.x)*K),H=Math.ceil((q.B-q.T+2*m.y)*K),cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);
+ g.font=`${q.fst} ${q.wt} ${q.fs*K}px '${q.fam}'`;g.letterSpacing=(q.ls*K)+'px';g.fillStyle='#000';const mt=g.measureText(q.s);g.fillText(q.s,m.x*K+mt.actualBoundingBoxLeft,m.y*K+mt.actualBoundingBoxAscent);return cv}
+async function blAct(c,q,m,K,css,paper){const vb={x:q.L-m.x,y:q.T-m.y,w:q.R-q.L+2*m.x,h:q.B-q.T+2*m.y},b=c.b;
+ const im=await visRaster(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w}mm" height="${vb.h}mm"><style>${css}</style><defs>${c.defs}</defs><rect x="${vb.x}" y="${vb.y}" width="${vb.w}" height="${vb.h}" fill="${paper}"/>${b.body}</svg>`,vb.w,vb.h,K);
+ if(!im)return null;const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;cv.getContext('2d').putImageData(im,0,0);return cv}
+async function runBlur(onProgress){const my=++blurRun,w=await ocrWorker(),out=new Map(),jobs=[];
+ for(const [el,top] of leafList(doc.els)){const c=built(el),b=c.b,vb={x:b.x-1,y:b.y-1,w:b.w+2,h:b.h+2},host=document.createElement('div');host.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden';document.body.appendChild(host);
+  try{host.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w}" height="${vb.h}"><defs>${c.defs}</defs>${b.body}</svg>`;
+   const seen=new Set();inkBoxes(host.firstChild).forEach(q=>{if(q.halo||q.rot||!blNorm(q.s)||q.s.length>30||!(q.xh>0))return;const k=q.s+'|'+q.fam+'|'+q.wt+'|'+q.fs.toFixed(2);if(seen.has(k))return;seen.add(k);jobs.push({el,top,c,q})})}finally{host.remove()}}
+ const css=new Map(),st0=el=>{const st=eff(el);return hexOk(st.paper)?st.paper:'#ffffff'};let i=0;
+ for(const j of jobs){if(my!==blurRun)return null;onProgress&&onProgress(++i,jobs.length);const {el,top,c,q}=j,K=BL_XH/q.xh,m={x:.4*q.cap,y:.3*q.cap};/* the suite's crop: 0.4 cap height either side, 0.3 above and below */
+  if(!css.has(c))css.set(c,await bundledFontCSS(c.b.body));const act=await blAct(c,q,m,K,css.get(c),st0(el));if(!act)continue;
+  if(await blAny(w,act,2.83,q.s,true)&&await blAny(w,act,4,q.s,true))continue;/* reads where clean text needs about half the size: passes */
+  const ref=await blLimit(w,blRef(q,m,K),q.s,false);if(ref===null||ref===99)continue;/* the plain version reads only sharp, or not at all: OCR gives no verdict (as in tests/blur) */
+  const lim=await blLimit(w,act,q.s,true);if(lim===null)continue;/* unreadable even sharp: an OCR limit (symbols, single strokes), not a verdict */
+  let pen=lim===99?999:lim/ref;if(pen<1.9||pen>=999)continue;
+  {const r2=await blConfirm(w,blRef(q,m,K),q.s,false),l2=await blConfirm(w,act,q.s,true);if(r2===null||r2===99||l2===null)continue;pen=l2===99?999:l2/r2}
+  if(pen<BL_PEN||pen>=999)continue;
+  if(!out.has(top.id))out.set(top.id,[]);out.get(top.id).push({check:'blur',gate:false,model:'reading through blur (Legge et al. 1985: plain text reads to about 1.5 cycles per letter)',condition:`no more than ${BL_PEN}\u00d7 the size the same text needs in black on white`,msg:`\u201c${q.s.slice(0,18)}\u201d needs about ${pen.toFixed(1)}\u00d7 the size of plain black text to read as well${blNorm(q.s).length===1&&pen<4?' (a single character just past the line, where OCR is least sure)':''}`,fix:'raise its contrast with the ground, thicken it, or make it larger',el})}
+ if(my!==blurRun)return null;BLUR=out;return{labels:jobs.length,fails:[...out.values()].flat().length}}
+function blurReport(r){if(!r)return'';const rows=[...BLUR.entries()].map(([id,f])=>[byId(id),f]).filter(([e])=>e);
+ return`<h4>Blur legibility</h4><p>${r.labels} label${r.labels===1?'':'s'} read by OCR as the sheet blurs. This tests how well each label\u2019s shape survives blur (thin strokes, screens, outlines, crowding); contrast is in the size and colour checks above. ${rows.length?`${r.fails} need${r.fails===1?'s':''} much more size than plain black text to read as well.`:'All read about as well as plain black text.'}</p>`+rows.map(([e,f])=>`<div class="vi" data-vid="${e.id}"><b>${esc(e.name||e.type)}</b><span>${f.length}</span>${f.map(x=>`<small>${findingLine(x)}</small>`).join('')}</div>`).join('')}
 function scheduleChecks(){clearTimeout(chkT);chkT=setTimeout(runChecks,700)}
 async function runChecks(){const my=++chkRun;try{await document.fonts.ready}catch(e){}const out=new Map();
  for(const [el,top] of leafList(doc.els)){if(my!==chkRun)return;let f=[];try{f=await checkEl(el)}catch(e){}if(f.length){if(!out.has(top.id))out.set(top.id,[]);out.get(top.id).push(...f.map(x=>({...x,el})))}await new Promise(r=>setTimeout(r,0))}
@@ -1211,5 +1262,5 @@ function visPalette(){const st={...RW.STYLE_DEF,...doc.theme},P=[1,2,3,4,5,6].ma
  return`<h4>Palette colours as small marks</h4>`+(pairs.length?`<p>${pairs.length} pair${pairs.length>1?'s':''} of palette colours sit under two noticeable differences apart for some readers, so a 4 mm mark in one could be taken for the other. Where colour carries meaning (player colours, tones, premiums), print a word, number or symbol with it as well.</p>`+pairs.slice(0,6).map(p=>`<p>${sw(P[p.i])}${sw(P[p.j])} a${p.i+1} and a${p.j+1} — ${p.nm} (${p.d.toFixed(1)})</p>`).join(''):`<p class="ok">All six palette colours stay apart for typical, protan, deutan and tritan readers.</p>`)}
 loadImages();
 refreshAll();requestAnimationFrame(()=>fit());
-window.__forge={checkEl,runChecks,previewFix,applyFix,cancelFix,preview:()=>PREVIEW,history:()=>H,findings:()=>FIND,ensureFonts,setExRun:o=>{EXRUN={...EXRUN,...o}},fmtOf,foldLines,openLibrary,openKeys,addPage,draw,switchProject,cur:()=>curId,doc:()=>doc,coreBox,aabb,tidy,select,add,sceneSVG,symbolSheet,toPDF,toPNG,bundledFont,ORIGINAL_TTF,PDF_FONTS,loadJS,align,group,ungroup,undo,redo,fit,V};
+window.__forge={checkEl,runChecks,runBlur,blurFindings:()=>BLUR,built,inkBoxes,bundledFontCSS,blAct,blRef,previewFix,applyFix,cancelFix,preview:()=>PREVIEW,history:()=>H,findings:()=>FIND,ensureFonts,setExRun:o=>{EXRUN={...EXRUN,...o}},fmtOf,foldLines,openLibrary,openKeys,addPage,draw,switchProject,cur:()=>curId,doc:()=>doc,coreBox,aabb,tidy,select,add,sceneSVG,symbolSheet,toPDF,toPNG,bundledFont,ORIGINAL_TTF,PDF_FONTS,loadJS,align,group,ungroup,undo,redo,fit,V};
 })();

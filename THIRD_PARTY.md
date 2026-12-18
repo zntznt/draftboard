@@ -9,6 +9,11 @@ Everything bundled with Draftboard, with its licence. Licence texts are in `lice
 | jsPDF 4.2.1 | MIT | `vendor/jspdf.umd.min.js` | `licenses/vendor/jspdf.txt` |
 | svg2pdf.js 2.9.0 | MIT | `vendor/svg2pdf.umd.min.js` | `licenses/vendor/svg2pdf.txt` |
 | JSZip 3.10.1 | MIT or GPLv3 (used under MIT) | `vendor/jszip.min.js` | `licenses/vendor/jszip.txt` |
+| Tesseract.js 7.0.0 | Apache-2.0 | `vendor/tesseract/tesseract.min.js`, `worker.min.js` | `licenses/vendor/tesseract.js.txt` |
+| tesseract.js-core 6.1.2 (LSTM builds) | Apache-2.0 | `vendor/tesseract/tesseract-core-*-lstm.wasm.js` | `licenses/vendor/tesseract.js-core.txt` |
+| English model, `eng.traineddata` (4.0.0 best_int), via @tesseract.js-data/eng 1.0.0 | Apache-2.0 (Tesseract tessdata); package MIT | `vendor/tesseract/eng.traineddata.gz` | `licenses/vendor/tesseract.js-core.txt` (Apache-2.0 text) |
+
+The Tesseract files are loaded only when someone runs the Blur test in the vision panel.
 
 ## Icons
 

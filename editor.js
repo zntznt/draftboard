@@ -1152,12 +1152,16 @@ function inkBoxes(svg){const K=24,out=[],S0=svg.getCTM(),T=[...svg.querySelector
    out.push({s:str,L:Math.min(...P.map(q=>q[0])),R:Math.max(...P.map(q=>q[0])),T:Math.min(...P.map(q=>q[1])),B:Math.max(...P.map(q=>q[1])),halo:halo.has(te.getAttribute('x')+','+te.getAttribute('y')+','+te.textContent)})}}return out}
 async function checkEl(el){const c=built(el);if(CHK.has(c))return CHK.get(c);const b=c.b,st=eff(el),DC=window.DBChecks;if(!DC)return[];const F=[...DC.markChecks(el.type,b.body)];
  if(/data-over="1"/.test(b.body.replace(/<text[^>]*data-deco="1"[^>]*>[^<]*<\/text>/g,'')))F.push({check:'overflow',gate:false,model:'fitting text',condition:`room at capitals of ${RW.FIT_FLOOR} mm, or 15% under the set size`,msg:'text too long for its space even at the smallest size',fix:'abbreviate it or give it more room',at:null});
- if(el.type!=='merge'){const K=Math.min(24,Math.sqrt(6e6/Math.max(1,(b.w+2)*(b.h+2)))),vb={x:b.x-1,y:b.y-1,w:b.w+2,h:b.h+2},host=document.createElement('div');host.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden';document.body.appendChild(host);
+ {const K=Math.min(24,Math.sqrt(6e6/Math.max(1,(b.w+2)*(b.h+2)))),vb={x:b.x-1,y:b.y-1,w:b.w+2,h:b.h+2},host=document.createElement('div');host.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden';document.body.appendChild(host);
   try{host.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w}" height="${vb.h}"><defs>${c.defs}</defs>${b.body}</svg>`;const svg=host.firstChild;
    F.push(...DC.lineChecks(svg));const texts=inkBoxes(svg);
    const img=await visRaster(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w}mm" height="${vb.h}mm"><defs>${c.defs}</defs>${b.body.replace(/<text[\s\S]*?<\/text>/g,'').replace(/<g data-fin="1"[^>]*>[\s\S]*?<\/g>/g,'').replace(/<g id="[a-zA-Z]+-guides">[\s\S]*?<\/g>(?=<g id=|$)/,'')}</svg>`,vb.w,vb.h,K);
    F.push(...DC.collisionChecks(texts,img,vb,K));
-   if((el.type==='card'||el.type==='counter')&&b.core)F.push(...DC.pieceChecks(el.type,b.core,+el.p.bleed||0,el.p.dieColor==='magenta',texts,img,vb,K,hexOk(st.paper)?st.paper:'#ffffff'))}
+   /* cut pieces: the element itself if it is a card or counter, else whatever a merged sheet placed. Abutting pieces share their cut, so their neighbours' art stands in for bleed. */
+   const merged=el.type==='merge',pcs=(el.type==='card'||el.type==='counter')&&b.core?[{type:el.type,...b.core,bleed:+el.p.bleed||0}]:(b.pieces||[]),die=merged?el.p.dieLines&&el.p.dieColor==='magenta'&&+el.p.gap>0:el.p.dieColor==='magenta',paper=hexOk(st.paper)?st.paper:'#ffffff',agg=new Map();
+   pcs.forEach(pc=>{const tr={x:pc.x,y:pc.y,w:pc.w,h:pc.h},mine=merged?texts.filter(q=>{const cx=(q.L+q.R)/2,cy=(q.T+q.B)/2;return cx>tr.x-1&&cx<tr.x+tr.w+1&&cy>tr.y-1&&cy<tr.y+tr.h+1}):texts;
+    DC.pieceChecks(pc.type,tr,pc.bleed,die,mine,img,vb,K,paper).forEach(f=>{const a=agg.get(f.check);if(a)a.n++;else agg.set(f.check,{f,n:1})})});
+   agg.forEach(({f,n})=>F.push(merged&&pcs.length>1?{...f,msg:`${f.msg} (on ${n} of ${pcs.length} pieces)`}:f))}
   finally{host.remove()}}
  F.sort((a,b)=>b.gate-a.gate);CHK.set(c,F);return F}
 function scheduleChecks(){clearTimeout(chkT);chkT=setTimeout(runChecks,700)}

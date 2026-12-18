@@ -1490,7 +1490,7 @@ B.merge=p=>{const L=lay(),src=DATA[p.source];if(!src||!Array.isArray(src.rows)||
  const first=subBuild(type,fillTemplate(type,tp,bind,src,rows[0])),cw=first.cb.w,ch=first.cb.h,sep=Math.max(8,cw*.5);
  for(let sh=0;sh<nSheets;sh++){const R=rows.slice(sh*per,(sh+1)*per),nr=Math.ceil(R.length/cols),W=cols*cw+(cols-1)*g,Hs=nr*ch+(nr-1)*g,oy=sh*(Hs+16);
   sides.forEach((sd,si)=>{const ox=si*(W+sep),shaped=[];R.forEach((r,i)=>{const rr=Math.floor(i/cols),c0=i%cols,c=sd==='back'?cols-1-c0:c0;let P=fillTemplate(type,tp,bind,src,r);if(sd==='back')P={...P,...backP};if(hasFace&&type==='counter'&&p.dieLines)P.dieLines=false;
-    const inst=subBuild(type,P),dx=ox+c*(cw+g)-inst.cb.x,dy=oy+rr*(ch+g)-inst.cb.y;place(L,inst,dx,dy,nameOf(r,sh*per+i)+(sd==='back'?'-back':''));if(PIECE_CUT[type])shaped.push(PIECE_CUT[type]({...T[type].def,...P},dx,dy))});
+    const inst=subBuild(type,P),dx=ox+c*(cw+g)-inst.cb.x,dy=oy+rr*(ch+g)-inst.cb.y;place(L,inst,dx,dy,nameOf(r,sh*per+i)+(sd==='back'?'-back':''));if(type==='card'||type==='counter')PIECES.push({type,x:inst.cb.x+dx,y:inst.cb.y+dy,w:inst.cb.w,h:inst.cb.h,bleed:+inst.P.bleed||0});if(PIECE_CUT[type])shaped.push(PIECE_CUT[type]({...T[type].def,...P},dx,dy))});
    if(p.dieLines){const cells=R.map((_,i)=>{const rr=Math.floor(i/cols),c=i%cols;return[ox+c*(cw+g),oy+rr*(ch+g),cw,ch]});dieLine(L,shaped.length?(g>0?shaped.map(q=>q.closed).join(''):dieShared(shaped.flatMap(q=>q.prims))):dieCells(cells,g>0),p.cut==='kiss'?'kiss':'cut',p.dieColor==='magenta'?'magenta':'ink',{w:.12});
     /* a sticker sheet: stickers are kiss-cut through the face stock only; the backing is trimmed around them with a margin to peel from */
     if(p.cut==='kiss'){const m=Math.max(3,g),x1=Math.max(...cells.map(q=>q[0]+q[2])),y1=Math.max(...cells.map(q=>q[1]+q[3]));dieLine(L,`M${r2(ox-m)} ${r2(oy-m)}H${r2(x1+m)}V${r2(y1+m)}H${r2(ox-m)}Z`,'cut',p.dieColor==='magenta'?'magenta':'ink',{w:.12});bb(ox-m,oy-m,x1-ox+2*m,y1-oy+2*m)}}
@@ -2020,7 +2020,9 @@ Object.values(T).forEach(t=>{if(!('tone' in t.def)){t.def.tone='accent';t.f.unsh
    style line weight are raised to it. Surface finishes (data-fin) and scaled glyphs, which use their own units, are left as drawn. */
 const LINE_MIN=.25*25.4/72;
 const printableLines=b=>b.replace(/(<g data-fin="1"[\s\S]*?<\/g>)|(<g transform="[^"]*scale\([\s\S]*?<\/g>)|stroke-width="(\d*\.?\d+)"/g,(m,fin,sc,w)=>fin||sc?m:+w>0&&+w<LINE_MIN?`stroke-width="${Math.ceil(LINE_MIN*1000)/1000}"`:m);
-function build(type,p,style,opt={}){S=resolve(style);REP=repNew();BB={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};CB={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};const P={...T[type].def,...p};
+/* cut pieces placed by a merged sheet, in sheet coordinates: {type,x,y,w,h,bleed}, for the print checks */
+let PIECES=[];
+function build(type,p,style,opt={}){PIECES=[];S=resolve(style);REP=repNew();BB={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};CB={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};const P={...T[type].def,...p};
  const tn=P.tone;if(tn==='accent2')S.accent=S.accent2;else if(tn==='ink')S.accent=S.ink;else if(/^[1-6]$/.test(tn))S.accent=S.palette[+tn-1];
  /* 'auto' shapes follow the cell shape — except a banner's, which follows the style's label treatment */
  ['shape','node','endShape','specialShape'].forEach(k=>{if(P[k]==='auto'&&!(type==='banner'&&k==='shape'))P[k]=S.cellShape});
@@ -2028,7 +2030,7 @@ function build(type,p,style,opt={}){S=resolve(style);REP=repNew();BB={x0:1e9,y0:
  const DK=['die','crease','perf','kiss'],keys=Object.keys(L).filter(k=>L[k].length&&!(opt.noGuides&&k==='guides')&&!(opt.die==='none'&&DK.includes(k))&&!(opt.die==='only'&&!DK.includes(k)));
  const body=printableLines(keys.map(k=>`<g id="${opt.prefix||type}-${LN[k]}">${L[k].join('')}</g>`).join(''));
  const core=CB.x0<CB.x1?{x:CB.x0,y:CB.y0,w:CB.x1-CB.x0,h:CB.y1-CB.y0}:null;
- const report=REP;REP=null;return{x:BB.x0,y:BB.y0,w:BB.x1-BB.x0,h:BB.y1-BB.y0,body,core,report}}
+ const report=REP;REP=null;return{x:BB.x0,y:BB.y0,w:BB.x1-BB.x0,h:BB.y1-BB.y0,body,core,report,pieces:PIECES.length?PIECES:null}}
 
 /* Style specimen: a fixed composition that shows a game style at a glance. */
 function compose(items,style){const parts=[];let defs='';items.forEach(it=>{const b=build(it.type,it.p,style);defs+=takeDefs();parts.push({...it,b})});

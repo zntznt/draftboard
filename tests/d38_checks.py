@@ -60,6 +60,19 @@ with sync_playwright() as p:
     pg.wait_for_timeout(2500)
     left = pg.evaluate("()=>{const F=window.__forge,e=F.doc().els.find(x=>x.type==='counter');return(F.findings().get(e.id)||[]).map(x=>x.check)}")
     if 'bleed' in left: fails.append('bleed gate stayed after setting bleed')
+    # 6. merged sheets: each placed counter is a cut piece; printer-cut pieces with gaps need bleed, abutting ones share their cut
+    open('/tmp/d38.csv', 'w').write('name\nA\nB\nC\nD\nE\nF\n')
+    pg.click('[data-tab=data]'); pg.set_input_files('#f-data', '/tmp/d38.csv'); pg.wait_for_timeout(500)
+    m = pg.evaluate("""async()=>{const F=window.__forge,d=F.doc(),src=d.data[d.data.length-1].id;
+      F.add('merge',{source:src,tpl:'counter',tp:{bleed:0},cols:3,gap:2,dieLines:true,dieColor:'magenta'});const spaced=d.els[d.els.length-1];
+      F.add('merge',{source:src,tpl:'counter',tp:{bleed:0},cols:3,gap:0,dieLines:true,dieColor:'magenta'});const abut=d.els[d.els.length-1];
+      F.add('merge',{source:src,tpl:'counter',tp:{bleed:0},cols:3,gap:2,dieLines:true,dieColor:'ink'});const hand=d.els[d.els.length-1];
+      const f=async e=>(await F.checkEl(e)).map(x=>[x.check,x.gate,x.msg]);return{spaced:await f(spaced),abut:await f(abut),hand:await f(hand),n:RW.build('merge',spaced.p,d.theme).pieces?.length||0}}""")
+    sb = [x for x in m['spaced'] if x[0] == 'bleed']
+    if not sb or not sb[0][1] or f"of {m['n']} pieces" not in sb[0][2]: fails.append(f"spaced printer-cut counters: no per-piece bleed gate {m['spaced']}")
+    if any(x[0] == 'bleed' for x in m['abut']): fails.append(f"abutting counters wrongly need bleed {m['abut']}")
+    if any(x[0] == 'bleed' for x in m['hand']): fails.append(f"hand-cut counters wrongly need bleed {m['hand']}")
+    seen['merged sheet'] = [[x[0], x[1]] for x in m['spaced']]
     if errs: fails.append('page errors: ' + str(errs[:3]))
     b.close()
 srv.shutdown()

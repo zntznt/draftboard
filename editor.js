@@ -631,7 +631,7 @@ function sceneSVG(list,o={}){const m=+(o.margin??2),defs=[];let box;const used={
    pieces) gets one at its midpoint, so every piece on an abutting sheet has a nick on each side. */
 function nickSVG(p){if(!EXRUN.nicks||!/data-die="cut"/.test(p.svg))return p;const NW=.254,host=document.createElementNS('http://www.w3.org/2000/svg','svg');host.style.cssText='position:absolute;left:-9999px;width:1px;height:1px';document.body.appendChild(host);const tp=document.createElementNS('http://www.w3.org/2000/svg','path');host.appendChild(tp);
  try{const svg=p.svg.replace(/<path d="([^"]+)"([^>]*?)data-die="(cut)"/g,(m,d,rest,kind)=>{const subs=d.match(/M[^M]*/g)||[];let out='';
-   subs.forEach(sp=>{tp.setAttribute('d',sp);let len=0;try{len=tp.getTotalLength()}catch(e){}if(!(len>1)){out+=sp;return}const closed=/Z\s*$/i.test(sp),n=closed?Math.max(3,Math.ceil(len/76.2)):(len>=3?1:0);if(!n){out+=sp;return}
+   subs.forEach(sp=>{tp.setAttribute('d',sp);let len=0;try{len=tp.getTotalLength()}catch(e){}if(!(len>1)){out+=sp;return}const closed=/Z\s*$/i.test(sp),n=closed?Math.max(3,Math.ceil(len/76.2)):(len>=3&&!/A/i.test(sp)?1:0);/* a rounded corner on its own is not nicked: tabs belong on straight edges */if(!n){out+=sp;return}
     const at=[...Array(n)].map((_,i)=>closed?(i+.5)*len/n:len/2),runs=[];
     if(closed)for(let i=0;i<n;i++)runs.push([at[i]+NW/2,(i+1<n?at[i+1]:at[0]+len)-NW/2]);else runs.push([0,at[0]-NW/2],[at[0]+NW/2,len]);
     runs.forEach(([s0,e0])=>{if(e0-s0<=.01)return;const steps=Math.max(1,Math.ceil((e0-s0)/.25));let seg='';for(let j=0;j<=steps;j++){const q=tp.getPointAtLength(((s0+(e0-s0)*j/steps)%len+len)%len);seg+=(j?'L':'M')+r2(q.x)+' '+r2(q.y)}out+=seg})});

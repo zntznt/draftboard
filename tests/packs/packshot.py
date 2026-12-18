@@ -1,5 +1,5 @@
 # usage: python3 packshot.py "<Style name>" out.png [sample 0-3]
-# Opens the forge, makes a new project in that style with a sample sheet, screenshots the canvas. Prints page errors.
+# Opens Draftboard, makes a new project in that style with a sample sheet, screenshots the canvas. Prints page errors.
 import os,sys
 from playwright.sync_api import sync_playwright
 name,out=sys.argv[1],sys.argv[2];sample=sys.argv[3] if len(sys.argv)>3 else '1'

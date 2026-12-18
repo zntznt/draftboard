@@ -1,6 +1,6 @@
 # Third-party material
 
-Everything bundled with Asset Forge, with its licence. Licence texts are in `licenses/`.
+Everything bundled with Draftboard, with its licence. Licence texts are in `licenses/`.
 
 ## Code
 
@@ -71,6 +71,6 @@ All fonts come from Google Fonts (github.com/google/fonts) and are bundled as La
 
 ### Open issue: Reserved Font Names
 
-Under the OFL, a Modified Version may not use a Reserved Font Name without the copyright holder's permission. These 11 families declare one, and the forge currently ships them as subsets under their original names: Alfa Slab One, IBM Plex Mono, IBM Plex Serif, Josefin Sans, Limelight, Pirata One, Press Start 2P, Righteous, Rye, Stardos Stencil, Uncial Antiqua.
+Under the OFL, a Modified Version may not use a Reserved Font Name without the copyright holder's permission. These 11 families declare one, and Draftboard currently ships them as subsets under their original names: Alfa Slab One, IBM Plex Mono, IBM Plex Serif, Josefin Sans, Limelight, Pirata One, Press Start 2P, Righteous, Rye, Stardos Stencil, Uncial Antiqua.
 
 Before public release, each needs one of: ship the original, unmodified font file; rename the subset so it no longer uses the Reserved Font Name; or get permission from the copyright holder.

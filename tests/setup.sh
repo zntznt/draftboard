@@ -10,6 +10,9 @@ set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SUDO=""; [ -w /home ] || SUDO="sudo"
 $SUDO mkdir -p /home/claude
+for d in /home/claude/rw-forge /home/claude/rw-forge-tests; do
+  if [ -d "$d" ] && [ ! -L "$d" ]; then echo "$d is a real folder; move it aside first" >&2; exit 1; fi
+done
 $SUDO ln -sfn "$ROOT" /home/claude/rw-forge
 $SUDO ln -sfn "$ROOT/tests" /home/claude/rw-forge-tests
 mkdir -p /tmp/libs/jspdf-4.2.1/package/dist /tmp/libs/svg2pdf.js-2.9.0/package/dist /tmp/libs/jszip/package/dist

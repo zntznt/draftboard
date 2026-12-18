@@ -1,4 +1,4 @@
-/* Roll & write asset forge — rendering engine.
+/* Draftboard — rendering engine.
    Every builder is a pure function of (params, style) → layered SVG in millimetres. */
 (function(){
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -405,7 +405,7 @@ function tbIcon(lay,P,x,y,size,col,o){const k=size/24,tr=`translate(${r2(x)} ${r
  let b;if(duo&&P.f)b=fl(P.f,mix(col,.35,S.paper))+st(P.s)+fl(P.f0,col);else if(!o.outline&&P.f)b=fl(P.f,col)+st(P.fs);else b=st(P.s)+fl(P.f0,col);lay.push(`<g transform="${tr}">${b}</g>`)}
 const SOLID_OWN=['coin','brick'];
 function icon(L,name,cx,cy,size,o={}){if(o.outline===undefined)o={...o,outline:S.iconStyle==='outline'&&!o.solid};if(CUST[name]&&CUST[name].tb){bb(cx-size/2,cy-size/2,size,size);return tbIcon(L[o.layer||'marks'],CUST[name].tb,cx-size/2,cy-size/2,size,o.color||S.ink,o)}if(CUST[name]&&CUST[name].ph){bb(cx-size/2,cy-size/2,size,size);return phIcon(L[o.layer||'marks'],CUST[name].ph,cx-size/2,cy-size/2,size,o.color||S.ink,o)}if(CUST[name]){bb(cx-size/2,cy-size/2,size,size);return customIcon(L,CUST[name],cx-size/2,cy-size/2,size/24,o.color||S.ink,o,L[o.layer||'marks'])}const ic=ICONS[name]||ICONS.star,k=size/24,x=cx-size/2,y=cy-size/2,col=o.color||S.ink,lay=L[o.layer||'marks'],w=r2((ic.w||2)*k);bb(x,y,size,size);
- /* filled glyphs whose Phosphor cue is fine detail (a coin's thin rim, a wall's mortar) use the forge's own wide-gap drawing: measured under blur, the detail drops out and they read as plain blobs */
+ /* filled glyphs whose Phosphor cue is fine detail (a coin's thin rim, a wall's mortar) use Draftboard's own wide-gap drawing: measured under blur, the detail drops out and they read as plain blobs */
  if(ic.ph&&!(ic.f&&SOLID_OWN.includes(name)&&S.iconStyle!=='outline'&&!o.outline&&S.iconStyle!=='duotone'))return phIcon(lay,ic.ph,x,y,size,col,o);
  if(ic.f&&S.iconStyle==='duotone'&&!o.solid&&o.outline!==true)lay.push(`<path d="${tpath(ic.f,x,y,k)}" fill="${mix(col,.35,S.paper)}" stroke="${col}" stroke-width="${r2(1.4*k)}" stroke-linejoin="round" fill-rule="evenodd"/>`);
  else if(ic.f)lay.push(o.outline?`<path d="${tpath(ic.f,x,y,k)}" fill="none" stroke="${col}" stroke-width="${r2(1.6*k)}" stroke-linejoin="round" fill-rule="evenodd"/>`:`<path d="${tpath(ic.f,x,y,k)}" fill="${col}" fill-rule="evenodd"/>`);

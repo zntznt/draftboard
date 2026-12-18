@@ -1,4 +1,4 @@
-# Asset Forge
+# Draftboard
 
 A browser tool for making game surfaces for tabletop prototypes: roll-and-write sheets, tracks, score pads, cards, counters, hex tiles, die nets, tuck boxes and more. Every surface is parametric, can be filled from a spreadsheet, takes its look from a project-wide style, and is checked for how people actually play on it (reading distance, colour vision, pencil marks on the printed ground).
 
@@ -6,7 +6,7 @@ It makes templates for testing and prototyping, not finished art. Final art happ
 
 ## Running it
 
-It is a static site: open `index.html` from any web server. Everything runs in your browser. The forge has no server, stores nothing online and never uploads your files.
+It is a static site: open `index.html` from any web server. Everything runs in your browser. Draftboard has no server, stores nothing online and never uploads your files.
 
 ## Layout
 
@@ -15,12 +15,12 @@ It is a static site: open `index.html` from any web server. Everything runs in y
 - `ext/`: pattern modules used by some styles
 - `fonts/`: bundled fonts (Latin subsets, see `THIRD_PARTY.md`)
 - `icons/`: bundled icon sets
-- `vendor/`: jsPDF, svg2pdf.js and JSZip, kept here so the forge works offline
+- `vendor/`: jsPDF, svg2pdf.js and JSZip, kept here so Draftboard works offline
 - `tests/`: the regression and readability suite (see `tests/README.md`)
 - `licenses/`: licence texts for everything bundled
 
 ## Licence
 
-The forge's code is licensed under the GNU Affero General Public License, version 3 or (at your option) any later version. See `LICENSE`.
+Draftboard's code is licensed under the GNU Affero General Public License, version 3 or (at your option) any later version. See `LICENSE`.
 
-What you make with the forge is yours. `EXPORTS.md` grants an additional permission covering everything the forge places in your exported files, and the starter styles, presets and templates. Third-party material keeps its own licence; see `THIRD_PARTY.md`.
+What you make with Draftboard is yours. `EXPORTS.md` grants an additional permission covering everything Draftboard places in your exported files, and the starter styles, presets and templates. Third-party material keeps its own licence; see `THIRD_PARTY.md`.

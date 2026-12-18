@@ -1,5 +1,5 @@
 /* Hex-and-counter wargame styles.
-   No new drawing treatments: each style is a combination of the forge's existing modular treatments plus the
+   No new drawing treatments: each style is a combination of Draftboard's existing modular treatments plus the
    map/counter keys (mapInks, terrainMark, unitSymbol), set the way the period's production actually worked.
 
    Folio Two-Colour — SPI's magazine and folio games of the 1970s, under art director Redmond A. Simonsen

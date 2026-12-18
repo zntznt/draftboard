@@ -1,11 +1,11 @@
 # Style packs (ext/*.js)
 
-A style pack adds one game style to the Roll & Write Asset Forge, together with the new drawing
+A style pack adds one game style to Draftboard, together with the new drawing
 **treatments** that make it look like itself: cell skins, frame skins, dividers, page textures and
 label (tab) styles. Treatments a pack adds appear in the Style tab for every project, so they must
 work in any style, not only their own.
 
-The forge draws print-and-play roll-and-write sheets (boxes, tracks, grids, cards, tokens) that
+Draftboard draws print-and-play roll-and-write sheets (boxes, tracks, grids, cards, tokens) that
 designers place in Illustrator and InDesign. Output is SVG in **millimetres**. The owner's standing
 requirements: **precise and proportion-safe: nothing bleeds outside its box, nothing is cropped,
 nothing distorts at any size, text never collides with decoration.** Treat that as the bar.

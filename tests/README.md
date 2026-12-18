@@ -1,6 +1,6 @@
 # Test suite
 
-Regression, export and readability tests for the forge. `run_all.sh` runs everything; each line of its output reports pass or the failures found.
+Regression, export and readability tests for Draftboard. `run_all.sh` runs everything; each line of its output reports pass or the failures found.
 
 What it covers, among other things:
 

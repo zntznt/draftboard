@@ -1,5 +1,5 @@
 let gChild=null;
-/* Roll & write asset forge — canvas editor */
+/* Draftboard — canvas editor */
 (function(){
 const RW=window.RW,{T,CATS,esc,r2}=RW;
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -638,7 +638,7 @@ function symbolSheet(list,o){const cols=Math.ceil(Math.sqrt(list.length)),gap=8,
  const d=defsOf(defs);const W=r2(Math.max(...(()=>{let xx=0,mx=0;list.forEach((e,i)=>{if(i&&i%cols===0)xx=0;const a=aabb(e);xx+=a.w+2+gap;mx=Math.max(mx,xx-gap)});return[mx]})())+2),Hh=r2(y+rowH+lab+2);
  return{W,H:Hh,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${Hh}mm" viewBox="-1 -1 ${W} ${Hh}"><defs>${d}${syms}</defs>${uses}</svg>`}}
 const loadJS=src=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('could not load a library from '+new URL(src).host));document.head.appendChild(s)});
-/* PDF fonts: the forge bundles Latin subsets of every built-in style font (fonts/*.js, loaded only when a PDF needs them);
+/* PDF fonts: Draftboard bundles Latin subsets of every built-in style font (fonts/*.js, loaded only when a PDF needs them);
    uploaded TrueType fonts are embedded from the project. Anything else falls back to Helvetica and is reported. */
 const PDF_FONTS={"Comic Neue":[400,700],"Alegreya":[400,500,600,700,800],"Alegreya SC":[400,500,700,800],"Archivo":[400,500,600,700,800],"Baloo 2":[400,500,600,700,800],"Bangers":[400],"Barlow":[400,500,600,700,800],"Barlow Condensed":[400,500,600,700,800],"Bebas Neue":[400],"Bungee":[400],"Caveat":[400,500,600,700],"Chakra Petch":[400,500,600,700],"Cinzel":[400,500,600,700,800,900],"Fraunces":[400,500,600,700,800],"IBM Plex Mono":[400,500,600,700],"IBM Plex Serif":[400,500,600,700],"IM Fell English":[400],"IM Fell English SC":[400],"Inter Tight":[400,500,600,700,800],"Josefin Sans":[400,500,600,700],"Limelight":[400],"Nunito":[400,500,600,700,800],"Oswald":[400,500,600,700],"Patrick Hand":[400],"Pirata One":[400],"Poiret One":[400],"Press Start 2P":[400],"Righteous":[400],"Roboto Slab":[400,500,600,700,800],"Rye":[400],"Shippori Mincho":[400,500,600,700,800],"Silkscreen":[400,700],"Space Grotesk":[400,500,600,700],"Space Mono":[400,700],"Special Elite":[400],"Stardos Stencil":[400,700],"VT323":[400],"Zen Kaku Gothic New":[400,500,700],"Young Serif":[400],"Alfa Slab One":[400],"DotGothic16":[400],"Uncial Antiqua":[400],"Overpass":[400,500,600,700,800],"Fira Sans Condensed":[400,500,600,700,800]};Object.assign(PDF_FONTS,window.RW_PDF_EXTRA||{});
 const nearW=(ws,w)=>ws.reduce((b,x)=>Math.abs(x-w)<Math.abs(b-w)||(Math.abs(x-w)===Math.abs(b-w)&&x>b)?x:b,ws[0]);
@@ -745,7 +745,7 @@ $('#m-file').addEventListener('click',e=>{const b=e.target.closest('button');if(
  if(d.pdel){if(delArm!==d.pdel){delArm=d.pdel;openProjects();return}delArm=null;try{localStorage.removeItem(PK(d.pdel))}catch(err){}index=index.filter(x=>x.id!==d.pdel);try{localStorage.setItem(IDX,JSON.stringify(index))}catch(err){}if(d.pdel===curId){clearTimeout(svT);curId=null;switchProject(index[0].id)}openProjects();toast('Project deleted');return}
  if(d.pf==='save')saveProject();if(d.pf==='open')$('#f-open').click();if(d.pf==='new')openNew()});
 $('#b-proj').addEventListener('click',()=>openProjects(false));
-function projUI(){$('#proj-name').textContent=doc.name;document.title=doc.name+' · Asset forge'}
+function projUI(){$('#proj-name').textContent=doc.name;document.title=doc.name+' · Draftboard'}
 let NP={style:0,sample:true,board:'A4'};
 function openNew(){closeModals();const mine=myStyles(),opts=[...RW.STYLES.map((s,i)=>({k:'s'+i,name:s.name,blurb:s.blurb,style:s.style})),...mine.map((s,i)=>({k:'m'+i,name:s.name,blurb:'Your saved style',style:s.style}))];
  opts.forEach(o=>ensureFonts({...RW.STYLE_DEF,...o.style}));
@@ -821,14 +821,14 @@ function addIcon(icon,notes){const ic=doc.icons||(doc.icons={});const base='u-'+
  if(iconBytes()+JSON.stringify(icon).length>900000){toast('This project already holds a lot of icon data — simplify the SVG or remove some icons');return null}
  before();ic[id]=icon;RW.setIcons(ic);specCache.clear();vCache.clear();draw();renderStyle();renderInspector();saveSoon();toast(`Added icon “${icon.label}”${notes&&notes.length?' — '+notes.join('; '):''}`);return id}
 
-/* ---------------- icon library (Phosphor · Game Icons · Tabler), bundled with the forge and loaded on first use ---------------- */
+/* ---------------- icon library (Phosphor · Game Icons · Tabler), bundled with Draftboard and loaded on first use ---------------- */
 const LIBS=[['ph','Phosphor','icons/lib-ph.js'],['game-icons','Game Icons','icons/lib-game.js'],['tabler','Tabler','icons/lib-tabler.js']];let libPack='game-icons',libQ='',libMore=0,libPickCb=null;const libLoading={};
 function loadLib(k){const L=window.RW_LIB||{};if(L[k])return Promise.resolve(L[k]);if(libLoading[k])return libLoading[k];const f=LIBS.find(x=>x[0]===k)[2];
  return libLoading[k]=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=f;sc.onload=()=>res((window.RW_LIB||{})[k]);sc.onerror=()=>{delete libLoading[k];rej(new Error('Could not load the '+k+' library'))};document.head.appendChild(sc)})}
 function libSVG(pk,name){const P=pk.icons[name];if(pk.kind==='tb')return`<svg viewBox="0 0 24 24">${P.s?`<path d="${P.s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`:''}${P.f0?`<path d="${P.f0}" fill="currentColor"/>`:''}</svg>`+(P.f?'<i class="hasf" title="Has a filled version"></i>':'');if(pk.kind==='ph')return`<svg viewBox="0 0 256 256" fill="currentColor"><path d="${P.f}"/></svg>`;return`<svg viewBox="0 0 ${pk.w} ${pk.w}"${pk.kind==='svg'&&pk.w===512?' fill="currentColor"':''}>${P}</svg>`}
 function openLibrary(pickCb){libPickCb=pickCb||null;closePop();$('#m-lib').hidden=false;renderLib();setTimeout(()=>{const i=$('#lib-q');if(i)i.focus()},30)}
 async function renderLib(){const B=$('#lib-body');const tabs=LIBS.map(([k,t])=>`<button class="btn sm${k===libPack?' on':''}" data-lp="${k}" aria-pressed="${k===libPack}">${t}</button>`).join('');
- B.innerHTML=`<div class="bd"><h2>Icon library</h2><p class="sub">Professionally drawn icons, bundled with the forge. Clicking one adds it to this project’s icons${libPickCb?' and uses it here':''}; it then follows the game style like any other icon.</p>
+ B.innerHTML=`<div class="bd"><h2>Icon library</h2><p class="sub">Professionally drawn icons, bundled with Draftboard. Clicking one adds it to this project’s icons${libPickCb?' and uses it here':''}; it then follows the game style like any other icon.</p>
   <div class="libbar"><div class="seg">${tabs}</div><input id="lib-q" placeholder="Search, e.g. sword, wheat, meeple, castle" value="${esc(libQ)}" spellcheck="false" autocomplete="off"></div><p class="hint" id="lib-lic"></p><div class="libgrid" id="lib-grid"><p class="hint">Loading…</p></div></div>
   <div class="ft"><button class="btn" data-close>Close</button></div>`;
  let pk;try{pk=await loadLib(libPack)}catch(e){$('#lib-grid').innerHTML=`<p class="hint">${esc(e.message)}</p>`;return}fillLib(pk)}
@@ -966,7 +966,7 @@ function syncPull(kind,snap){const M=syncMeta(),m=M[kind],cur=syncFlat(kind),R={
  if(changed)syncRefresh()}
 function syncRefresh(){thumbKey='';renderInsert();renderStyle();const a=document.activeElement;if(!(a&&$('#inspector').contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))renderInspector()}
 function syncUI(){document.querySelectorAll('.syncnote').forEach(s=>s.outerHTML=syncNote())}
-function syncNote(){if(!SYNC)return'';const t={local:'Saved in this browser only. Open the forge from Claude while signed in to keep them in your account.',connecting:'Connecting to your account…',slow:'Your account can’t be reached yet; changes are kept here and sent when it answers.',synced:'Saved to your account: they follow you to any browser where you open the forge.',error:'Couldn’t reach your account; changes are kept in this browser.',full:'Your saved library is full; new items stay in this browser.'}[SYNC.state];
+function syncNote(){if(!SYNC)return'';const t={local:'Saved in this browser only. Open Draftboard from Claude while signed in to keep them in your account.',connecting:'Connecting to your account…',slow:'Your account can’t be reached yet; changes are kept here and sent when it answers.',synced:'Saved to your account: they follow you to any browser where you open Draftboard.',error:'Couldn’t reach your account; changes are kept in this browser.',full:'Your saved library is full; new items stay in this browser.'}[SYNC.state];
  return`<p class="hint syncnote" data-sync="${SYNC.state}">${t}</p>`}
 (async()=>{syncPush('presets',true);syncPush('styles',true);
  try{if(!(window.claude&&window.claude.use))return;const [db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);if(!db||!user)return;
@@ -1083,7 +1083,7 @@ function mergeInspector(el){const p=el.p,t=T[p.tpl]||T.counter,d=(doc.data||[]).
    Eyesight and distance: a 20/X eye resolves about 30 × 20/X cycles per degree. The blur is a Gaussian low-pass with its
    1/e point at that cut-off (the model Legge et al. 1985 used for blurred text), minus what a 20/20 eye already loses,
    converted to mm on the sheet at that distance. With it, a Snellen-threshold letter lands near the ~1.5 cycles per
-   letter where letter recognition fails (Kwon & Legge), which is also where the forge's blur test calibrates.
+   letter where letter recognition fails (Kwon & Legge), which is also where Draftboard's blur test calibrates.
    Size: a 20/X reader resolves a capital X/20 × 5 arcmin tall; spot-reading needs ~1.3× that (Whittaker & Lovie-Kitchin 1993). */
 const VSN={c:'normal',a:20,d:400};
 const visMat=k=>{if(k==='mono')return'.2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 0 0 0 1 0';const M=RW.vision.CVD[k[0]];return M.map(r=>r.join(' ')+' 0 0').join(' ')+' 0 0 0 1 0'};

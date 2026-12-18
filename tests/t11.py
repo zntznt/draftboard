@@ -1,0 +1,15 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b=p.chromium.launch(proxy={'server':__import__('os').environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']); ctx=b.new_context(viewport={'width':1440,'height':900}); pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(900)
+    pg.fill('#ins-filter','card'); pg.wait_for_timeout(100); pg.click('[data-add=card]'); pg.wait_for_timeout(200)
+    pg.click('[data-ic]'); pg.wait_for_timeout(150); pg.screenshot(path='/tmp/u1.png')
+    pg.click('[data-pi=skull]'); pg.wait_for_timeout(150)
+    pg.click('#st-accent >> xpath=..//button[@data-col]'); pg.wait_for_timeout(150); pg.screenshot(path='/tmp/u2.png')
+    pg.click('#pop [data-pc="#2b63c6"]'); pg.wait_for_timeout(150)
+    pg.click('[data-tab=layers]'); pg.wait_for_timeout(100)
+    pg.keyboard.press('Shift+2'); pg.wait_for_timeout(200)
+    pg.screenshot(path='/tmp/u3.png')
+    pg.keyboard.press('Control+k'); pg.fill('#cmd-in','align'); pg.wait_for_timeout(100); pg.screenshot(path='/tmp/u4.png'); pg.keyboard.press('Escape')
+    pg.set_viewport_size({'width':390,'height':844}); pg.wait_for_timeout(300); print('sw',pg.evaluate('document.documentElement.scrollWidth')); pg.screenshot(path='/tmp/u5.png')
+    print(errs); b.close()

@@ -1,0 +1,1136 @@
+let gChild=null;
+/* Roll & write asset forge — canvas editor */
+(function(){
+const RW=window.RW,{T,CATS,esc,r2}=RW;
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const MAC=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent);
+const MOD=MAC?'⌘':'Ctrl+';
+const KEY='rwforge3';
+const BOARDS={None:null,A4:[210,297],A5:[148,210],A3:[297,420],Letter:[215.9,279.4],'Half letter':[139.7,215.9],Tabloid:[279.4,431.8],'Half A4 (landscape)':[210,148.5],'Score pad 4×6 in':[101.6,152.4],'Poker card':[63.5,88.9],'Tarot card':[70,120],'Player aid (A6)':[105,148],'Bi-fold board 18×9 in':[457.2,228.6],'Quad-fold board 10×10 in':[254,254],'Quad-fold board 18×18 in':[457.2,457.2],'Quad-fold board 20×24 in':[508,609.6],Custom:null};
+const SHEET_PRESETS=Object.keys(BOARDS).filter(k=>BOARDS[k]);
+/* Page formats. A sheet can be a flat page, a folding game board (bi-, tri-, quad- or six-panel) or a player screen.
+   Board printers want the art at the finished size plus 0.125 in (3.175 mm) of bleed and a 0.125 in safe margin
+   (PrintNinja), and a wrapped board loses about 0.125 in of art at its edges to the wrap. Fold positions are guides
+   that keep type and key art off the folds; a custom-folded board sends them as a Crease layer instead. */
+const FORMATS={sheet:['Flat sheet',0],board2:['Bi-fold board',2],board3:['Tri-fold board',3],board4:['Quad-fold board',4],board6:['Six-panel board',6],screen2:['Screen, 2 panels',2],screen3:['Screen, 3 panels',3],screen4:['Screen, 4 panels',4]};
+const PRESET_FMT={'Bi-fold board 18×9 in':'board2','Quad-fold board 10×10 in':'board4','Quad-fold board 18×18 in':'board4','Quad-fold board 20×24 in':'board4'};
+const IN8=3.175;
+function fmtOf(q){const f=FORMATS[q&&q.fmt]?q.fmt:'sheet',board=/^board/.test(f),screen=/^screen/.test(f);return{f,board,screen,n:FORMATS[f][1],bleed:q&&q.bleed!=null&&q.bleed!==''?Math.max(0,+q.bleed):(board||screen?IN8:0),safe:board||screen?IN8:0,wrap:board?IN8:0,crease:!!(q&&q.crease)}}
+function foldLines(q){const F=fmtOf(q),W=q.w,H=q.h,x=q.x||0,y=q.y||0,land=W>=H,L=[],vx=k=>{for(let i=1;i<k;i++)L.push([x+W*i/k,y,x+W*i/k,y+H])},hy=k=>{for(let i=1;i<k;i++)L.push([x,y+H*i/k,x+W,y+H*i/k])};
+ if(F.screen)vx(F.n);else if(F.n===2)land?vx(2):hy(2);else if(F.n===3)land?vx(3):hy(3);else if(F.n===4){vx(2);hy(2)}else if(F.n===6){if(land){vx(3);hy(2)}else{vx(2);hy(3)}}return L}
+/* guides for one sheet; k scales hairlines (screen pixels on canvas, 1 in export) */
+function pageGuides(q,k=1){const F=fmtOf(q),x=q.x||0,y=q.y||0,W=q.w,H=q.h,sw=r2(.25*k),da=`${r2(2*k)} ${r2(1.5*k)}`;let s='';
+ if(F.bleed)s+=`<rect x="${r2(x-F.bleed)}" y="${r2(y-F.bleed)}" width="${r2(W+2*F.bleed)}" height="${r2(H+2*F.bleed)}" fill="none" stroke="#e5484d" stroke-width="${sw}" stroke-dasharray="${da}"><title>Bleed</title></rect>`;
+ if(F.wrap)s+=`<rect x="${r2(x+F.wrap)}" y="${r2(y+F.wrap)}" width="${r2(W-2*F.wrap)}" height="${r2(H-2*F.wrap)}" fill="none" stroke="#f5a524" stroke-width="${sw}" stroke-dasharray="${da}"><title>Wrap: art past this line folds round the board edge</title></rect>`;
+ if(F.safe)s+=`<rect x="${r2(x+F.safe+F.wrap)}" y="${r2(y+F.safe+F.wrap)}" width="${r2(W-2*(F.safe+F.wrap))}" height="${r2(H-2*(F.safe+F.wrap))}" fill="none" stroke="#0d99ff" stroke-width="${sw}" stroke-dasharray="${da}"><title>Safe area</title></rect>`;
+ if(!F.crease)foldLines(q).forEach(([a,b,c,d])=>{s+=`<path d="M${r2(a)} ${r2(b)}L${r2(c)} ${r2(d)}" stroke="#12a594" stroke-width="${r2(.35*k)}" stroke-dasharray="${da}"><title>Fold</title></path>`});return s}
+function pageCrease(q){const F=fmtOf(q);if(!F.crease)return'';const d=foldLines(q).map(([a,b,c,e])=>`M${r2(a)} ${r2(b)}L${r2(c)} ${r2(e)}`).join('');return d?`<path d="${d}" fill="none" stroke="#ec008c" stroke-width=".12" stroke-dasharray=".7 .7" data-die="crease"/>`:''}
+function drawPG(){const g=$('#pguides');if(!g)return;g.innerHTML=allSheets().map(q=>pageGuides(q,1/V.z)+(fmtOf(q).crease?pageCrease(q):'')).join('')}
+const ICONSVG={eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',eyeoff:'<path d="M3 3l18 18M10.6 5.1A10 10 0 0112 5c6.5 0 10 7 10 7a17 17 0 01-3 3.8M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 005.4-1.6"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>',unlock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 017.5-2"/>',
+ chev:'<path d="M6 9l6 6 6-6"/>',reset:'<path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/>',group:'<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 2"/><rect x="7" y="7" width="6" height="6"/><rect x="11" y="11" width="6" height="6"/>',
+ al:'<path d="M4 3v18M8 7h10M8 15h6"/>',ac:'<path d="M12 3v18M6 7h12M8 15h8"/>',ar:'<path d="M20 3v18M6 7h10M10 15h6"/>',at:'<path d="M3 4h18M7 8v10M15 8v6"/>',am:'<path d="M3 12h18M7 6v12M15 8v8"/>',ab:'<path d="M3 20h18M7 6v10M15 10v6"/>',dh:'<path d="M4 4v16M20 4v16M10 8v8M14 8v8"/>',dv:'<path d="M4 4h16M4 20h16M8 10h8M8 14h8"/>',
+ dup:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',front:'<rect x="8" y="8" width="12" height="12" rx="1"/><path d="M4 16V4h12"/>',back:'<rect x="4" y="4" width="12" height="12" rx="1"/><path d="M20 8v12H8"/>',
+ file:'<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/>',dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',up:'<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',key:'<rect x="3" y="7" width="18" height="11" rx="2"/><path d="M7 11h1M11 11h1M15 11h1M8 14.5h8"/>',plus:'<path d="M12 5v14M5 12h14"/>',search:'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'};
+const ico=(n,c='')=>`<svg class="${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">${ICONSVG[n]||''}</svg>`;
+const tico=t=>`<svg class="ty" viewBox="0 0 24 24">${t==='group'?ICONSVG.group:T[t].ui}</svg>`;
+
+/* ---------------- document ---------------- */
+let uid=1;const nid=()=>'e'+(uid++);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const IDX='rwforge-index',CUR='rwforge-current',PK=id=>'rwforge-p-'+id,LIB='rwforge-styles';
+/* every definition an element refers to (patterns, clip paths, gradients, filters), once each */
+const DEFRX=/<(pattern|clipPath|linearGradient|radialGradient|filter|mask)\b[^>]*?\bid="([^"]+)"[\s\S]*?<\/\1>/g;
+function defsOf(list){const seen=new Set();let out='';for(const m of list.join('').matchAll(DEFRX)){if(seen.has(m[2]))continue;seen.add(m[2]);out+=m[0]}return out}
+/* the style's page texture, printed on every sheet (not an element: it follows the sheet's size and the game style) */
+const texCache=new Map();
+function pageTex(w,h){if(!doc.board.texture)return null;const th=doc.theme;if(!th.page||th.page==='plain')return null;const key=JSON.stringify([th,w,h]);let v=texCache.get(key);
+ if(!v){const b=RW.build('backdrop',{kind:'auto',w,h,intensity:1,noPaper:true},th);v={body:b.body,defs:RW.takeDefs()};if(texCache.size>40)texCache.clear();texCache.set(key,v)}return v}
+function newDoc(name='Untitled game',styleName='Clean Euro',style){return{v:3,name,styleName,styleEdited:false,board:{preset:'A4',w:210,h:297,show:true,texture:true},theme:{...RW.STYLE_DEF,...(style||{})},swatches:[],data:[],els:[]}}
+/* counters saved before the Centre choice existed were NATO units (a unit type with no symbol key); keep them so */
+function migrateP(type,p){if(!p||typeof p!=='object')return p;if(type==='counter'&&!('symbol' in p)&&('type' in p))p.symbol='nato';if(type==='merge'&&p.tpl==='counter'){p.tp=p.tp||{};if(!('symbol' in p.tp))p.tp.symbol='nato'}return p}
+function mk(type,p={},extra={}){p=migrateP(type,clone(p));return{id:nid(),type,name:T[type].name,x:0,y:0,rot:0,op:1,p:{...clone(T[type].def),...p},style:{},hidden:false,locked:false,...extra}}
+function sampleEls(theme,bw=210,bh=297,cell=8.2,pass=0){uid=1;const st=theme||RW.STYLE_DEF,pre=(t,i)=>T[t].pre[i][1],M=14,W=Math.max(150,bw)-2*M,G=5;
+ const sz=(type,p)=>{const b=RW.build(type,{...T[type].def,...p},st);RW.takeDefs();return b},E=[];
+ const put=(type,p,x,y,name)=>{const b=sz(type,p);E.push(mk(type,p,{x:Math.round(x*10)/10,y:Math.round(y*10)/10,name}));return{x,y,w:b.w,h:b.h}};
+ // header
+ const tt=put('text',{text:'Expedition sheet',font:'title',size:7,weight:'auto',caps:false,frame:'none'},M,M,'Title');
+ const plp={text:'Player ____________   Date ________',size:2.6,weight:500,color:'faint'},pl=sz('text',plp),side=tt.w+pl.w+G*2<=W;put('text',plp,side?M+W-pl.w:M,side?M+tt.h-pl.h:M+tt.h+2.5,'Player line');
+ let y=M+tt.h+(side?0:pl.h+2.5)+G;
+ // tracks panel
+ const pp={title:'Expeditions',titleMode:'auto',titleSize:3,skin:'auto',fill:'surface'},ins=RW.panelBox({...pp,w:W,h:40},st),pad=4;
+ const tA={...pre('track',2),tone:'1',boxW:10.5,boxH:10.5,gap:1.8},tB={...pre('track',0),startCap:'label',startLabel:'B',tone:'2',boxW:10.5,boxH:10.5,gap:1.8};
+ const a=sz('track',tA),bb=sz('track',tB),ph=(ins.top-ins.frameTop)+pad+a.h+G*.8+bb.h+pad+ins.side;
+ const pan=put('panel',{...pp,w:W,h:Math.round(ph*10)/10},M,y,'Track panel');const cx=M+(W-Math.max(a.w,bb.w))/2,cy=y+ins.top+pad;
+ put('track',tA,cx,cy,'Track A');put('track',tB,cx,cy+a.h+G*.8,'Track B');{const kids=E.splice(E.length-3,3),gx=Math.min(...kids.map(k=>k.x)),gy=Math.min(...kids.map(k=>k.y));E.push({id:nid(),type:'group',name:'Expeditions',x:gx,y:gy,rot:0,op:1,hidden:false,locked:false,children:kids.map(k=>({...k,x:Math.round((k.x-gx)*10)/10,y:Math.round((k.y-gy)*10)/10}))})}y+=pan.h+G*1.4;
+ // map + side column
+ const gp={...pre('grid',0),cell},gcap=Math.max(1.6,cell*.3),goff=gcap*1.5+1.2,g=put('grid',gp,M-goff,y,'Map'),gR=M-goff+g.w,colX=gR+G*2,colW=M+W-colX;
+ const dp={...pre('dial',1),outer:Math.min(24,colW/2-2),inner:Math.min(15,colW/2-10)},d=sz('dial',dp);put('dial',dp,colX+(colW-d.w)/2,y,'Round dial');let cy2=y+d.h+G*1.6;
+ const fitBank=(p0)=>{let p={...p0};for(let k=0;k<6;k++){const b=sz('bank',p);if(b.w<=colW)break;p={...p,size:Math.max(2.8,p.size*.9),gap:Math.max(.6,(p.gap||1)*.9)}}return p};
+ const hp=fitBank({...pre('bank',0),size:4.6,tone:'1',labelPos:'above'}),h1=put('bank',hp,colX,cy2,'Health');cy2+=h1.h+G;
+ const gp2=fitBank({...pre('bank',1),size:3.8,tone:'4',labelPos:'above',maxText:''}),gb=sz('bank',gp2);put('bank',gp2,colX,Math.max(cy2,y+g.h-gb.h),'Gold');if(y+g.h-gb.h>cy2){const hh=E[E.length-2],hy=Math.round((y+g.h-gb.h-G-h1.h)*10)/10;hh.y=hy;const gapT=y+d.h,gapB=hy,ep={...pre('equation',5)},eq=sz('equation',ep);if(gapB-gapT>eq.h+2*G&&eq.w<=colW)E.push(mk('equation',ep,{x:Math.round((colX+(colW-eq.w)/2)*10)/10,y:Math.round((gapT+(gapB-gapT-eq.h)/2)*10)/10,name:'Dice sum'}))}
+ y+=g.h+G;
+ const dv=put('divider',{kind:'auto',length:W,height:4},M,y,'Divider');y+=dv.h+G;
+ const lp0={...pre('ladder',0),cellW:Math.min(13,(W-26)/10),cellH:7.5,size:3.4},l0=sz('ladder',lp0),lp={...lp0,cellW:Math.round((lp0.cellW+(W-l0.w)/10)*100)/100},l=sz('ladder',lp);put('ladder',lp,M,y,'Ladder');y+=l.h+G*1.4;
+ const sp0={...pre('summary',0),labels:'Track A,Track B,Map,Gold',boxW:19,boxH:14,size:3.2},s0=sz('summary',sp0),spp={...sp0,boxW:Math.round((19+(W-s0.w)/(5+(+sp0.totalScale||1.5)))*100)/100},sm=put('summary',spp,M,y,'Score footer');y+=sm.h+G*1.4;
+ const rp={text:'Cross off one box per turn. A locked row scores double.\nAt the end of each round, score every completed column.',size:2.4,weight:500,color:'faint'},r=sz('text',rp);put('text',rp,M,Math.max(y,Math.max(bh,y+r.h+M)-M-r.h),'Rules note');
+const r2y=y+r.h,left=bh-M-r2y;if(!pass&&left>12){const grow=Math.min(left*.85/11,(W*.6+goff)/11-cell);if(grow>.2)return sampleEls(theme,bw,bh,cell+grow,1)}
+ return E}
+let index=[];try{index=JSON.parse(localStorage.getItem(IDX)||'[]')}catch(e){}
+let curId=null;try{curId=localStorage.getItem(CUR)}catch(e){}
+const newPid=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+/* Extra sheets: a game is usually several printed things (two player sheets, an aid, cards). Sheet 1 is doc.board at 0,0; the rest sit to its right. */
+function normSheets(d){try{ensureBase(d)}catch(e){}(d.els||[]).forEach(el=>{if(el&&el.p)migrateP(el.type,el.p)});if(d.sizes&&!Array.isArray(d.sizes))d.sizes=[];if(d.board&&d.board.texture===undefined)d.board.texture=!(d.els||[]).some(e=>e&&e.type==='backdrop');d.sheets=(Array.isArray(d.sheets)?d.sheets:[]).slice(0,24).filter(q=>q&&isFinite(q.x)&&isFinite(q.y)&&q.w>0&&q.h>0).map((q,i)=>({id:String(q.id||'s'+i).slice(0,20),name:String(q.name||'Sheet '+(i+2)).slice(0,60),preset:String(q.preset||'Custom').slice(0,30),x:+q.x,y:+q.y,w:Math.min(2000,+q.w),h:Math.min(2000,+q.h)}));return d}
+function allSheets(){const B=doc.board,L=[];if(B.show&&B.w)L.push({id:'main',name:B.name||'Sheet 1',x:0,y:0,w:B.w,h:B.h,main:true,fmt:B.fmt,bleed:B.bleed,crease:B.crease});return L.concat(doc.sheets||[])}
+function loadDoc(id){try{const d=JSON.parse(localStorage.getItem(PK(id))||'null');if(d&&Array.isArray(d.els)){normSheets(d);d.theme={...RW.STYLE_DEF,...d.theme};d.swatches=d.swatches||[];d.name=d.name||'Untitled game';d.styleName=d.styleName||'Custom';return d}}catch(e){}return null}
+let storeWarned=false;
+function persist(d,id){if(!id)return;try{localStorage.setItem(PK(id),JSON.stringify(d));const it=index.find(x=>x.id===id);if(it){it.name=d.name;it.updated=Date.now();it.styleName=d.styleName}else index.push({id,name:d.name,updated:Date.now(),styleName:d.styleName});localStorage.setItem(IDX,JSON.stringify(index));localStorage.setItem(CUR,id)}catch(e){if(!storeWarned){storeWarned=true;setTimeout(()=>toast('Browser storage is full or blocked: save the project to a file'),50)}}}
+let doc=null;
+if(!index.length){let old=null;try{old=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+ const d=old&&Array.isArray(old.els)?{...newDoc('Expedition sheet','Custom'),...old,theme:{...RW.STYLE_DEF,...old.theme},name:'Expedition sheet',styleName:'Custom'}:(()=>{const n=newDoc('Expedition sheet','Clean Euro');n.els=sampleEls(n.theme);return n})();
+ curId=newPid();persist(d,curId)}
+doc=(curId&&loadDoc(curId))||loadDoc((index[0]||{}).id);if(!doc){doc=newDoc('Expedition sheet');doc.els=sampleEls(doc.theme);curId=newPid();persist(doc,curId)}else if(!index.find(x=>x.id===curId))curId=index[0].id;
+const fixIds=()=>{let m=0;const walk=a=>a.forEach(e=>{const n=+String(e.id).slice(1)||0;m=Math.max(m,n);if(e.children)walk(e.children)});walk(doc.els);uid=m+1};fixIds();
+let sel=new Set(),tool='select',snapOn=true,gridOn=true;
+const V={z:3,tx:0,ty:0};
+
+/* ---------------- measure & render ---------------- */
+const cache=new Map();
+const eff=el=>({...doc.theme,...el.style});
+function built(el){const st=eff(el),k=RW.metV+'.'+RW.iconV+'.'+RW.imgV+'.'+(el.type==='merge'?RW.dataV:0)+'|'+el.type+'|'+JSON.stringify(el.p)+'|'+JSON.stringify(st);let c=cache.get(k);if(!c){const b=RW.build(el.type,el.p,st);c={b,defs:RW.takeDefs()};if(cache.size>600)cache.clear();cache.set(k,c);if(b.report)afterBuild(b.report)}return c}
+function size(el){if(el.type==='group'){let x1=0,y1=0;el.children.forEach(c=>{const a=aabb(c);x1=Math.max(x1,a.x+a.w);y1=Math.max(y1,a.y+a.h)});return{w:x1,h:y1}}const b=built(el).b;return{w:b.w,h:b.h}}
+function aabb(el){const {w,h}=size(el);if(!el.rot)return{x:el.x,y:el.y,w,h};const a=el.rot*Math.PI/180,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a)),W=w*c+h*s,H=w*s+h*c;return{x:el.x+w/2-W/2,y:el.y+h/2-H/2,w:W,h:H}}
+function corners(el){const {w,h}=size(el),cx=el.x+w/2,cy=el.y+h/2,a=(el.rot||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([u,v])=>[cx+u*c-v*s,cy+u*s+v*c])}
+function elSVG(el,opt={}){const defs=opt.defs;
+ if(el.type==='group'){const {w,h}=size(el);const inner=el.children.filter(c=>!c.hidden).map((c,i)=>elSVG(c,{defs,noData:true,exp:opt.exp?opt.exp+'-'+slug(c.name)+'-'+(i+1):undefined,noGuides:opt.noGuides,pdf:opt.pdf})).join('');
+  return`<g${opt.noData||opt.exp?'':` data-id="${el.id}"`}${opt.exp?` id="${opt.exp}"`:''} transform="${el.rot?`rotate(${r2(el.rot)} ${r2(el.x+w/2)} ${r2(el.y+h/2)}) `:''}translate(${r2(el.x)} ${r2(el.y)})"${el.op<1?` opacity="${el.op}"`:''}>${opt.noData||opt.exp?'':`<rect class="hit" width="${r2(w)}" height="${r2(h)}" fill="transparent"/>`}${inner}</g>`}
+ let b,body;if(opt.exp){const st=eff(el);b=RW.build(el.type,el.p,st,{prefix:opt.exp,noGuides:opt.noGuides,die:EXRUN.die==='none'?'none':undefined});defs&&defs.push(RW.takeDefs());body=b.body.replace(/ data-(?:cap|deco)="[^"]*"/g,'')}else{const c=built(el);b=c.b;defs&&defs.push(c.defs);body=b.body}
+ const tr=`${el.rot?`rotate(${r2(el.rot)} ${r2(el.x+b.w/2)} ${r2(el.y+b.h/2)}) `:''}translate(${r2(el.x-b.x)} ${r2(el.y-b.y)})`;
+ return`<g${opt.noData||opt.exp?'':` data-id="${el.id}"`}${opt.exp?` id="${opt.exp}"`:''} transform="${tr}"${el.op<1?` opacity="${el.op}"`:''}${el.locked&&!opt.exp?' pointer-events="none"':''}>${opt.noData||opt.exp?'':`<rect class="hit" x="${r2(b.x)}" y="${r2(b.y)}" width="${r2(b.w)}" height="${r2(b.h)}" fill="transparent"/>`}${body}</g>`}
+const byId=id=>doc.els.find(e=>e.id===id);
+const selEls=()=>doc.els.filter(e=>sel.has(e.id));
+let alignBy='edges';try{alignBy=localStorage.getItem('rwforge-alignby')||'edges'}catch(e){}
+/* Edges box: the drawn cells/bands/frames without labels, badges or shadows (engine core box). */
+function coreBox(el){if(el.type==='group'){const cs=el.children.filter(c=>!c.hidden).map(c=>{const k=coreBox(c);return{x:k.x+el.x,y:k.y+el.y,w:k.w,h:k.h}});if(!cs.length||el.rot)return aabb(el);const x0=Math.min(...cs.map(q=>q.x)),y0=Math.min(...cs.map(q=>q.y)),x1=Math.max(...cs.map(q=>q.x+q.w)),y1=Math.max(...cs.map(q=>q.y+q.h));return{x:x0,y:y0,w:x1-x0,h:y1-y0}}
+ const b=built(el).b;if(!b.core||el.rot)return aabb(el);return{x:el.x+b.core.x-b.x,y:el.y+b.core.y-b.y,w:b.core.w,h:b.core.h}}
+const abox=el=>alignBy==='edges'?coreBox(el):aabb(el);
+const unionBy=(list,f)=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;list.forEach(e=>{const a=f(e);x0=Math.min(x0,a.x);y0=Math.min(y0,a.y);x1=Math.max(x1,a.x+a.w);y1=Math.max(y1,a.y+a.h)});return{x:x0,y:y0,w:x1-x0,h:y1-y0}};
+function tidy(dir){const S=selEls().filter(e=>!e.locked);if(S.length<2)return toast('Select two or more');const g=+(($('#tidy-gap')||{}).value)||5;before();const A=S.map(e=>({e,a:aabb(e)})).sort((p,q)=>dir==='v'?p.a.y-q.a.y:p.a.x-q.a.x);
+ // cross axis lines up by the chosen box (edges by default); main axis spaces visible bounds so labels never collide
+ let pos=dir==='v'?A[0].a.y:A[0].a.x;const r0=abox(A[0].e),ref=dir==='v'?r0.x:r0.y;A.forEach(o=>{const c=abox(o.e),a=aabb(o.e);if(dir==='v'){o.e.x=r2(o.e.x+ref-c.x);o.e.y=r2(o.e.y+pos-a.y);pos+=a.h+g}else{o.e.y=r2(o.e.y+ref-c.y);o.e.x=r2(o.e.x+pos-a.x);pos+=a.w+g}});
+ draw();updArr();toast(`${dir==='v'?'Stacked':'Lined up'} with ${g} mm gaps`)}
+const union=list=>{if(!list.length)return null;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;list.forEach(e=>{const a=aabb(e);x0=Math.min(x0,a.x);y0=Math.min(y0,a.y);x1=Math.max(x1,a.x+a.w);y1=Math.max(y1,a.y+a.h)});return{x:x0,y:y0,w:x1-x0,h:y1-y0}};
+
+const view=$('#view'),scene=$('#scene'),world=$('#world'),elsG=$('#els'),ovl=$('#ovl'),defsEl=$('#defs'),board=$('#board'),marq=$('#marq');
+let lastDefs='';
+/* ---------- Fonts: Google families, user-added Google families, uploaded font files ----------
+   Every face in use is measured in the browser (cap height, widths, digit ink) so any font keeps the proportions
+   of the boxes it sits in: text is sized by cap height, shrunk to fit its slot, and never crosses into a neighbour. */
+const CF=[];// uploaded faces {id,family,weight,style,fileName,data}
+let gUser=[];try{gUser=JSON.parse(localStorage.getItem('rwforge-gfonts')||'[]').filter(x=>typeof x==='string')}catch(e){}
+const isCustom=f=>CF.some(c=>c.family===f);
+const allFonts=()=>[...new Set([...CF.map(c=>c.family),...gUser,...RW.FONTS])];
+const gReq=new Map();const enc=f=>encodeURIComponent(f).replace(/%20/g,'+');
+function loadGoogle(f){if(!f||isCustom(f)||/^(Helvetica Neue|Futura PT|Minion Pro|serif|sans-serif|monospace)$/.test(f))return Promise.resolve(false);if(gReq.has(f))return gReq.get(f);
+ const m=RW.FONT_META[f],tries=m?[`${enc(f)}:ital,wght@${['0','1'].flatMap(i=>m.split(';').map(w=>i+','+w)).join(';')}`,`${enc(f)}:wght@${m}`,enc(f)]:[`${enc(f)}:ital,wght@0,100..900;1,100..900`,`${enc(f)}:wght@100..900`,`${enc(f)}:ital,wght@0,400;0,700;1,400;1,700`,`${enc(f)}:wght@400;700`,`${enc(f)}:ital@0;1`,enc(f)];
+ const pr=new Promise(res=>{const next=i=>{if(i>=tries.length)return res(false);const l=document.createElement('link');l.rel='stylesheet';l.href=`https://fonts.googleapis.com/css2?family=${tries[i]}&display=swap`;l.onload=()=>res(true);l.onerror=()=>{l.remove();next(i+1)};document.head.appendChild(l)};next(0)});gReq.set(f,pr);return pr}
+/* faces the document actually has for a family: weights and whether a true italic exists */
+function facesOf(f){const W=new Set(),I=new Set();const add=(w,it)=>{String(w).split(/\s+/).length>1?(()=>{const [a,b]=String(w).split(/\s+/).map(Number);for(let v=Math.ceil(a/100)*100;v<=b;v+=100)(it?I:W).add(v)})():(it?I:W).add(+w||400)};
+ try{document.fonts.forEach(ff=>{if(ff.family.replace(/["']/g,'')===f)add(ff.weight,ff.style!=='normal')})}catch(e){}
+ if(!W.size&&RW.FONT_META[f])RW.FONT_META[f].split(';').forEach(w=>W.add(+w));return{w:[...W].sort((a,b)=>a-b),i:[...I].sort((a,b)=>a-b)}}
+const measured=new Set(),measuring=new Map();let metT=0;
+function onMetrics(){clearTimeout(metT);metT=setTimeout(()=>{cache.clear();specCache.clear();vCache.clear();lastDefs='';draw();if(!$('#pane-style').hidden)renderStyle();if(sel.size)renderInspector()},60)}
+/* families whose default digits are old-style: the page asks for lining figures, which canvas measurement cannot; register the lining-mapped face the PDF embeds so widths match what is drawn */
+const lnDone=new Map();function lnFace(f,wt){if(!RW.OLDSTYLE.includes(f)||!PDF_FONTS[f])return Promise.resolve();const w=nearW(PDF_FONTS[f],wt),k=f+'|'+w;if(lnDone.has(k))return lnDone.get(k);
+ const pr=loadJS('fonts/'+f.replace(/ /g,'_')+'-'+w+'.js').then(()=>{const b=(window.RW_FONTFILES||{})[k];if(!b)return;const ff=new FontFace('LN '+f,Uint8Array.from(atob(b),c=>c.charCodeAt(0)).buffer,{weight:String(w)});return ff.load().then(x=>{document.fonts.add(x);RW.clearWidths()})}).catch(()=>{});lnDone.set(k,pr);return pr}
+function ensureFace(f,ital,wt){if(!f)return;const key=f+'|'+(ital?'i':'n')+'|'+wt;if(measured.has(key)||measuring.has(key))return;
+ const pr=(isCustom(f)?Promise.resolve(true):loadGoogle(f)).then(()=>lnFace(f,wt)).then(()=>RW.measureFace(f,ital,[wt,400,700])).then(ok=>{measuring.delete(key);if(ok){measured.add(key);onMetrics()}}).catch(()=>measuring.delete(key));measuring.set(key,pr)}
+const roleFaces=st=>{const lw=st.labelWeight,ls=st.labelStyle;return[[st.font,st.fontStyle,st.weight],[st.labelFont,ls,lw],[st.titleFont||st.labelFont,st.titleStyle||ls,st.titleWeight||lw],[st.bodyFont,st.bodyStyle,st.bodyWeight||500],...(st.numSmall?[[st.numSmall,'normal',700]]:[])]};
+function ensureFont(f){if(!f)return;ensureFace(f,false,700)}
+const ensureFonts=st=>roleFaces({...RW.STYLE_DEF,...st}).forEach(([f,it,w])=>ensureFace(f,it==='italic',Math.round((+w||400)/100)*100));
+/* uploaded fonts live in IndexedDB so they survive reloads; they never leave the viewer's browser except inside a saved project file */
+const IDB={db:null};function idb(){return new Promise((res,rej)=>{if(IDB.db)return res(IDB.db);try{const r=indexedDB.open('rwforge',2);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('fonts'))r.result.createObjectStore('fonts',{keyPath:'id'});if(!r.result.objectStoreNames.contains('images'))r.result.createObjectStore('images',{keyPath:'name'})};r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
+const idbTx=(mode,fn,store='fonts')=>idb().then(db=>new Promise((res,rej)=>{const t=db.transaction(store,mode),st=t.objectStore(store);const q=fn(st);t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
+async function registerFace(rec){const ff=new FontFace(rec.family,rec.data,{weight:String(rec.weight),style:rec.style});await ff.load();document.fonts.add(ff);rec.face=ff;CF.push(rec);return rec}
+/* read family, weight and italic from a TrueType/OpenType file; WOFF/WOFF2 fall back to the file name */
+function sfntInfo(buf,name){const v=new DataView(buf),out={family:'',weight:0,italic:null};try{const tag=v.getUint32(0);if(tag!==0x00010000&&tag!==0x4F54544F&&tag!==0x74727565)throw 0;const n=v.getUint16(4);
+  for(let i=0;i<n;i++){const o=12+i*16,t=String.fromCharCode(v.getUint8(o),v.getUint8(o+1),v.getUint8(o+2),v.getUint8(o+3)),off=v.getUint32(o+8);
+   if(t==='OS/2'){out.weight=v.getUint16(off+4);out.italic=!!(v.getUint16(off+62)&1)}
+   if(t==='name'){const cnt=v.getUint16(off+2),so=off+v.getUint16(off+4);const got={};for(let k=0;k<cnt;k++){const r=off+6+k*12,pid=v.getUint16(r),nid=v.getUint16(r+6),len=v.getUint16(r+8),po=v.getUint16(r+10);if((nid===1||nid===16)&&(pid===3||pid===0)){let str='';for(let q=0;q<len;q+=2)str+=String.fromCharCode(v.getUint16(so+po+q));got[nid]=got[nid]||str}}out.family=got[16]||got[1]||''}}}catch(e){}
+ const b=name.replace(/\.(ttf|otf|woff2?)$/i,'');if(!out.family)out.family=b.replace(/[-_ ]?(thin|extralight|ultralight|light|regular|book|medium|semibold|demibold|bold|extrabold|ultrabold|black|heavy|italic|oblique|variable|vf|\[.*\])+$/ig,'').replace(/[-_]+/g,' ').trim()||b;
+ if(!out.weight){const m=/(thin|extralight|ultralight|light|book|regular|medium|semibold|demibold|extrabold|ultrabold|bold|black|heavy)/i.exec(b);out.weight={thin:100,extralight:200,ultralight:200,light:300,book:400,regular:400,medium:500,semibold:600,demibold:600,bold:700,extrabold:800,ultrabold:800,black:900,heavy:900}[(m&&m[1]||'regular').toLowerCase()]}
+ if(out.italic===null)out.italic=/italic|oblique/i.test(b);out.family=out.family.replace(/['"<>&;{}]/g,'').slice(0,60);return out}
+async function addFontFiles(files){let n=0;for(const f of files){if(!/\.(ttf|otf|woff2?)$/i.test(f.name)){toast(`${f.name}: use a .ttf, .otf, .woff or .woff2 file`);continue}if(f.size>8e6){toast(`${f.name} is over 8 MB`);continue}
+  const data=await f.arrayBuffer(),inf=sfntInfo(data,f.name),rec={id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),family:inf.family,weight:Math.max(100,Math.min(900,Math.round(inf.weight/100)*100||400)),style:inf.italic?'italic':'normal',fileName:f.name,data};
+  try{CF.splice(0,CF.length,...CF.filter(c=>!(c.family===rec.family&&c.weight===rec.weight&&c.style===rec.style)));await registerFace(rec);await idbTx('readwrite',st=>st.put({...rec,face:undefined}));n++}catch(e){toast(`${f.name} could not be read as a font`)}}
+ if(n){[...measured].filter(k=>CF.some(c=>k.startsWith(c.family+'|'))).forEach(k=>measured.delete(k));toast(`Added ${n} font file${n>1?'s':''}`);renderStyle();ensureFonts(doc.theme)}}
+async function removeFamily(fam){const recs=CF.filter(c=>c.family===fam);for(const r of recs){try{document.fonts.delete(r.face)}catch(e){}try{await idbTx('readwrite',st=>st.delete(r.id))}catch(e){}}CF.splice(0,CF.length,...CF.filter(c=>c.family!==fam));toast(`Removed ${fam}`);onMetrics();renderStyle()}
+async function addGoogleFamily(name){name=String(name||'').replace(/['"<>&;{}]/g,'').trim();if(!name){const i=$('#g-add');if(i)i.focus();return toast('Type a Google Fonts family name first, e.g. Lora')}if(0)return;toast(`Looking for ${name}…`);gReq.delete(name);const ok=await loadGoogle(name);
+ if(!ok){toast(`“${name}” isn’t on Google Fonts — check the spelling`);return}await document.fonts.load(`400 20px '${name}'`).catch(()=>{});if(!RW.fontReady(name,false,400)){toast(`“${name}” didn’t load`);return}
+ if(!gUser.includes(name)){gUser.unshift(name);try{localStorage.setItem('rwforge-gfonts',JSON.stringify(gUser.slice(0,40)))}catch(e){}}toast(`Added ${name}`);renderStyle()}
+const b64=buf=>{let s='';const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+const unb64=t=>{const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer};
+const usedFamilies=d=>{const F=new Set();const add=st=>roleFaces({...RW.STYLE_DEF,...st}).forEach(r=>F.add(r[0]));add(d.theme);const walk=a=>a.forEach(e=>{if(e.style)add({...d.theme,...e.style});if(e.children)walk(e.children)});walk(d.els);return F};
+const fontCSS=fams=>CF.filter(c=>fams.has(c.family)).map(c=>`@font-face{font-family:'${c.family}';font-weight:${c.weight};font-style:${c.style};src:url(data:font/${/woff2$/i.test(c.fileName)?'woff2':/woff$/i.test(c.fileName)?'woff':/otf$/i.test(c.fileName)?'otf':'ttf'};base64,${b64(c.data)})}`).join('');
+(async()=>{try{const recs=await idbTx('readonly',st=>st.getAll());for(const r of recs||[]){try{await registerFace(r)}catch(e){}}if((recs||[]).length){ensureFonts(doc.theme);onMetrics()}}catch(e){}})();
+function draw(){const defs=[];syncSizes();syncData();{const ic=doc.icons||(doc.icons={});if(RW.CUST!==ic){RW.setIcons(ic);specCache.clear();vCache.clear()}}elsG.innerHTML=doc.els.filter(e=>!e.hidden).map(e=>elSVG(e,{defs})).join('');
+ const d=defsOf(defs)+gridDef();if(d!==lastDefs){defsEl.innerHTML=d;lastDefs=d}
+ const B=doc.board;board.setAttribute('visibility',B.show&&B.w?'visible':'hidden');board.setAttribute('width',B.w||0);board.setAttribute('height',B.h||0);board.setAttribute('fill',gridOn?'url(#mmgrid)':(doc.theme.paper||'#fff'));ensureFonts(doc.theme);doc.els.forEach(e=>{if(e.style)ensureFonts({...doc.theme,...e.style})});
+ board.setAttribute('filter','');drawSheets();drawPG();drawTex(d);drawOverlay();saveSoon()}
+let lastTex='';function drawTex(){const g=$('#ptex');if(!g)return;const D=[];const h=allSheets().map(q=>{const t=pageTex(q.w,q.h);if(!t)return'';D.push(t.defs);return`<g transform="translate(${q.x} ${q.y})">${t.body}</g>`}).join('');const s=(D.length?`<defs>${defsOf(D)}</defs>`:'')+h;if(s!==lastTex){g.innerHTML=s;lastTex=s}}
+function sizesUI(){const L=doc.sizes||[];return `<div class="lbl" style="margin-top:12px">Component sizes</div><p class="hint" style="margin:2px 0 6px">Your own card, tile or token sizes. They appear in every size menu (cards, slots, crop marks, tuck boxes) and elements using one follow when you change it.</p>
+ <div class="shl">${L.map((z,i)=>`<div class="shr"><input data-szk="name" data-szi="${i}" value="${esc(z.name)}" aria-label="Size name"><div class="ctl"><input type="number" data-szk="w" data-szi="${i}" value="${z.w}" class="hasu" step="0.5" aria-label="Width"><span class="u">W</span></div><div class="ctl"><input type="number" data-szk="h" data-szi="${i}" value="${z.h}" class="hasu" step="0.5" aria-label="Height"><span class="u">H</span></div><button class="ib" data-szdel="${i}" title="Delete size">×</button></div>`).join('')}</div>
+ <div class="acts"><button class="btn sm" data-act="sizeadd">Add size</button></div>`}
+let lastSizes=null;function syncSizes(){const o={};(doc.sizes||[]).forEach(z=>{if(z&&z.name&&z.w>0&&z.h>0)o[z.name]=[+z.w,+z.h]});const k=JSON.stringify(o);if(k===lastSizes)return;lastSizes=k;RW.setUserSizes(o);if(typeof cache!=='undefined'&&cache.clear)cache.clear()}
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.szk)return;const z=(doc.sizes||[])[+t.dataset.szi];if(!z)return;const k=t.dataset.szk;before('sz'+k+t.dataset.szi);
+ if(k==='name'){const old=z.name,nv=t.value.trim().replace(/[<>"&]/g,'').slice(0,40);if(!nv||(doc.sizes.some(q=>q!==z&&q.name===nv))||RW.SIZES[nv]||nv==='custom'){t.value=old;toast('Use a name no other size has');return}z.name=nv;doc.els.forEach(el=>{['format','kind','size'].forEach(f=>{if(el.p&&el.p[f]===old)el.p[f]=nv})})}else{const v=+t.value;if(v>0)z[k]=Math.min(1000,v)}
+ syncSizes();draw()});
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-szdel]');if(!t)return;const i=+t.dataset.szdel,z=(doc.sizes||[])[i];if(!z)return;const used=doc.els.filter(el=>el.p&&['format','kind','size'].some(f=>el.p[f]===z.name));before();
+ used.forEach(el=>{const f=['format','kind','size'].find(f=>el.p[f]===z.name);el.p[f]='custom';el.p.w=z.w;el.p.h=z.h});doc.sizes.splice(i,1);syncSizes();draw();renderInspector();if(used.length)toast(`${used.length} element${used.length>1?'s':''} kept the size as a custom size`)});
+function fmtRow(q,i){const F=fmtOf(q);return `<div class="row2" style="grid-column:1/-1;grid-template-columns:${F.f==='sheet'?'1fr':'1.6fr 1fr'};align-items:center"><div class="ctl"><select data-shk="fmt" data-shi="${i}" aria-label="Format">${Object.entries(FORMATS).map(([k,v])=>`<option value="${k}"${k===F.f?' selected':''}>${v[0]}</option>`).join('')}</select></div>${F.f==='sheet'?'':`<div class="ctl"><input type="number" data-shk="bleed" data-shi="${i}" value="${r2(F.bleed)}" step="0.025" min="0" class="hasu" aria-label="Bleed" title="Bleed"><span class="u">bleed</span></div>${F.board?`<label class="hint" style="grid-column:1/-1;display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" data-shk="crease" data-shi="${i}"${F.crease?' checked':''}> Custom fold: send folds as a Crease layer</label>`:''}`}</div>`}
+function sheetsUI(){const L=doc.sheets||[];return `<div class="lbl" style="margin-top:10px">Sheets</div><p class="hint" style="margin:2px 0 6px">A game is usually several printed things — two player sheets, an aid, cards. Export → Every sheet gives one page per sheet.</p>
+ <div class="shl">${doc.board.show&&doc.board.w?`<div class="shr"><input data-shk="mainname" value="${esc(doc.board.name||'Sheet 1')}" aria-label="Sheet 1 name"><span class="mut">${r2(doc.board.w)}×${r2(doc.board.h)}</span><button class="ib" data-shgo="main" title="Show this sheet">${ico('eye')}</button>${fmtRow(doc.board,'main')}</div>`:''}
+ ${L.map((q,i)=>`<div class="shr"><input data-shk="name" data-shi="${i}" value="${esc(q.name)}" aria-label="Sheet name"><select data-shk="preset" data-shi="${i}" aria-label="Sheet size">${SHEET_PRESETS.concat(['Custom']).map(b=>`<option${b===q.preset?' selected':''}>${b}</option>`).join('')}</select><button class="ib" data-shk="rot" data-shi="${i}" title="Swap orientation">⟲</button><button class="ib" data-shgo="${i}" title="Show this sheet">${ico('eye')}</button><button class="ib" data-shdel="${i}" title="Delete sheet">×</button>${fmtRow(q,i)}
+  ${q.preset==='Custom'?`<div class="row2" style="grid-column:1/-1"><div class="ctl"><input type="number" data-shk="w" data-shi="${i}" value="${q.w}" class="hasu" step="0.5"><span class="u">W</span></div><div class="ctl"><input type="number" data-shk="h" data-shi="${i}" value="${q.h}" class="hasu" step="0.5"><span class="u">H</span></div></div>`:''}</div>`).join('')}</div>
+ <div class="acts"><select id="sh-new" aria-label="New sheet size">${SHEET_PRESETS.map(b=>`<option${b===(doc.board.preset||'A4')?' selected':''}>${b}</option>`).join('')}</select><button class="btn sm" data-act="sheetadd">Add sheet</button></div>`}
+function addSheet(preset){const b=BOARDS[preset]||[210,297],AS=allSheets(),R=AS.length?Math.max(...AS.map(q=>q.x+q.w)):0,n=(doc.sheets||[]).length+2;before();doc.sheets=doc.sheets||[];doc.sheets.push({id:'s'+Date.now().toString(36),name:'Sheet '+n,preset,x:R2(R+(AS.length?24:0)),y:0,w:b[0],h:b[1],...(PRESET_FMT[preset]?{fmt:PRESET_FMT[preset]}:{})});draw();renderInspector();fit();toast(`Added sheet ${n} (${preset})`)}
+const R2=v=>Math.round(v*10)/10;
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.shk)return;const k=t.dataset.shk;
+ if(k==='fmt'||k==='bleed'||k==='crease'){const q=t.dataset.shi==='main'?doc.board:(doc.sheets||[])[+t.dataset.shi];if(!q)return;before('shf'+k+(q.id||'main'));
+  if(k==='fmt'){q.fmt=t.value;delete q.bleed;if(!/^board/.test(t.value))delete q.crease}else if(k==='bleed'){const v=+t.value;if(v>=0)q.bleed=Math.min(30,v)}else q.crease=t.checked;draw();renderInspector();return}if(k==='mainname'){before('shm');doc.board.name=t.value.trim()||'Sheet 1';draw();return}const q=(doc.sheets||[])[+t.dataset.shi];if(!q)return;before('sh'+k+q.id);
+ if(k==='name')q.name=t.value.trim()||q.name;else if(k==='preset'){q.preset=t.value;const b=BOARDS[t.value];if(b){q.w=b[0];q.h=b[1]}if(PRESET_FMT[t.value])q.fmt=PRESET_FMT[t.value];renderInspector()}else if(k==='w'||k==='h'){const v=+t.value;if(v>0)q[k]=Math.min(2000,v)}draw()});
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-shgo],[data-shdel],[data-shk="rot"]');if(!t)return;const AS=allSheets();
+ if(t.dataset.shgo!=null){const q=t.dataset.shgo==='main'?AS.find(x=>x.main):(doc.sheets||[])[+t.dataset.shgo];if(q)fit({x:q.x,y:q.y,w:q.w,h:q.h});return}
+ if(t.dataset.shdel!=null){const i=+t.dataset.shdel,q=doc.sheets[i];if(!q)return;before();doc.sheets.splice(i,1);draw();renderInspector();toast(`Deleted ${q.name} — its elements stay on the canvas (undo to restore)`);return}
+ if(t.dataset.shk==='rot'){const q=doc.sheets[+t.dataset.shi];if(!q)return;before();[q.w,q.h]=[q.h,q.w];draw()}});
+function drawSheets(){const g=$('#xboards');if(!g)return;const S=allSheets(),many=S.length>1,k=1/V.z,fill=gridOn?'url(#mmgrid)':(doc.theme.paper||'#fff');
+ g.innerHTML=(doc.sheets||[]).map(q=>`<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="${fill}" style="filter:drop-shadow(0 1px 3px rgba(0,0,0,.18))"/>`).join('')+(many?S.map(q=>{const full=`${q.name} · ${r2(q.w)}×${r2(q.h)} mm`,max=Math.max(3,Math.floor(q.w*V.z/6.4)),t=full.length<=max?full:q.name.length<=max?q.name:q.name.slice(0,Math.max(1,max-1))+'…';return`<text x="${q.x}" y="${q.y-6*k}" font-size="${11*k}" font-family="Geist, system-ui, sans-serif" fill="#71717a"><title>${esc(full)}</title>${esc(t)}</text>`}).join(''):'')}
+const gridDef=()=>`<pattern id="mmgrid" patternUnits="userSpaceOnUse" width="5" height="5"><rect width="5" height="5" fill="${esc(doc.theme.paper||'#fff')}"/><path d="M5 0V5H0" fill="none" stroke="#dbe8f5" stroke-width="${r2(1/V.z)}"/></pattern>`;
+function applyView(){world.setAttribute('transform',`matrix(${V.z} 0 0 ${V.z} ${V.tx} ${V.ty})`);$('#z-pct').textContent=Math.round(V.z/3.7795*100)+'%';const g=$('#mmgrid path');if(g)g.setAttribute('stroke-width',r2(1/V.z));if((doc.sheets||[]).length)drawSheets();drawPG();drawOverlay();drawRulers()}
+let guides=[],hoverId=null;
+function drawOverlay(){const k=1/V.z;let s='';
+ if(hoverId&&!sel.has(hoverId)){const e=byId(hoverId);if(e)s+=`<polygon points="${corners(e).map(p=>p.map(r2).join(',')).join(' ')}" fill="none" stroke="#0d99ff" stroke-width="${r2(k*1.2)}"/>`}
+ const L=selEls();L.forEach(e=>{s+=`<polygon points="${corners(e).map(p=>p.map(v=>+v.toFixed(3)).join(',')).join(' ')}" fill="none" stroke="#0d99ff" stroke-width="${r2(k*1.5)}"/>`});
+ if(alignBy==='edges')L.forEach(e=>{if(e.rot)return;const c=coreBox(e),a=aabb(e);if(Math.abs(c.x-a.x)+Math.abs(c.y-a.y)+Math.abs(c.w-a.w)+Math.abs(c.h-a.h)<.05)return;s+=`<rect x="${+c.x.toFixed(3)}" y="${+c.y.toFixed(3)}" width="${+c.w.toFixed(3)}" height="${+c.h.toFixed(3)}" fill="none" stroke="#ff4f00" stroke-width="${r2(k)}" stroke-dasharray="${r2(2*k)} ${r2(2*k)}"/>`});
+ const u=union(L);if(u){if(L.length>1)s+=`<rect x="${u.x}" y="${u.y}" width="${u.w}" height="${u.h}" fill="none" stroke="#0d99ff" stroke-width="${r2(k)}" stroke-dasharray="${r2(4*k)} ${r2(3*k)}"/>`;
+  [[u.x,u.y],[u.x+u.w,u.y],[u.x,u.y+u.h],[u.x+u.w,u.y+u.h]].forEach(([x,y])=>s+=`<rect x="${x-3*k}" y="${y-3*k}" width="${6*k}" height="${6*k}" fill="#fff" stroke="#0d99ff" stroke-width="${r2(k*1.2)}"/>`);
+  const lbl=`${r2(u.w)} × ${r2(u.h)}`,lw=(lbl.length*6.4+12)*k;s+=`<rect x="${u.x+u.w/2-lw/2}" y="${u.y+u.h+6*k}" width="${lw}" height="${18*k}" rx="${4*k}" fill="#0d99ff"/><text x="${u.x+u.w/2}" y="${u.y+u.h+18.5*k}" font-family="Geist,sans-serif" font-size="${11*k}" font-weight="600" fill="#fff" text-anchor="middle">${lbl}</text>`}
+ guides.forEach(g=>{s+=g.v?`<line x1="${g.v}" y1="-5000" x2="${g.v}" y2="5000" stroke="#ff2d78" stroke-width="${r2(k)}"/>`:`<line x1="-5000" y1="${g.h}" x2="5000" y2="${g.h}" stroke="#ff2d78" stroke-width="${r2(k)}"/>`});
+ ovl.innerHTML=s}
+
+/* ---------------- rulers ---------------- */
+function drawRulers(){[['#rh',true],['#rv',false]].forEach(([id,hz])=>{const c=$(id);if(!c)return;const dpr=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;if(!W||!H)return;c.width=W*dpr;c.height=H*dpr;const x=c.getContext('2d');x.scale(dpr,dpr);
+ x.fillStyle=getComputedStyle($('.corner')).backgroundColor||'#fff';x.fillRect(0,0,W,H);x.strokeStyle=x.fillStyle=getComputedStyle(document.body).color;x.globalAlpha=.55;x.font='500 9.5px Geist, sans-serif';x.lineWidth=1;
+ const steps=[1,2,5,10,20,50,100,200,500],major=steps.find(s=>s*V.z>=56)||500,minor=major/(String(major)[0]==='2'?4:5),len=hz?W:H,off=hz?V.tx:V.ty,a=Math.floor(-off/V.z/minor)*minor,bEnd=(len-off)/V.z;
+ x.beginPath();for(let v=a;v<=bEnd;v+=minor){const p=Math.round(v*V.z+off)+.5,isM=Math.abs(v/major-Math.round(v/major))<1e-6,t=isM?10:4;if(hz){x.moveTo(p,20);x.lineTo(p,20-t)}else{x.moveTo(20,p);x.lineTo(20-t,p)}
+  if(isM){const lab=String(Math.round(v));if(hz)x.fillText(lab,p+3,9);else{x.save();x.translate(9,p-3);x.rotate(-Math.PI/2);x.fillText(lab,0,0);x.restore()}}}x.stroke()})}
+
+/* ---------------- history & persistence ---------------- */
+const H={past:[],future:[],key:null,t:0};
+const state=()=>JSON.stringify({icons:doc.icons||{},els:doc.els,theme:doc.theme,board:doc.board,sheets:doc.sheets||[],swatches:doc.swatches,styleName:doc.styleName,styleEdited:doc.styleEdited,name:doc.name,sizes:doc.sizes||[],presets:doc.presets||{},impose:doc.impose||{},styleBase:doc.styleBase||null});
+function before(key){const now=Date.now();if(key&&key===H.key&&now-H.t<1000){H.t=now;return}H.past.push(state());if(H.past.length>150)H.past.shift();H.future=[];H.key=key;H.t=now;undoUI()}
+function restore(s){Object.assign(doc,JSON.parse(s));sel=new Set([...sel].filter(id=>byId(id)));H.key=null;draw();renderLayers();renderInspector();renderInsert();renderStyle();projUI()}
+function undo(){if(!H.past.length)return;H.future.push(state());restore(H.past.pop());undoUI();toast('Undone')}
+function redo(){if(!H.future.length)return;H.past.push(state());restore(H.future.pop());undoUI();toast('Redone')}
+function undoUI(){$('#b-undo').disabled=!H.past.length;$('#b-redo').disabled=!H.future.length}
+let svT=0;const saveSoon=()=>{clearTimeout(svT);svT=setTimeout(()=>persist(doc,curId),400)};const saveNow=()=>{clearTimeout(svT);persist(doc,curId)};
+let toT=0;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toT);toT=setTimeout(()=>t.classList.remove('on'),1800)}
+
+/* ---------------- view helpers ---------------- */
+const rect=()=>view.getBoundingClientRect();
+const toWorld=e=>{const r=rect();return{x:(e.clientX-r.left-V.tx)/V.z,y:(e.clientY-r.top-V.ty)/V.z}};
+function zoomAt(f,cx,cy){const z=Math.min(40,Math.max(.25,V.z*f));const r=rect();cx=cx??r.width/2;cy=cy??r.height/2;V.tx=cx-(cx-V.tx)*z/V.z;V.ty=cy-(cy-V.ty)*z/V.z;V.z=z;applyView()}
+function fit(box){const r=rect();if(!r.width)return;const AS=allSheets();const b=box||(AS.length?AS.reduce((u,q)=>{const x=Math.min(u.x,q.x),y=Math.min(u.y,q.y);return{x,y,w:Math.max(u.x+u.w,q.x+q.w)-x,h:Math.max(u.y+u.h,q.y+q.h)-y}},AS[0]):union(doc.els.filter(e=>!e.hidden))||{x:0,y:0,w:200,h:200});const pad=48;V.z=Math.min(40,Math.max(.25,Math.min((r.width-pad*2)/b.w,(r.height-pad*2-50)/b.h)));V.tx=(r.width-b.w*V.z)/2-b.x*V.z;V.ty=(r.height-50-b.h*V.z)/2-b.y*V.z+8;applyView()}
+const viewCenter=()=>{const r=rect();return{x:(r.width/2-V.tx)/V.z,y:(r.height/2-V.ty)/V.z}};
+
+/* ---------------- actions ---------------- */
+function select(ids){sel=new Set(ids);hoverId=null;drawOverlay();renderLayers();renderInspector()}
+/* Smart insert: the first gap (reading order, 2 mm steps) on the page that clears every visible element by 4 mm;
+   with no room, a column beside the page; with no page, the nearest free spot spiralling out from the view centre. */
+function freeSpot(w,h){const B=doc.board,gap=4,R=doc.els.filter(e=>!e.hidden&&e.type!=='backdrop').map(aabb),
+  hit=(x,y)=>R.some(q=>x<q.x+q.w+gap&&x+w+gap>q.x&&y<q.y+q.h+gap&&y+h+gap>q.y);
+ const AS=allSheets();if(AS.length){const c=viewCenter(),inS=q=>c.x>=q.x&&c.x<=q.x+q.w&&c.y>=q.y&&c.y<=q.y+q.h,order=[...AS.filter(inS),...AS.filter(q=>!inS(q))],m=10;
+  for(const q of order)for(let y=q.y+m;y+h<=q.y+q.h-m;y+=2)for(let x=q.x+m;x+w<=q.x+q.w-m;x+=2)if(!hit(x,y))return{x,y};
+  const R2=Math.max(...AS.map(q=>q.x+q.w)),x=R2+12;let y=0;R.filter(q=>q.x>=R2).forEach(q=>{y=Math.max(y,q.y+q.h+gap)});return{x,y,off:true}}
+ if(B.show&&B.w){const x=B.w+12;let y=0;R.filter(q=>q.x>=B.w).forEach(q=>{y=Math.max(y,q.y+q.h+gap)});return{x,y,off:true}}
+ const c=viewCenter(),x0=c.x-w/2,y0=c.y-h/2;if(!hit(x0,y0))return{x:x0,y:y0};
+ for(let r=4;r<600;r+=4){const n=Math.max(8,Math.round(r/2));for(let k=0;k<n;k++){const a=k/n*2*Math.PI,x=x0+r*Math.cos(a),y=y0+r*Math.sin(a);if(!hit(x,y))return{x,y}}}return{x:x0,y:y0}}
+function add(type,p,at,preId){if(type==='merge'&&!(doc.data||[]).length)sampleData(true);before();const el=mk(type,p||{});if(type==='merge'&&!el.p.source&&(doc.data||[]).length){const want=el.p.layout==='map'?'Map hexes':el.p.tpl==='card'?'Cards':'Order of battle',hit=doc.data.find(d=>d.name===want);el.p.source=(hit||doc.data[0]).id}if(preId)el.pre=preId;if(type==='backdrop'&&!p&&doc.board.show&&doc.board.w){el.p.w=doc.board.w;el.p.h=doc.board.h}const {w,h}=size(el);let pos=null;if(at){pos={x:at.x-w/2,y:at.y-h/2}}else{pos=freeSpot(w,h)}
+ el.x=Math.round(pos.x*2)/2;el.y=Math.round(pos.y*2)/2;if(type==='backdrop'){el.x=0;el.y=0;el.locked=true;doc.els.unshift(el)}else doc.els.push(el);draw();select([el.id]);if(pos.off){const B=doc.board,x1=Math.max(B.w,el.x+w),y1=Math.max(B.h,el.y+h);fit({x:0,y:0,w:x1,h:y1});toast(`Added ${T[type].name} beside the page — no free space on it`)}else toast(`Added ${T[type].name}`)}
+function del(){if(!sel.size)return;before();doc.els=doc.els.filter(e=>!sel.has(e.id));const n=sel.size;select([]);draw();toast(`Deleted ${n} element${n>1?'s':''}`)}
+function reId(e){e.id=nid();(e.children||[]).forEach(reId);return e}
+/* print-and-play imposition: copies of one element tiled on its sheet by their trim boxes, with shared crop marks outside the grid */
+/* backs for a cut sheet: a new sheet of the same size, one back laid out on the same grid (mirrored across the sheet, so a long-edge flip lines up) */
+function sheetOfEl(e){const c=coreBox(e),cx=c.x+c.w/2,cy=c.y+c.h/2;const q=allSheets().find(s=>cx>=s.x&&cx<=s.x+s.w&&cy>=s.y&&cy<=s.y+s.h);return q?q.x+','+q.y+','+q.w+','+q.h:''}
+const sheetKey=q=>q?q.x+','+q.y+','+q.w+','+q.h:'';
+const deckOf=e=>e.type==='card'?String(e.p.deck||'').trim():'';
+function sameOnSheet(e){const q=sheetOfEl(e);if(!q)return[];return doc.els.filter(o=>o!==e&&o.type===e.type&&!o.locked&&deckOf(o)===deckOf(e)&&sheetOfEl(o)===q)}
+/* imposed copies drift apart once one is edited: copy one element's settings to its siblings on the sheet, each keeping its trim position */
+/* project presets: an element's settings saved under a name, offered in its preset menu and as a tile in Insert */
+/* ===================== Library and inheritance =====================
+   Element settings:  built-in defaults → library preset (all projects) → this project's version of it → the element.
+   Style:             built-in or library style → this project's edits.
+   Each layer stores what it changes; a layer below follows the one above except where it changed something itself.
+   Library changes never reach a project on their own: the project shows them and you update. */
+const LIBP='rwforge-presets',eqv=(a,b)=>JSON.stringify(a)===JSON.stringify(b),pid=()=>Math.random().toString(36).slice(2,10);
+function libPresets(){try{const o=JSON.parse(localStorage.getItem(LIBP)||'{}');return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){return{}}}
+function setLibPresets(o){try{localStorage.setItem(LIBP,JSON.stringify(o))}catch(e){toast('Could not save the preset library')}syncPush('presets')}
+function libList(type){const L=libPresets()[type];return Array.isArray(L)?L.filter(x=>x&&x.id&&x.p):[]}
+function projPresets(){if(!doc.presets||typeof doc.presets!=='object'||Array.isArray(doc.presets))doc.presets={};for(const k of Object.keys(doc.presets)){if(!T[k]||!Array.isArray(doc.presets[k])){delete doc.presets[k];continue}doc.presets[k].forEach(u=>{if(!u.id)u.id=pid();if(!u.p||typeof u.p!=='object')u.p={};if(u.lib===undefined)u.lib=null})}return doc.presets}
+function userPre(type){return projPresets()[type]||[]}
+function presetById(type,id){return userPre(type).find(u=>u.id===id)}
+const PF=(type,u)=>({...clone(T[type].def),...clone(u.p)});
+/* fields a linked element changes from its preset */
+function elOverrides(el){const u=el&&el.pre&&presetById(el.type,el.pre);if(!u)return[];const F=PF(el.type,u);return Object.keys(F).filter(k=>!eqv(el.p[k],F[k]))}
+function presetUses(type,id){return doc.els.filter(e=>e.type===type&&e.pre===id).length}
+/* change a project preset; linked elements follow in every field they had not changed themselves */
+function setPresetP(type,u,newP){const old=PF(type,u);u.p=clone(newP);const nw=PF(type,u),keys=[...new Set([...Object.keys(old),...Object.keys(nw)])];
+ doc.els.forEach(el=>{if(el.type!==type||el.pre!==u.id)return;keys.forEach(k=>{if(eqv(el.p[k],old[k]))el.p[k]=clone(nw[k])})})}
+function libStatus(type,u){if(!u.lib)return{kind:'local'};const L=libList(type).find(x=>x.id===u.lib.id);if(!L)return{kind:'orphan'};const b=u.lib.base||{},edits=[...new Set([...Object.keys(u.p),...Object.keys(b)])].filter(k=>!eqv(u.p[k],b[k]));return{kind:'lib',L,newer:(L.rev||0)>(u.lib.rev||0),edits}}
+function updateFromLib(type,u){const s=libStatus(type,u);if(s.kind!=='lib'||!s.newer)return false;const ed={};s.edits.forEach(k=>{if(k in u.p)ed[k]=u.p[k]});setPresetP(type,u,{...clone(s.L.p),...ed});u.lib={id:s.L.id,rev:s.L.rev,base:clone(s.L.p)};return true}
+function resetToLib(type,u){const s=libStatus(type,u);if(s.kind!=='lib')return;setPresetP(type,u,clone(s.L.p));u.lib={id:s.L.id,rev:s.L.rev,base:clone(s.L.p)}}
+function publishToLib(type,u){const all=libPresets(),L=Array.isArray(all[type])?all[type]:(all[type]=[]);let e=u.lib&&L.find(x=>x.id===u.lib.id);if(!e){e={id:pid(),name:u.name,p:{},rev:0};L.push(e)}e.name=u.name;e.p=clone(u.p);e.rev=(e.rev||0)+1;setLibPresets(all);u.lib={id:e.id,rev:e.rev,base:clone(e.p)}}
+function adoptLib(type,libId){const P=projPresets();let u=(P[type]||[]).find(x=>x.lib&&x.lib.id===libId);if(u)return u;const L=libList(type).find(x=>x.id===libId);if(!L)return null;u={id:pid(),name:L.name,p:clone(L.p),lib:{id:L.id,rev:L.rev||0,base:clone(L.p)}};(P[type]=P[type]||[]).push(u);return u}
+function pendingLib(){const o=[];for(const [type,L] of Object.entries(projPresets()))L.forEach(u=>{const s=libStatus(type,u);if(s.kind==='lib'&&s.newer)o.push([type,u])});return o}
+function linkEl(el,u){el.pre=u.id;el.p=PF(el.type,u)}
+
+/* element actions */
+function linkRow(el){const t=T[el.type],lk=el.pre&&presetById(el.type,el.pre);if(!lk)return'';const OV=elOverrides(el);
+ return`<div class="linkrow"><p class="hint" style="margin:0 0 6px">Linked to <b>${esc(lk.name)}</b>${OV.length?` · changed here: ${OV.map(k=>esc((t.f.find(f=>f[0]===k)||[k,k])[1])).join(', ')}`:' · no changes here'}</p><div class="acts">${OV.length?'<button class="btn sm" data-act="prepush" title="Make these changes part of the preset; other linked elements follow">Save changes to preset</button><button class="btn sm ghost" data-act="prereset">Reset to preset</button>':''}<button class="btn sm ghost" data-act="preunlink">Unlink</button></div></div>`}
+function savePreset(){const el=selEls()[0];if(!el)return;const inp=$('#pre-name'),name=String(inp&&inp.value||'').trim().replace(/[<>]/g,'').slice(0,48)||`${T[el.type].name} ${userPre(el.type).length+1}`;before();const P=projPresets(),L=P[el.type]=P[el.type]||[];
+ let u=L.find(x=>x.name===name);if(u){setPresetP(el.type,u,clone(el.p))}else{u={id:pid(),name,p:clone(el.p),lib:null};L.push(u)}el.pre=u.id;if(($('#pre-lib')||{}).checked)publishToLib(el.type,u);
+ draw();renderInspector();renderInsert();toast(`${u.lib?'Saved to this project and the library':'Saved to this project'}: “${name}”. This element is linked to it`)}
+function pushToPreset(){const el=selEls()[0],u=el&&el.pre&&presetById(el.type,el.pre);if(!u)return;before();const n=presetUses(el.type,u.id)-1;setPresetP(el.type,u,clone(el.p));draw();renderInspector();renderInsert();toast(`Updated “${u.name}”${n>0?` and ${n} linked element${n>1?'s':''}`:''}`)}
+function resetToPreset(keys){const el=selEls()[0],u=el&&el.pre&&presetById(el.type,el.pre);if(!u)return;before();const F=PF(el.type,u);(keys||Object.keys(F)).forEach(k=>{el.p[k]=clone(F[k])});draw();renderInspector()}
+function unlinkEl(){const el=selEls()[0];if(!el||!el.pre)return;before();delete el.pre;draw();renderInspector();toast('Unlinked; the element keeps its settings')}
+
+/* project panel: presets in this project and in the library */
+function presetsUI(){const P=projPresets(),rows=[];for(const [type,L] of Object.entries(P))L.forEach(u=>rows.push([type,u]));const pend=pendingLib(),lib=libPresets(),libRows=[];for(const [type,L] of Object.entries(lib))if(T[type]&&Array.isArray(L))L.forEach(x=>libRows.push([type,x]));
+ const st=(type,u)=>{const s=libStatus(type,u);if(s.kind==='local')return`<span class="pst">project only</span><button class="btn sm ghost" data-pa="pub" data-pt="${type}" data-pi="${u.id}">Add to library</button>`;
+  if(s.kind==='orphan')return`<span class="pst">removed from the library</span><button class="btn sm ghost" data-pa="pub" data-pt="${type}" data-pi="${u.id}">Add again</button>`;
+  return(s.newer?`<span class="pst warn">library has a newer version</span><button class="btn sm" data-pa="upd" data-pt="${type}" data-pi="${u.id}">Update</button>`:'<span class="pst ok">library</span>')+(s.edits.length?`<span class="pst">${s.edits.length} changed here</span><button class="btn sm ghost" data-pa="rlib" data-pt="${type}" data-pi="${u.id}" title="Drop this project's changes to the preset">Reset to library</button><button class="btn sm ghost" data-pa="pub" data-pt="${type}" data-pi="${u.id}" title="Make this project's version the library version">Save to library</button>`:'')};
+ return`<div class="lbl" style="margin-top:12px">Presets</div><p class="hint" style="margin:2px 0 6px">Saved element settings. Library presets are shared by every project in this browser and always take this project's style. Linked elements follow their preset except where you changed them.</p>${syncNote()}
+ ${pend.length?`<div class="pbanner">${pend.length} preset${pend.length>1?'s have':' has'} a newer library version. <button class="btn sm" data-pa="updall">Update all</button></div>`:''}
+ ${rows.length?`<div class="plist">${rows.map(([type,u])=>`<div class="prst"><div><b>${esc(u.name)}</b><small>${esc(T[type].name)} · ${presetUses(type,u.id)} linked</small></div><div class="pacts">${st(type,u)}<button class="ib" data-pa="del" data-pt="${type}" data-pi="${u.id}" title="Delete from this project (linked elements keep their settings)">×</button></div></div>`).join('')}</div>`:'<p class="hint">None yet. Select an element and use “Save as” in its Preset row.</p>'}
+ ${libRows.length?`<div class="lbl" style="margin-top:10px">Library</div><div class="plist">${libRows.map(([type,x])=>`<div class="prst"><div><b>${esc(x.name)}</b><small>${esc(T[type].name)}${userPre(type).some(u=>u.lib&&u.lib.id===x.id)?' · used here':''}</small></div><div class="pacts"><button class="ib" data-pa="libdel" data-pt="${type}" data-pi="${x.id}" title="Remove from the library (projects keep their copies)">×</button></div></div>`).join('')}</div>`:''}`}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-pa]');if(!b)return;const a=b.dataset.pa,type=b.dataset.pt,u=type&&presetById(type,b.dataset.pi);
+ if(a==='updall'){before();const n=pendingLib().filter(([t,x])=>updateFromLib(t,x)).length;draw();renderInspector();renderInsert();toast(`Updated ${n} preset${n>1?'s':''} from the library; this project's changes were kept`);return}
+ if(a==='libdel'){const all=libPresets();if(Array.isArray(all[type])){all[type]=all[type].filter(x=>x.id!==b.dataset.pi);if(!all[type].length)delete all[type];setLibPresets(all)}renderInspector();renderInsert();toast('Removed from the library');return}
+ if(!u)return;before();
+ if(a==='pub'){publishToLib(type,u);toast(`“${u.name}” is in the library`)}
+ else if(a==='upd'){updateFromLib(type,u);toast(`Updated “${u.name}” from the library`)}
+ else if(a==='rlib'){resetToLib(type,u);toast(`“${u.name}” matches the library again`)}
+ else if(a==='del'){projPresets()[type]=userPre(type).filter(x=>x!==u);if(!projPresets()[type].length)delete projPresets()[type];doc.els.forEach(el=>{if(el.pre===u.id)delete el.pre});toast(`Deleted “${u.name}” from this project`)}
+ draw();renderInspector();renderInsert()});
+
+/* style inheritance */
+function styleSource(b){b=b||doc.styleBase;if(!b)return null;if(b.src==='builtin'){const s=RW.STYLES.find(x=>x.name===b.name);return s?{...RW.STYLE_DEF,...s.style}:null}if(b.src==='mine'){const m=myStyles().find(x=>(b.id&&x.id===b.id)||(!b.id&&x.name===b.name));return m?{...RW.STYLE_DEF,...m.style}:null}return null}
+function baseFor(name,style){const bi=RW.STYLES.find(s=>s.name===name&&(!style||eqv({...RW.STYLE_DEF,...s.style},{...RW.STYLE_DEF,...style})));if(bi)return{src:'builtin',name,theme:{...RW.STYLE_DEF,...bi.style}};const m=myStyles().find(s=>s.name===name);if(m)return{src:'mine',id:m.id,name,rev:m.rev||0,theme:{...RW.STYLE_DEF,...m.style}};return{src:'project',name,theme:{...RW.STYLE_DEF,...(style||doc.theme)}}}
+function ensureBase(d){if(d.styleBase&&d.styleBase.theme)return;const bi=RW.STYLES.find(s=>s.name===String(d.styleName).replace(/ · edited$/,''));d.styleBase=bi?{src:'builtin',name:bi.name,theme:{...RW.STYLE_DEF,...bi.style}}:baseFor(d.styleName,d.theme)}
+function styleEdits(){ensureBase(doc);const B=doc.styleBase.theme;return[...new Set([...Object.keys(B),...Object.keys(doc.theme)])].filter(k=>!eqv(doc.theme[k],B[k]))}
+function styleBaseChanged(){ensureBase(doc);const s=styleSource();return!!s&&!eqv(s,doc.styleBase.theme)}
+function styleRefresh(){doc.styleEdited=styleEdits().length>0;cache.clear();draw();thumbKey='';renderInsert();renderInspector();renderStyle()}
+function updateStyleBase(){const s=styleSource();if(!s)return;before();const ed={};styleEdits().forEach(k=>ed[k]=doc.theme[k]);doc.theme={...s,...ed};doc.styleBase={...doc.styleBase,theme:clone(s),rev:(myStyles().find(x=>x.id===doc.styleBase.id)||{}).rev||doc.styleBase.rev};styleRefresh();toast(`Updated from “${doc.styleBase.name}”; this project's changes were kept`)}
+function resetStyleEdits(keys){ensureBase(doc);before();const B=doc.styleBase.theme;(keys||styleEdits()).forEach(k=>{if(k in B)doc.theme[k]=clone(B[k]);else delete doc.theme[k]});doc.theme={...doc.theme};styleRefresh()}
+function saveMyStyle(asNew){ensureBase(doc);const b=doc.styleBase,a=myStyles().map(s=>({...s,id:s.id||pid()}));let m=!asNew&&b.src==='mine'&&a.find(s=>s.id===b.id||s.name===b.name);
+ if(!m){const base=String(b.name).replace(/ · edited$/,'');let name=b.src==='builtin'?`${base} (${doc.name})`:`${doc.name} style`,i=2;while(a.some(s=>s.name===name))name=name.replace(/ \d+$/,'')+' '+i++;m={id:pid(),name,style:{},rev:0};a.push(m)}
+ m.style={...doc.theme};m.rev=(m.rev||0)+1;setMyStyles(a);doc.styleBase={src:'mine',id:m.id,name:m.name,rev:m.rev,theme:{...RW.STYLE_DEF,...m.style}};doc.styleName=m.name;doc.styleEdited=false;saveSoon();renderStyle();toast(asNew||b.src!=='mine'?`Saved “${m.name}” to my styles; other projects can use it`:`Updated “${m.name}”. Projects using it will offer the update`)}
+
+function syncSheet(){const e=selEls()[0];if(!e)return;const L=sameOnSheet(e);if(!L.length)return;before();L.forEach(o=>{const c0=coreBox(o);o.p=JSON.parse(JSON.stringify(e.p));o.style=JSON.parse(JSON.stringify(e.style||{}));const c1=coreBox(o);o.x=R2(o.x+c0.x-c1.x);o.y=R2(o.y+c0.y-c1.y)});draw();renderInspector();toast(`Copied the settings to ${L.length} more`)}
+function backsSheet(){const m=selEls()[0];if(!m||m.type!=='cutmarks')return;const mc=coreBox(m),SH=allSheets(),q=SH.find(s=>mc.x>=s.x-1&&mc.x<=s.x+s.w&&mc.y>=s.y-1&&mc.y<=s.y+s.h)||SH[0];if(!q)return;
+ const P=m.p,w=+P.w,h=+P.h,g=+P.gutter,front=doc.els.find(e=>e.type==='card'&&e.id!==m.id&&(()=>{const c=coreBox(e);return Math.abs(c.w-w)<.2&&Math.abs(c.h-h)<.2&&c.x>=mc.x-.1&&c.x<=mc.x+mc.w})());
+ before();doc.sheets=doc.sheets||[];const AS=allSheets(),X=Math.max(...AS.map(s=>s.x+s.w))+24,id='s'+Date.now().toString(36);doc.sheets.push({id,name:'Backs for '+q.name,preset:q.preset||'Custom',x:R2(X),y:q.y,w:q.w,h:q.h});
+ const bp={...(RW.T.card.pre.find(x=>x[0]==='Card back')||['',{}])[1],cutMarks:false};if(front){bp.format=front.p.format;bp.w=front.p.w;bp.h=front.p.h;bp.bleed=front.p.bleed;bp.inset=front.p.inset;bp.cornerR=front.p.cornerR}else{bp.format='custom';bp.w=w;bp.h=h;bp.bleed=0}
+ const ids=[],cols=+P.cols,rows=+P.rows,fronts=doc.els.filter(e=>e.type==='card'&&!/^Back /.test(e.name)&&sheetOfEl(e)===sheetKey(q)),slot=e=>{const c=coreBox(e);return[Math.round((c.y-mc.y)/(h+g)),Math.round((c.x-mc.x)/(w+g))]},at={};fronts.forEach(e=>{const [r,c]=slot(e);if(r>=0&&r<rows&&c>=0&&c<cols)at[r+','+c]=e});
+ const decks=[...new Set(Object.values(at).map(deckOf))],BI=['star','coin','heart','skull','crown','sun','tree','wave'],TN=['accent','accent2','2','3','4','5'];
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const f=at[r+','+c],dk=f?deckOf(f):'',di=Math.max(0,decks.indexOf(dk)),p2={...bp,deck:dk};if(decks.length>1){p2.artIcon=BI[di%BI.length];p2.tone=TN[di%TN.length]}
+  const e=mk('card',p2);e.name='Back '+(r*cols+c+1)+(dk?` (${dk})`:'');doc.els.push(e);const cb0=coreBox(e),fx=mc.x+c*(w+g),mx=q.x+q.w-(fx-q.x)-w;e.x=R2(X+(mx-q.x)+(e.x-cb0.x));e.y=R2(mc.y+r*(h+g)+(e.y-cb0.y));ids.push(e.id)}
+ const m2=reId(clone(m));m2.x=R2(X+(q.x+q.w-(mc.x-q.x)-mc.w-q.x)+(m.x-mc.x));m2.name='Crop marks (backs)';doc.els.push(m2);ids.push(m2.id);
+ draw();renderInspector();select(ids);toast(`Added “Backs for ${q.name}”: ${cols*rows} backs mirrored for a long-edge flip${decks.length>1?`, one design per deck code (${decks.map(d=>d||'none').join(', ')})`:''}. Edit one, then “Copy settings” updates the rest${decks.length>1?' of its deck':''}`)}
+function impose(){const e=selEls()[0];if(!e||e.rot)return;const mi=$('#imp-m'),bi=$('#imp-b'),IO=doc.impose={margin:Math.max(3,Math.min(40,+(mi?mi.value:(doc.impose||{}).margin)||10)),keepBleed:bi?bi.checked:!!(doc.impose||{}).keepBleed};const core=coreBox(e),a=aabb(e),bl=Math.max(0,core.x-a.x,core.y-a.y,a.x+a.w-core.x-core.w,a.y+a.h-core.y-core.h),g=bl>.05?r2(2*bl):0,M=IO.margin,cx=core.x+core.w/2,cy=core.y+core.h/2;
+ const SH=allSheets(),q=SH.find(s=>cx>=s.x&&cx<=s.x+s.w&&cy>=s.y&&cy<=s.y+s.h)||SH[0];if(!q){toast('Put the element on a sheet first');return}
+ const fit=gg=>[Math.floor((q.w-2*M+gg)/(core.w+gg)),Math.floor((q.h-2*M+gg)/(core.h+gg))],F1=fit(g),F0=fit(0);let G=g,dropBleed=false;
+ if(g&&!IO.keepBleed&&e.p&&+e.p.bleed>0&&F0[0]*F0[1]>F1[0]*F1[1]){G=0;dropBleed=true}
+ const [cols,rows]=G?F1:F0;if(cols<1||rows<1){toast(`${e.name} is too big for ${q.name} with room for crop marks`);return}
+ const g2=G,GW=cols*core.w+(cols-1)*g2,GH=rows*core.h+(rows-1)*g2,gx=q.x+(q.w-GW)/2,gy=q.y+(q.h-GH)/2;before();if(dropBleed){e.p.bleed=0;cache.delete&&cache.delete(e.id)}const c2=dropBleed?coreBox(e):core,dx=e.x-c2.x,dy=e.y-c2.y;const ids=[];
+ for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const t=r||c?reId(clone(e)):e;t.x=R2(gx+c*(core.w+g2)+dx);t.y=R2(gy+r*(core.h+g2)+dy);if(t.p&&'cutMarks' in t.p)t.p.cutMarks=false;if(t!==e){t.name=e.name+' '+(r*cols+c+1);doc.els.push(t)}ids.push(t.id)}
+ const m=mk('cutmarks',{cols,rows,w:R2(core.w),h:R2(core.h),gutter:g2,cross:true,trim:false});const ext=+m.p.len+ +m.p.offset;m.x=R2(gx-ext);m.y=R2(gy-ext);m.name='Crop marks';doc.els.push(m);ids.push(m.id);
+ draw();select(ids);toast(`Placed ${cols*rows} on ${q.name} (${cols}×${rows}${g2?`, ${g2} mm gutter for the bleed`:''}${dropBleed?', bleed removed so more fit':''}) with crop marks`)}
+function dup(off=5){if(!sel.size)return;before();const out=[];selEls().forEach(e=>{const c=reId(clone(e));c.x=r2(c.x+off);c.y=r2(c.y+off);c.name=e.name+(/ copy$/.test(e.name)?'':' copy');doc.els.push(c);out.push(c.id)});draw();select(out);return out}
+let clip=null;
+function copySel(){if(!sel.size)return;clip=clone(selEls());toast(`Copied ${clip.length}`)}
+function paste(){if(!clip)return;before();const out=[];clip.forEach(e=>{const c=reId(clone(e));c.x=r2(c.x+8);c.y=r2(c.y+8);doc.els.push(c);out.push(c.id)});clip=clip.map(e=>({...e,x:e.x+8,y:e.y+8}));draw();select(out)}
+function order(dir){if(!sel.size)return;before();const S=selEls(),rest=doc.els.filter(e=>!sel.has(e.id));
+ if(dir==='front')doc.els=[...rest,...S];else if(dir==='back')doc.els=[...S,...rest];
+ else{const a=doc.els;if(dir==='up'){for(let i=a.length-2;i>=0;i--)if(sel.has(a[i].id)&&!sel.has(a[i+1].id))[a[i],a[i+1]]=[a[i+1],a[i]]}else{for(let i=1;i<a.length;i++)if(sel.has(a[i].id)&&!sel.has(a[i-1].id))[a[i],a[i-1]]=[a[i-1],a[i]]}}
+ draw();renderLayers()}
+function group(){const S=selEls();if(S.length<2)return;before();const u=union(S),idx=Math.max(...S.map(e=>doc.els.indexOf(e)));
+ const g={id:nid(),type:'group',name:'Group',x:r2(u.x),y:r2(u.y),rot:0,op:1,hidden:false,locked:false,children:S.map(e=>({...e,x:r2(e.x-u.x),y:r2(e.y-u.y)}))};
+ doc.els.splice(idx+1,0,g);doc.els=doc.els.filter(e=>!sel.has(e.id));draw();select([g.id]);toast('Grouped')}
+function wrapPanel(){const S=selEls().filter(e=>e.type!=='backdrop');if(!S.length)return;before();const u=union(S),pp={title:'Section',titleMode:'auto',titleSize:3,skin:'auto',fill:'surface'},pad=4;
+ const ins=RW.panelBox({...pp,w:Math.max(20,u.w),h:Math.max(20,u.h)},doc.theme),w=Math.round((u.w+2*(ins.side+pad))*10)/10,h=Math.round(((ins.top-ins.frameTop)+pad+u.h+pad+ins.side)*10)/10;
+ const pan=mk('panel',{...pp,w,h},{name:'Panel'});const b=built(pan).b;pan.x=r2(u.x-ins.side-pad+b.x);pan.y=r2(u.y-ins.top-pad+b.y);
+ const idx=Math.min(...S.map(e=>doc.els.indexOf(e)));doc.els.splice(idx,0,pan);const all=[pan,...S],uu=union(all);
+ const g={id:nid(),type:'group',name:'Panel group',x:r2(uu.x),y:r2(uu.y),rot:0,op:1,hidden:false,locked:false,children:all.map(e=>({...e,x:r2(e.x-uu.x),y:r2(e.y-uu.y)}))};
+ const ids=new Set(all.map(e=>e.id));const at=doc.els.indexOf(pan);doc.els=doc.els.filter(e=>!ids.has(e.id));doc.els.splice(Math.min(at,doc.els.length),0,g);gChild={g:g.id,i:0};draw();select([g.id]);toast('Wrapped in a panel — its title is in the inspector')}
+function ungroup(){const G=selEls().filter(e=>e.type==='group');if(!G.length)return;before();const out=[];
+ G.forEach(g=>{const {w,h}=size(g),cx=g.x+w/2,cy=g.y+h/2,a=(g.rot||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),i=doc.els.indexOf(g);
+  const kids=g.children.map(ch=>{const cs=size(ch),px=g.x+ch.x+cs.w/2,py=g.y+ch.y+cs.h/2,dx=px-cx,dy=py-cy,nx=cx+dx*c-dy*s,ny=cy+dx*s+dy*c;return{...ch,x:r2(nx-cs.w/2),y:r2(ny-cs.h/2),rot:((ch.rot||0)+(g.rot||0))%360,op:(ch.op??1)*(g.op??1)}});
+  doc.els.splice(i,1,...kids);kids.forEach(k=>out.push(k.id))});draw();select(out);toast('Ungrouped')}
+function nudge(dx,dy){if(!sel.size)return;before('nudge');selEls().forEach(e=>{if(!e.locked){e.x=r2(e.x+dx);e.y=r2(e.y+dy)}});draw();updArr()}
+function align(m){const S=selEls().filter(e=>!e.locked);if(!S.length)return;before();const u=S.length>1?unionBy(S,abox):(doc.board.w?{x:0,y:0,w:doc.board.w,h:doc.board.h}:null);if(!u)return;
+ if(m==='dh'||m==='dv'){if(S.length<3)return toast('Distribute needs three or more');const hz=m==='dh',A=S.map(e=>({e,a:abox(e)})).sort((p,q)=>hz?p.a.x-q.a.x:p.a.y-q.a.y),tot=A.reduce((s,o)=>s+(hz?o.a.w:o.a.h),0),gap=((hz?u.w:u.h)-tot)/(A.length-1);let pos=hz?u.x:u.y;A.forEach(o=>{const d=pos-(hz?o.a.x:o.a.y);if(hz)o.e.x=r2(o.e.x+d);else o.e.y=r2(o.e.y+d);pos+=(hz?o.a.w:o.a.h)+gap})}
+ else S.forEach(e=>{const a=abox(e);let dx=0,dy=0;if(m==='al')dx=u.x-a.x;if(m==='ac')dx=u.x+u.w/2-(a.x+a.w/2);if(m==='ar')dx=u.x+u.w-(a.x+a.w);if(m==='at')dy=u.y-a.y;if(m==='am')dy=u.y+u.h/2-(a.y+a.h/2);if(m==='ab')dy=u.y+u.h-(a.y+a.h);e.x=r2(e.x+dx);e.y=r2(e.y+dy)});
+ draw();updArr();if(S.length===1)toast('Aligned to artboard')}
+
+/* ---------------- pointer interaction ---------------- */
+let drag=null,spaceDown=false;
+view.addEventListener('pointerdown',e=>{view.setPointerCapture(e.pointerId);const w=toWorld(e);closePop();
+ if(e.button===1||tool==='hand'||spaceDown||(e.pointerType==='touch'&&!e.target.closest('#els [data-id]'))){drag={k:'pan',sx:e.clientX,sy:e.clientY,tx:V.tx,ty:V.ty};view.classList.add('panning');return}
+ if(e.button!==0)return;const g=e.target.closest('#els [data-id]');
+ if(g){const id=g.dataset.id;if(e.shiftKey||e.metaKey||e.ctrlKey){const s=new Set(sel);s.has(id)?s.delete(id):s.add(id);select([...s]);return}
+  if(!sel.has(id))select([id]);
+  let ids=[...sel];if(e.altKey){ids=dup(0)}
+  drag={k:'move',sx:w.x,sy:w.y,start:ids.map(id=>{const el=byId(id);return{el,x:el.x,y:el.y}}).filter(o=>!o.el.locked),u:union(ids.map(byId)),uc:unionBy(ids.map(byId),coreBox),moved:false};return}
+ if(!e.shiftKey&&sel.size)select([]);drag={k:'marq',sx:w.x,sy:w.y,base:new Set(sel)}});
+view.addEventListener('pointermove',e=>{const w=toWorld(e);$('#coords').textContent=`${r2(w.x).toFixed(1)}, ${r2(w.y).toFixed(1)} mm`;
+ if(!drag){const g=e.target.closest('#els [data-id]'),id=g?g.dataset.id:null;if(id!==hoverId){hoverId=id;drawOverlay()}return}
+ if(drag.k==='pan'){V.tx=drag.tx+e.clientX-drag.sx;V.ty=drag.ty+e.clientY-drag.sy;applyView();return}
+ if(drag.k==='move'){let dx=w.x-drag.sx,dy=w.y-drag.sy;if(!drag.moved){if(Math.hypot(dx,dy)*V.z<3)return;drag.moved=true;before()}
+  guides=[];if(snapOn&&drag.u){const thr=6/V.z,u=drag.u,others=doc.els.filter(o=>!o.hidden&&!sel.has(o.id)&&o.type!=='backdrop').flatMap(o=>[aabb(o),coreBox(o)]);if(doc.board.show&&doc.board.w)others.push({x:0,y:0,w:doc.board.w,h:doc.board.h});
+   const cx=[];const cy=[];others.forEach(a=>{cx.push(a.x,a.x+a.w/2,a.x+a.w);cy.push(a.y,a.y+a.h/2,a.y+a.h)});
+   const best=(mv,cand)=>{let b=null;mv.forEach(m=>cand.forEach(c=>{const d=c-m;if(Math.abs(d)<thr&&(!b||Math.abs(d)<Math.abs(b.d)))b={d,c}}));return b};
+   const uc=drag.uc||u,bx=best([u.x+dx,u.x+u.w/2+dx,u.x+u.w+dx,uc.x+dx,uc.x+uc.w+dx],cx),by=best([u.y+dy,u.y+u.h/2+dy,u.y+u.h+dy,uc.y+dy,uc.y+uc.h+dy],cy);
+   if(bx){dx+=bx.d;guides.push({v:bx.c})}else dx=Math.round((u.x+dx)*2)/2-u.x;if(by){dy+=by.d;guides.push({h:by.c})}else dy=Math.round((u.y+dy)*2)/2-u.y}
+  drag.start.forEach(o=>{o.el.x=r2(o.x+dx);o.el.y=r2(o.y+dy)});draw();updArr();return}
+ if(drag.k==='marq'){const x=Math.min(drag.sx,w.x),y=Math.min(drag.sy,w.y),W=Math.abs(w.x-drag.sx),Hh=Math.abs(w.y-drag.sy),r=rect();
+  marq.setAttribute('x',x*V.z+V.tx);marq.setAttribute('y',y*V.z+V.ty);marq.setAttribute('width',W*V.z);marq.setAttribute('height',Hh*V.z);marq.setAttribute('visibility','visible');
+  const hit=doc.els.filter(o=>!o.hidden&&!o.locked).filter(o=>{const a=aabb(o);return a.x<x+W&&a.x+a.w>x&&a.y<y+Hh&&a.y+a.h>y}).map(o=>o.id);sel=new Set([...drag.base,...hit]);drawOverlay();drag.dirty=true}});
+const endDrag=()=>{if(!drag)return;const k=drag.k,dirty=drag.dirty,moved=drag.moved;drag=null;guides=[];marq.setAttribute('visibility','hidden');view.classList.remove('panning');
+ if(k==='marq'&&dirty){renderLayers();renderInspector()}if(k==='move'&&moved){renderLayers()}drawOverlay()};
+view.addEventListener('pointerup',endDrag);view.addEventListener('pointercancel',endDrag);
+view.addEventListener('pointerleave',()=>{if(hoverId&&!drag){hoverId=null;drawOverlay()}});
+view.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey||e.metaKey){const r=rect();zoomAt(Math.exp(-e.deltaY*.0045),e.clientX-r.left,e.clientY-r.top)}else{V.tx-=e.deltaX;V.ty-=e.deltaY;applyView()}},{passive:false});
+view.addEventListener('dblclick',e=>{const g=e.target.closest('#els [data-id]');if(g){const el=byId(g.dataset.id);if(el&&el.type==='group'){ungroup()}else{const f=$('#inspector .sb input, #inspector .sb select, #inspector .sb textarea');f&&f.focus()}}});
+view.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('text/x-rw-type')){e.preventDefault();e.dataTransfer.dropEffect='copy'}});
+view.addEventListener('drop',e=>{const t=e.dataTransfer.getData('text/x-rw-type');if(!t)return;e.preventDefault();const [type,pi]=t.split(':');if(pi&&(pi[0]==='u'||pi[0]==='l'))addFromTile(type,pi[0]==='u'?pi.slice(1):'',pi[0]==='l'?pi.slice(1):'',toWorld(e));else add(type,pi!==''&&pi!=null?T[type].pre[+pi]?.[1]:null,toWorld(e))});
+
+/* ---------------- keyboard ---------------- */
+const typing=e=>/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&e.target.type!=='checkbox';
+addEventListener('keydown',e=>{const mod=e.metaKey||e.ctrlKey,k=e.key.toLowerCase();
+ if(mod&&k==='k'){e.preventDefault();openCmd();return}
+ if(e.key==='Escape'){if($$('.modal').some(m=>!m.hidden)){closeModals();return}if(!$('#pop').hidden){closePop();return}if(typing(e)){e.target.blur();return}select([]);return}
+ if(typing(e)||$$('.modal').some(m=>!m.hidden))return;
+ if(mod&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return}if(mod&&k==='y'){e.preventDefault();redo();return}
+ if(mod&&k==='d'){e.preventDefault();dup();return}if(mod&&k==='c'){copySel();return}if(mod&&k==='x'){copySel();del();return}if(mod&&k==='v'){paste();return}
+ if(mod&&k==='a'){e.preventDefault();select(doc.els.filter(o=>!o.hidden&&!o.locked).map(o=>o.id));return}
+ if(mod&&k==='g'){e.preventDefault();e.shiftKey?ungroup():group();return}
+ if(mod&&k==='e'){e.preventDefault();openExport();return}if(mod&&k==='s'){e.preventDefault();saveProject();return}
+ if(k==='delete'||k==='backspace'){e.preventDefault();del();return}
+ if(e.key.startsWith('Arrow')){e.preventDefault();const s=e.shiftKey?10:e.altKey?.1:1;nudge(k==='arrowleft'?-s:k==='arrowright'?s:0,k==='arrowup'?-s:k==='arrowdown'?s:0);return}
+ if(e.key===']'){order(e.shiftKey||mod?'front':'up');return}if(e.key==='['){order(e.shiftKey||mod?'back':'down');return}
+ if(e.key==='!'||(e.shiftKey&&e.code==='Digit1')){fit();return}if(e.key===')'||(e.shiftKey&&e.code==='Digit0')){zoomAt(3.7795/V.z);return}if(e.shiftKey&&e.code==='Digit2'){const u=union(selEls());if(u)fit(u);return}
+ if(e.key==='='||e.key==='+'){zoomAt(1.25);return}if(e.key==='-'){zoomAt(.8);return}
+ if(k==='v'&&!mod){setTool('select');return}if(k==='h'&&!mod){setTool('hand');return}
+ if(e.key==='?'){openKeys();return}
+ if(e.code==='Space'&&!spaceDown){spaceDown=true;view.classList.add('hand');e.preventDefault()}});
+addEventListener('keyup',e=>{if(e.code==='Space'){spaceDown=false;if(tool!=='hand')view.classList.remove('hand')}});
+function setTool(t){tool=t;$$('#tools button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t));view.classList.toggle('hand',t==='hand')}
+$('#tools').addEventListener('click',e=>{const b=e.target.closest('button');b&&setTool(b.dataset.tool)});
+
+/* ---------------- insert panel ---------------- */
+let thumbKey='';
+function thumb(type,p){const st=doc.theme,b=RW.build(type,p||{},st),d=RW.takeDefs();return`<svg viewBox="${r2(b.x-1)} ${r2(b.y-1)} ${r2(b.w+2)} ${r2(b.h+2)}" xmlns="http://www.w3.org/2000/svg"><defs>${d}</defs>${b.body}</svg>`}
+function renderInsert(){const q=$('#ins-filter').value.trim().toLowerCase(),key=JSON.stringify(doc.theme)+q+JSON.stringify(doc.presets||{})+JSON.stringify(doc.sizes||[])+(localStorage.getItem(LIBP)||'');if(key===thumbKey)return;thumbKey=key;
+ const UPS=Object.entries(projPresets()).flatMap(([k,L])=>L.map(u=>[k,u])).filter(([k,u])=>!q||u.name.toLowerCase().includes(q)||T[k].name.toLowerCase().includes(q)),ULB=Object.entries(libPresets()).filter(([k,L])=>T[k]&&Array.isArray(L)).flatMap(([k,L])=>L.filter(x=>x&&x.id&&!userPre(k).some(u=>u.lib&&u.lib.id===x.id)).map(x=>[k,x])).filter(([k,x])=>!q||x.name.toLowerCase().includes(q)||T[k].name.toLowerCase().includes(q));
+ const tl=(k,p,name,attr)=>`<button class="tile" data-add="${k}" ${attr} draggable="true" title="${esc(T[k].name)} · click to add · drag onto the canvas"><div class="th" style="background:${esc(doc.theme.paper)}">${thumb(k,p)}</div><span>${esc(name)}</span></button>`;
+ $('#insert').innerHTML=(UPS.length?`<div class="cat">This project</div><div class="tiles">${UPS.map(([k,u])=>tl(k,PF(k,u),u.name,`data-upre="${u.id}"`)).join('')}</div>`:'')+(ULB.length?`<div class="cat">Library</div><div class="tiles">${ULB.map(([k,x])=>tl(k,{...clone(T[k].def),...x.p},x.name,`data-ulib="${x.id}"`)).join('')}</div>`:'')+CATS.map(c=>{const items=Object.entries(T).filter(([k,t])=>t.cat===c&&(!q||t.name.toLowerCase().includes(q)||t.pre.some(p=>p[0].toLowerCase().includes(q))));if(!items.length)return'';
+  return`<div class="cat">${c}</div><div class="tiles">${items.map(([k,t])=>`<button class="tile" data-add="${k}" draggable="true" title="Click to add · drag onto the canvas"><div class="th" style="background:${esc(doc.theme.paper)}">${thumb(k)}</div><span>${t.name}</span></button>`).join('')}</div>`}).join('')||'<p class="empty">No element matches. Try “track”, “dial” or “card”.</p>'}
+$('#ins-filter').addEventListener('input',renderInsert);
+function addFromTile(k,upre,ulib,at){if(upre||ulib){const u=upre?presetById(k,upre):adoptLib(k,ulib);if(u){add(k,PF(k,u),at,u.id);renderInsert();return}}add(k,undefined,at)}
+$('#insert').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;addFromTile(b.dataset.add,b.dataset.upre,b.dataset.ulib)});
+$('#insert').addEventListener('dragstart',e=>{const b=e.target.closest('[data-add]');if(b){e.dataTransfer.setData('text/x-rw-type',b.dataset.add+':'+(b.dataset.upre?'u'+b.dataset.upre:b.dataset.ulib?'l'+b.dataset.ulib:''));e.dataTransfer.effectAllowed='copy'}});
+function showTab(t){$$('.tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===t));['insert','layers','style','data'].forEach(k=>$('#pane-'+k).hidden=k!==t);if(t==='style')renderStyle();if(t==='data')renderData()}
+$$('.tabs button').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+
+/* ---------------- layers ---------------- */
+let renaming=null;
+function renderLayers(){$('#lcount').textContent=doc.els.length||'';const L=[...doc.els].reverse();
+ $('#layers').innerHTML=L.length?L.map(e=>`<div class="lrow${sel.has(e.id)?' on':''}${e.hidden?' hid':''}" data-lid="${e.id}" draggable="true">${tico(e.type)}${renaming===e.id?`<input value="${esc(e.name)}" data-ren="${e.id}">`:`<span class="nm">${esc(e.name)}</span>`}<button class="mini${e.locked?' act':''}" data-lock="${e.id}" aria-label="${e.locked?'Unlock':'Lock'}">${ico(e.locked?'lock':'unlock')}</button><button class="mini${e.hidden?' act':''}" data-hide="${e.id}" aria-label="${e.hidden?'Show':'Hide'}">${ico(e.hidden?'eyeoff':'eye')}</button></div>`+(e.type==='group'&&sel.has(e.id)?e.children.slice().reverse().map(c=>`<div class="lrow child">${tico(c.type)}<span class="nm">${esc(c.name)}</span></div>`).join(''):'')).join(''):'<p class="empty">No elements yet. Pick one from Insert, or press '+MOD+'K and type its name.</p>';
+ const ri=$('[data-ren]');if(ri){ri.focus();ri.select()}}
+$('#layers').addEventListener('click',e=>{const lk=e.target.closest('[data-lock]'),hd=e.target.closest('[data-hide]');
+ if(lk){const el=byId(lk.dataset.lock);before();el.locked=!el.locked;draw();renderLayers();return}if(hd){const el=byId(hd.dataset.hide);before();el.hidden=!el.hidden;if(el.hidden)sel.delete(el.id);draw();renderLayers();renderInspector();return}
+ const r=e.target.closest('[data-lid]');if(!r||e.target.closest('input'))return;const id=r.dataset.lid;
+ if(e.shiftKey||e.metaKey||e.ctrlKey){const s=new Set(sel);s.has(id)?s.delete(id):s.add(id);select([...s])}else select([id])});
+$('#layers').addEventListener('dblclick',e=>{const r=e.target.closest('[data-lid]');if(r){renaming=r.dataset.lid;renderLayers()}});
+const finishRename=inp=>{const el=byId(inp.dataset.ren);if(el&&inp.value.trim()&&inp.value!==el.name){before();el.name=inp.value.trim()}renaming=null;renderLayers();renderInspector()};
+$('#layers').addEventListener('keydown',e=>{if(e.target.dataset.ren){if(e.key==='Enter')finishRename(e.target);if(e.key==='Escape'){renaming=null;renderLayers()}e.stopPropagation()}});
+$('#layers').addEventListener('focusout',e=>{if(e.target.dataset&&e.target.dataset.ren&&renaming)finishRename(e.target)});
+let dragL=null;
+$('#layers').addEventListener('dragstart',e=>{const r=e.target.closest('[data-lid]');if(r){dragL=r.dataset.lid;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',dragL)}});
+$('#layers').addEventListener('dragover',e=>{const r=e.target.closest('[data-lid]');if(dragL&&r){e.preventDefault();$$('.lrow.dragover').forEach(x=>x.classList.remove('dragover'));r.classList.add('dragover')}});
+$('#layers').addEventListener('drop',e=>{const r=e.target.closest('[data-lid]');$$('.lrow.dragover').forEach(x=>x.classList.remove('dragover'));if(!dragL||!r||r.dataset.lid===dragL)return;e.preventDefault();before();const m=byId(dragL);doc.els=doc.els.filter(x=>x!==m);const ti=doc.els.indexOf(byId(r.dataset.lid));doc.els.splice(ti+1,0,m);dragL=null;draw();renderLayers()});
+$('#layers').addEventListener('dragend',()=>{dragL=null;$$('.lrow.dragover').forEach(x=>x.classList.remove('dragover'))});
+
+/* ---------------- inspector ---------------- */
+const TONE_L={accent:'Accent',accent2:'Secondary',ink:'Ink','1':'Area 1','2':'Area 2','3':'Area 3','4':'Area 4','5':'Area 5','6':'Area 6'};
+const toneCol=v=>{const t=doc.theme;return v==='accent2'?t.accent2:v==='ink'?t.ink:/^[1-6]$/.test(v)?t['a'+v]:t.accent};
+const closed=new Set((()=>{try{const v=localStorage.getItem(KEY+'-closed');return v?JSON.parse(v):['style']}catch(e){return['style']}})());
+const sec=(id,title,body,extra='')=>`<div class="sec${closed.has(id)?' closed':''}" data-sec="${id}"><button class="sh">${title}${extra}${ico('chev')}</button><div class="sb">${body}</div></div>`;
+function ctl(f,val,src,o={}){const [k,l,kind,x,hint]=f,id=`${src}-${k}`;let c='';const unit=hint&&/^(mm|°|em|pt|%)$/.test(hint)?hint:'';
+ if(kind==='n')c=`<span class="iw"><input id="${id}" data-src="${src}" data-k="${k}" type="number" inputmode="decimal" step="${x?x[2]:1}"${x?` min="${x[0]}" max="${x[1]}"`:''} value="${esc(val)}"${unit?' class="hasu"':''}>${unit?`<span class="u">${unit}</span>`:''}</span>`;
+ else if(kind==='s')c=`<select id="${id}" data-src="${src}" data-k="${k}">${x.map(v=>{const [vv,lb]=Array.isArray(v)?v:[v,v];return`<option value="${esc(vv)}"${String(vv)===String(val)?' selected':''}>${esc(lb)}</option>`}).join('')}</select>`;
+ else if(kind==='size'){const L=RW.sizeList(x),has=L.some(o=>o.v===String(val==='card'?'poker':val));c=`<select id="${id}" data-src="${src}" data-k="${k}">${(has?L:[{v:String(val),label:String(val)+' (missing size)'},...L]).map(o=>`<option value="${esc(o.v)}"${o.v===String(val==='card'?'poker':val)?' selected':''}>${esc(o.label)}</option>`).join('')}</select>`}
+ else if(kind==='c')c=`<input id="${id}" data-src="${src}" data-k="${k}" type="checkbox"${val?' checked':''}>`;
+ else if(kind==='src')c=`<select id="${id}" data-src="${src}" data-k="${k}"><option value="">Choose…</option>${(doc.data||[]).map(d=>`<option value="${esc(d.id)}"${d.id===val?' selected':''}>${esc(d.name)} (${d.rows.length})</option>`).join('')}</select>`;
+ else if(kind==='col')c=`<button class="sw" data-src="${src}" data-k="${k}" data-col="1" style="background:${esc(val)}" aria-label="${l} colour"></button><input id="${id}" data-src="${src}" data-k="${k}" value="${esc(val)}" spellcheck="false" style="font-family:'Geist Mono',monospace">`;
+ else if(kind==='tone')c=`<span class="tdot" style="background:${esc(toneCol(val))}"></span><select id="${id}" data-src="${src}" data-k="${k}">${x.map(v=>`<option value="${v}"${String(v)===String(val)?' selected':''}>${TONE_L[v]||v}</option>`).join('')}</select>`;
+ else if(kind==='icon'||kind==='iconn')c=`<button class="icpick" id="${id}" data-src="${src}" data-k="${k}" data-ic="${kind}">${val==='none'?'<span>none</span>':`<svg viewBox="0 0 24 24">${RW.icon(val,24,'currentColor')}</svg><span>${esc(RW.CUST[val]?RW.CUST[val].label:val)}</span>`}</button>`;
+ else if(kind==='dl')c=`<input id="${id}" data-src="${src}" data-k="${k}" list="${id}-l" value="${esc(val)}"><datalist id="${id}-l">${x.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`;
+ else if(kind==='ta')return`<div class="f wide"><label for="${id}">${l}</label><div class="ctl"><textarea id="${id}" data-src="${src}" data-k="${k}" spellcheck="false">${esc(val)}</textarea></div></div>${hint?`<p class="hint">${esc(hint)}</p>`:''}`;
+ else c=`<input id="${id}" data-src="${src}" data-k="${k}" value="${esc(val)}" spellcheck="false">`;
+ if(o.reset)c+=`<button class="rs" data-reset="${k}" data-rsrc="${src}" title="${src==='p'?'Reset to preset':src==='th'?'Reset to the base style':'Reset to theme'}" aria-label="Reset ${l}"${o.over?'':' style="visibility:hidden"'}>${ico('reset')}</button>`;
+ return`<div class="f"><label for="${id}">${o.over?'<i></i>':''}${l}</label><div class="ctl">${c}</div></div>${hint&&!unit?`<p class="hint">${esc(hint)}</p>`:''}`}
+function formSections(fields,vals,src,prefix,o={}){const out=[];let cur=null;fields.forEach(f=>{if(f[0]==='#'){cur={t:f[1],b:''};out.push(cur);return}if(o.show&&o.show[f[0]]){const [dk,pr]=o.show[f[0]];if(!pr(vals[dk],vals))return}if(!cur){cur={t:o.title||'Settings',b:''};out.push(cur)}cur.b+=ctl(f,vals[f[0]],src,o.reset?{reset:true,over:o.over&&f[0] in o.over}:{})});
+ return out.filter(s=>s.b).map(s=>sec(prefix+s.t,s.t,s.b)).join('')}
+const styleTargets=()=>{const out=[];selEls().forEach(e=>e.type==='group'?e.children.forEach(c=>out.push(c)):out.push(e));return out};
+function renderInspector(){const I=$('#inspector'),S=selEls();
+ if(!S.length){I.innerHTML=`<div class="ins"><div class="ihead">${ico('file')}<input data-src="pj" data-k="name" value="${esc(doc.name)}" aria-label="Project name"></div>`+
+  sec('doc-board','Artboard',`<div class="f"><label>Size</label><div class="ctl"><select data-src="bd" data-k="preset">${Object.keys(BOARDS).map(b=>`<option${b===doc.board.preset?' selected':''}>${b}</option>`).join('')}</select></div></div>
+   <div class="row2"><div class="ctl"><input type="number" data-src="bd" data-k="w" value="${doc.board.w}" class="hasu" step="0.5" aria-label="Artboard width"><span class="u">W</span></div><div class="ctl"><input type="number" data-src="bd" data-k="h" value="${doc.board.h}" class="hasu" step="0.5" aria-label="Artboard height"><span class="u">H</span></div></div>
+   <div class="acts"><button class="btn sm" data-act="rotboard">Swap orientation</button><label style="display:flex;gap:6px;align-items:center;font-size:12.5px"><input type="checkbox" data-src="bd" data-k="show"${doc.board.show?' checked':''}> Show artboard</label></div><label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:6px"><input type="checkbox" data-src="bd" data-k="texture"${doc.board.texture?' checked':''}${doc.theme.page&&doc.theme.page!=='plain'?'':' disabled'}> Print the style’s page texture on every sheet${doc.theme.page&&doc.theme.page!=='plain'?` (${esc(doc.theme.page)})`:' (this style has none)'}</label>${sheetsUI()}${sizesUI()}${presetsUI()}`)+
+  sec('doc-style','Game style',`<button class="stylecard" data-act="gostyle"><span class="spec" style="background:${esc(doc.theme.paper)}">${specSVG(doc.theme)}</span><span><b>${esc(doc.styleName)}${doc.styleEdited?' · edited':''}</b><small>Every element follows this style. Edit it in the Style tab.</small></span></button>`)+
+  sec('doc-sw','Extra swatches',`<div class="chips">${doc.swatches.map((c,i)=>`<span class="chip" style="background:${esc(c)}" title="${esc(c)}"><button class="x" data-sw-del="${i}" aria-label="Remove swatch">×</button></span>`).join('')}</div><div class="row2" style="grid-template-columns:auto 1fr auto"><input type="color" id="sw-new" value="#2b63c6" class="sw"><span class="dims" id="sw-cmyk"></span><button class="btn sm" data-act="addsw">Add swatch</button></div><p class="hint" style="margin-left:0">Style colours are always offered in pickers; add one-off colours here. CMYK is a naive conversion.</p>`)+
+  `<div class="sec"><div class="acts"><button class="btn sm" data-act="keys">${ico('key')} Shortcuts</button><button class="btn sm" data-act="export">Export…</button></div></div></div>`;cmykNew();return}
+ const one=S.length===1?S[0]:null,grp=one&&one.type==='group',el=one&&!grp?one:null,u=union(S);
+ let h=`<div class="ins"><div class="ihead">${one?tico(one.type):ico('group')}<input data-src="nm" value="${one?esc(one.name):S.length+' elements'}"${one?'':' disabled'} aria-label="Element name"></div>`;
+ if(S.length>1||el)h+=`<div class="algn">${[['al','Align left'],['ac','Align centre'],['ar','Align right'],['at','Align top'],['am','Align middle'],['ab','Align bottom'],['dh','Distribute horizontally'],['dv','Distribute vertically']].map(([k,t])=>`<button class="ib" data-align="${k}" title="${t}${S.length===1?' (to artboard)':''}" aria-label="${t}">${ico(k)}</button>`).join('')}</div><div class="f"><label title="Edges ignore labels, badges and shadows and line up the drawn boxes and frames">Align by</label><div class="seg al" role="group"><button class="sgb${alignBy==='edges'?' on':''}" data-alby="edges">Edges</button><button class="sgb${alignBy==='bounds'?' on':''}" data-alby="bounds">Bounds</button></div></div>${S.length>1?`<div class="f"><label title="Gap between the visible bounds of each element">Gap</label><div class="tidy"><div class="ctl"><input id="tidy-gap" type="number" step="0.5" min="0" value="5" class="hasu" aria-label="Gap"><span class="u">mm</span></div><button class="btn sm" data-tidy="v" title="Stack top to bottom">Stack</button><button class="btn sm" data-tidy="h" title="Line up left to right">Row</button></div></div>`:''}`;
+ if(one){h+=sec('arr','Arrange',`<div class="row2"><div class="ctl"><input type="number" step="0.5" data-src="ar" data-k="x" value="${r2(alignBy==='edges'&&!one.rot?coreBox(one).x:one.x)}" class="hasu" aria-label="X" title="${alignBy==='edges'?'Left edge of the drawn boxes':'Left of the bounds'}"><span class="u">X</span></div><div class="ctl"><input type="number" step="0.5" data-src="ar" data-k="y" value="${r2(alignBy==='edges'&&!one.rot?coreBox(one).y:one.y)}" class="hasu" aria-label="Y" title="${alignBy==='edges'?'Top edge of the drawn boxes':'Top of the bounds'}"><span class="u">Y</span></div></div>
+  <div class="row2"><div class="ctl"><input disabled data-ro="w" value="${r2(size(one).w)}" class="hasu" aria-label="Width"><span class="u">W</span></div><div class="ctl"><input disabled data-ro="h" value="${r2(size(one).h)}" class="hasu" aria-label="Height"><span class="u">H</span></div></div>
+  <div class="row2"><div class="ctl"><input type="number" step="15" data-src="ar" data-k="rot" value="${one.rot||0}" class="hasu" aria-label="Rotation"><span class="u">°</span></div><div class="ctl"><input type="number" step="5" min="0" max="100" data-src="ar" data-k="op" value="${Math.round((one.op??1)*100)}" class="hasu" aria-label="Opacity"><span class="u">%</span></div></div>`)}
+ else h+=sec('arr','Selection',`<p class="dims" style="margin:0 0 6px">${r2(u.w)} × ${r2(u.h)} mm at ${r2(u.x)}, ${r2(u.y)}${(()=>{const c=unionBy(S,coreBox);return Math.abs(c.w-u.w)+Math.abs(c.h-u.h)>.05?`<br>edges ${r2(c.w)} × ${r2(c.h)} at ${r2(c.x)}, ${r2(c.y)}`:''})()}</p><div class="acts"><button class="btn sm" data-act="group">Group ${MOD}G</button><button class="btn sm" data-act="wrap">Wrap in panel</button></div>`);
+ if(el){const t=T[el.type],UP=userPre(el.type),LB=libList(el.type).filter(x=>!UP.some(u=>u.lib&&u.lib.id===x.id)),lk=el.pre&&presetById(el.type,el.pre),OV=lk?elOverrides(el):[];
+  h+=`<div class="f" style="margin-top:4px"><label>Preset</label><div class="ctl"><select data-act="pre"><option value="">${lk?'Switch preset…':'Apply preset…'}</option>${UP.length?`<optgroup label="This project">${UP.map(u=>`<option value="u:${u.id}">${esc(u.name)}</option>`).join('')}</optgroup>`:''}${LB.length?`<optgroup label="Library">${LB.map(x=>`<option value="l:${x.id}">${esc(x.name)}</option>`).join('')}</optgroup>`:''}<optgroup label="Built in">${t.pre.map((p,i)=>`<option value="${i}">${esc(p[0])}</option>`).join('')}</optgroup></select></div></div>`;
+  if(lk)h+=linkRow(el);
+  h+=`<div class="f presave"><label>Save as</label><div class="ctl" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input id="pre-name" placeholder="New preset name" maxlength="48" value="" style="flex:1;min-width:110px"><label style="display:flex;gap:4px;align-items:center;font-size:12px"><input type="checkbox" id="pre-lib"> library</label><button class="btn sm" data-act="presave">Save</button></div></div>`;
+  if(el.type==='merge'){const bf=t.f.find(f=>f[0]==='backFrom'),tt=T[el.p.tpl]||T.counter;if(bf)bf[3]=[['face','Template back face'],['none','None'],...tt.pre.map((q,i)=>[String(i),'Preset: '+q[0]])]}
+  h+=formSections(t.f,el.p,'p','p-'+el.type+'-',lk?{show:t.show,reset:true,over:Object.fromEntries(OV.map(k=>[k,1]))}:{show:t.show})}
+ if(el&&el.type==='merge')h+=mergeInspector(el);
+ if(grp){const ci=gChild&&gChild.g===one.id&&one.children[gChild.i]?gChild.i:-1;h+=sec('grp','Group',`<p class="hint" style="margin:0 0 8px">${one.children.length} elements. Pick one to edit its parameters here without ungrouping. Style changes below apply to every child.</p><div class="f"><label>Edit</label><div class="ctl"><select data-act="gchild"><option value="-1">Choose an element…</option>${one.children.map((c,i)=>`<option value="${i}"${i===ci?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div></div>`);
+  if(ci>=0){const c=one.children[ci];h+=formSections(T[c.type].f,c.p,'gp','gp-'+c.type+'-',{show:T[c.type].show})}}
+ if(grp)h+=sec('grp2','Group actions',`<div class="acts"><button class="btn sm" data-act="ungroup">Ungroup ⇧${MOD}G</button></div>`);
+ const tg=styleTargets(),over={};tg.forEach(t=>Object.keys(t.style||{}).forEach(k=>over[k]=1));const sv={...doc.theme,...(tg[0]?tg[0].style:{})},nOver=Object.keys(over).length;
+ h+=sec('style','Override game style'+(S.length>1||grp?' (all selected)':''),`<p class="hint" style="margin:0 0 8px">Overrides break the project’s consistency. Prefer a tone, or change the game style itself.</p><div class="f"><label>Preset</label><div class="ctl"><select data-act="stylepre"><option value="">Apply style preset…</option>${Object.keys(RW.STYLE_PRE).map(k=>`<option>${k}</option>`).join('')}</select></div></div>`+RW.SF.filter(f=>f[0]!=='#').map(f=>ctl(f,sv[f[0]],'st',{reset:true,over:f[0] in over})).join('')+`<div class="acts"><button class="btn sm" data-act="clearstyle"${nOver?'':' disabled'}>Clear overrides</button><button class="btn sm" data-act="totheme"${nOver?'':' disabled'}>Promote to game style</button></div>`,nOver?`<small>${nOver} override${nOver>1?'s':''}</small>`:'');
+ h+=`<div class="sec"><div class="acts"><button class="btn sm" data-act="dup">${ico('dup')} Duplicate</button><button class="btn sm" data-act="front">Front</button><button class="btn sm" data-act="back">Back</button>${S.some(e=>e.type!=="panel"&&e.type!=="backdrop")?'<button class="btn sm" data-act="wrap">Wrap in panel</button>':''}${S.length===1&&!['backdrop','cutmarks','group'].includes(S[0].type)&&sameOnSheet(S[0]).length?`<button class="btn sm" data-act="syncsheet" title="Give the other ${esc(RW.T[S[0].type].name.toLowerCase())}s on this sheet these exact settings, keeping their positions">Copy settings to ${sameOnSheet(S[0]).length} more on this sheet</button>`:''}${S.length===1&&S[0].type==='cutmarks'?'<button class="btn sm" data-act="backs" title="Add a sheet the same size with card backs laid out to match these crop marks, for double-sided printing">Add a backs sheet</button>':''}${S.length===1&&!S[0].rot&&!['backdrop','cutmarks','group'].includes(S[0].type)?`<span class="impo"><button class="btn sm" data-act="impose" title="Fill the sheet it sits on with copies, aligned on their trim edges, and add crop marks">Fill a cut sheet</button><label title="Space kept clear round the page edge for the printer and the crop marks">margin <input type="number" id="imp-m" min="3" max="40" step="0.5" value="${esc((doc.impose||{}).margin??10)}" style="width:52px"> mm</label><label title="Keep each copy's bleed and space the copies apart instead of dropping bleed to fit more"><input type="checkbox" id="imp-b"${(doc.impose||{}).keepBleed?' checked':''}> keep bleed</label></span>`:''}<button class="btn sm" data-act="export">Export…</button><button class="btn sm danger" data-act="del">${ico('trash')} Delete</button></div></div></div>`;
+ I.innerHTML=h}
+function updArr(){const S=selEls();if(S.length!==1)return;const o=S[0],s=size(o);const set=(sel,v)=>{const i=$(sel);if(i&&document.activeElement!==i)i.value=v};const c=alignBy==='edges'&&!o.rot?coreBox(o):o;set('[data-src=ar][data-k=x]',r2(c.x));set('[data-src=ar][data-k=y]',r2(c.y));set('[data-ro=w]',r2(s.w));set('[data-ro=h]',r2(s.h))}
+const val=t=>t.type==='checkbox'?t.checked:t.type==='number'?(t.value===''?(t.dataset.k==='titleTracking'?'':0):+t.value):t.value;
+/* re-render the inspector when a field that controls other fields' visibility changes (debounced; keeps scroll and focus) */
+let showT=0;function showDep(type,k){const sh=T[type]&&T[type].show;if(!sh||!Object.values(sh).some(d=>d[0]===k||(d[2]||[]).includes(k)))return;clearTimeout(showT);const a0=document.activeElement;showT=setTimeout(()=>{const I=$('#inspector'),st=I.scrollTop,a=document.activeElement,ak=a&&a.dataset&&a.dataset.k,as=a&&a.dataset&&a.dataset.src,sel=a&&typeof a.selectionStart==='number'?[a.selectionStart,a.selectionEnd]:null;renderInspector();I.scrollTop=st;if(ak){const n=I.querySelector(`[data-src="${as}"][data-k="${ak}"]`);if(n){n.focus();if(sel&&n.setSelectionRange)try{n.setSelectionRange(...sel)}catch(e){}}}},a0&&(a0.tagName==='TEXTAREA'||a0.type==='text')?350:0)}
+function setField(src,k,v,t){
+ if(src==='gp'){const g=selEls()[0];const c=g&&g.type==='group'&&gChild&&gChild.g===g.id?g.children[gChild.i]:null;if(!c)return;before('gp'+c.id+k);c.p[k]=v;draw();updArr();showDep(c.type,k);return}
+ if(src==='tp'||src==='tb'){const el=selEls()[0];if(!el||el.type!=='merge')return;before(src+el.id+k);if(src==='tp')el.p.tp={...(el.p.tp||{}),[k]:v};else{const b={...(el.p.bind||{})};if(v)b[k]=v;else delete b[k];el.p.bind=b}draw();updArr();if(src==='tb'||t&&t.tagName==='SELECT')renderInspector();return}
+ if(src==='p'){const el=selEls()[0];if(!el)return;before('p'+el.id+k);el.p[k]=v;draw();updArr();showDep(el.type,k);if(el.type==='merge'&&(k==='tpl'||k==='source'||k==='layout'))renderInspector();{const u=el.pre&&presetById(el.type,el.pre),row=t&&t.closest&&t.closest('.f');if(u&&row){const ov=!eqv(v,PF(el.type,u)[k]),lab=row.querySelector('label'),i=lab&&lab.querySelector('i'),rs=row.querySelector('.rs');if(ov&&lab&&!i)lab.insertAdjacentHTML('afterbegin','<i></i>');if(!ov&&i)i.remove();if(rs)rs.style.visibility=ov?'visible':'hidden';const lr=document.querySelector('#inspector .linkrow');if(lr)lr.outerHTML=linkRow(el)}}if(k==='tone'){const d=t&&t.parentNode.querySelector('.tdot');if(d)d.style.background=toneCol(v)}}
+ else if(src==='st'){before('st'+k+[...sel].join());styleTargets().forEach(e=>{e.style={...e.style,[k]:v}});draw();const row=t&&t.closest('.f');if(row){if(!row.querySelector('label i'))row.querySelector('label').insertAdjacentHTML('afterbegin','<i></i>');const rs=row.querySelector('.rs');if(rs)rs.style.visibility='visible'}syncCol(row,v)}
+ else if(src==='th'){before('th'+k);doc.theme={...doc.theme,[k]:v};doc.styleEdited=true;styleHead();draw();thumbKey='';clearTimeout(insT);insT=setTimeout(renderInsert,500);syncCol(t&&t.closest('.f'),v)}
+ else if(src==='ar'){const el=selEls()[0];if(!el)return;before('ar'+el.id+k);if(k==='op')el.op=Math.max(0,Math.min(1,v/100));else if((k==='x'||k==='y')&&alignBy==='edges'&&!el.rot){const c=coreBox(el);el[k]=r2(v-(c[k]-el[k]))}else el[k]=v;draw()}
+ else if(src==='bd'){before('bd'+k);if(k==='preset'){doc.board.preset=v;const b=BOARDS[v];if(v==='None')doc.board.show=false;else if(b){doc.board.w=b[0];doc.board.h=b[1];doc.board.show=true}if(PRESET_FMT[v])doc.board.fmt=PRESET_FMT[v];draw();renderInspector();fit()}else{doc.board[k]=v;if(k==='w'||k==='h')doc.board.preset='Custom';draw()}}
+ else if(src==='pj'){before('pj');doc.name=v||'Untitled game';projUI()}
+ else if(src==='nm'){const el=selEls()[0];if(!el)return;before('nm'+el.id);el.name=v;renderLayers()}}
+let insT=0;
+const syncCol=(row,v)=>{if(!row)return;const b=row.querySelector('.sw');if(b&&/^#[0-9a-f]{6}$/i.test(v))b.style.background=v;const tx=row.querySelector('input:not([type])');if(tx&&document.activeElement!==tx&&row.querySelector('.sw'))tx.value=v};
+$('#inspector').addEventListener('input',e=>{const t=e.target;if(t.id==='sw-new'){cmykNew();return}if(!t.dataset.src)return;if(t.dataset.src==='st'||t.dataset.src==='th'){if(t.closest('.f')&&t.closest('.f').querySelector('.sw')&&!/^#[0-9a-f]{6}$/i.test(t.value))return}setField(t.dataset.src,t.dataset.k,val(t),t)});
+$('#inspector').addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.act==='gchild'){const g=selEls()[0];gChild=+t.value>=0?{g:g.id,i:+t.value}:null;renderInspector();return}
+ if(t.dataset.act==='pre'&&t.value!==''){const el=selEls()[0];before();const v=t.value;if(v.startsWith('u:')||v.startsWith('l:')){const u=v[0]==='u'?presetById(el.type,v.slice(2)):adoptLib(el.type,v.slice(2));if(u){linkEl(el,u);toast(`Linked to “${u.name}”`)}}else{delete el.pre;Object.assign(el.p,clone(T[el.type].pre[+v][1]));toast('Preset applied')}draw();renderInspector();renderInsert();return}
+ if(t.dataset.act==='stylepre'&&t.value){before();styleTargets().forEach(e=>e.style={...e.style,...RW.STYLE_PRE[t.value]});draw();renderInspector();toast(`${t.value} style applied`);return}
+ 
+ if(t.dataset.src==='p'&&(t.tagName==='SELECT'||t.type==='checkbox'))updArr()});
+$('#inspector').addEventListener('click',e=>{const b=e.target.closest('button,.sh');if(!b)return;
+ if(b.classList.contains('sh')){const s=b.closest('.sec');s.classList.toggle('closed');const id=s.dataset.sec;s.classList.contains('closed')?closed.add(id):closed.delete(id);try{localStorage.setItem(KEY+'-closed',JSON.stringify([...closed]))}catch(err){}return}
+ if(b.dataset.align){align(b.dataset.align);return}
+ if(b.dataset.alby){alignBy=b.dataset.alby;try{localStorage.setItem('rwforge-alignby',alignBy)}catch(e){}renderInspector();drawOverlay();return}
+ if(b.dataset.tidy){tidy(b.dataset.tidy);return}
+ if(b.dataset.reset&&b.dataset.rsrc==='p'){resetToPreset([b.dataset.reset]);return}
+ if(b.dataset.reset&&b.dataset.rsrc==='th'){resetStyleEdits([b.dataset.reset]);return}
+ if(b.dataset.reset){before();styleTargets().forEach(t=>{const s={...t.style};delete s[b.dataset.reset];t.style=s});draw();renderInspector();return}
+ if(b.dataset.col){openColor(b,v=>{const tx=b.parentNode.querySelector('input');tx.value=v;setField(b.dataset.src,b.dataset.k,v,tx)});return}
+ if(b.dataset.ic){const cur=selEls()[0]?.p?.[b.dataset.k];openIcons(b,b.dataset.ic==='iconn',b.dataset.src==='tp'?({...T[selEls()[0].p.tpl].def,...(selEls()[0].p.tp||{})})[b.dataset.k]:cur,v=>{setField(b.dataset.src||'p',b.dataset.k,v);renderInspector()});return}
+ if(b.dataset.swDel!=null){before();doc.swatches.splice(+b.dataset.swDel,1);renderInspector();return}
+ const a=b.dataset.act;if(!a)return;
+ if(a==='medit'){const el=selEls()[0],d=el&&(doc.data||[]).find(x=>x.id===el.p.source);if(d)openGrid(d);return}
+ ({wrap:wrapPanel,presave:savePreset,prepush:pushToPreset,prereset:()=>resetToPreset(),preunlink:unlinkEl,impose,backs:backsSheet,syncsheet:syncSheet,dup:()=>dup(),del,front:()=>order('front'),back:()=>order('back'),group,ungroup,export:()=>openExport(),keys:openKeys,
+  clearstyle:()=>{before();styleTargets().forEach(t=>t.style={});draw();renderInspector();toast('Overrides cleared')},
+  totheme:()=>{const t=styleTargets()[0];if(!t)return;before();doc.theme={...doc.theme,...t.style};doc.styleEdited=true;styleTargets().forEach(x=>x.style={});cache.clear();draw();renderInspector();thumbKey='';renderInsert();renderStyle();toast('Overrides promoted to the game style')},
+  gostyle:()=>showTab('style'),
+  rotboard:()=>{before();const B=doc.board;[B.w,B.h]=[B.h,B.w];draw();renderInspector();fit()},
+  sheetadd:()=>addSheet(($('#sh-new')||{}).value||'A4'),
+  sizeadd:()=>{before();doc.sizes=doc.sizes||[];let n=1;while(doc.sizes.some(z=>z.name==='My size '+n))n++;doc.sizes.push({name:'My size '+n,w:63,h:88});syncSizes();renderInspector()},
+  addsw:()=>{const v=$('#sw-new').value;if(doc.swatches.includes(v))return toast('Already a swatch');before();doc.swatches.push(v);renderInspector()}}[a]||(()=>{}))()});
+$('#inspector').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')e.target.blur()});
+const cmyk=h=>{const [r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255),k=1-Math.max(r,g,b);if(k>=1)return'C0 M0 Y0 K100';const f=v=>Math.round((1-v-k)/(1-k)*100);return`C${f(r)} M${f(g)} Y${f(b)} K${Math.round(k*100)}`};
+function cmykNew(){const i=$('#sw-new'),o=$('#sw-cmyk');if(i&&o)o.textContent=cmyk(i.value)}
+
+/* ---------------- popovers ---------------- */
+const pop=$('#pop');let popCb=null;
+function place(anchor){const r=anchor.getBoundingClientRect();pop.hidden=false;const pw=pop.offsetWidth,ph=pop.offsetHeight;let x=Math.min(innerWidth-pw-8,r.right-pw),y=r.bottom+6;if(y+ph>innerHeight-8)y=Math.max(8,r.top-ph-6);pop.style.left=Math.max(8,x)+'px';pop.style.top=y+'px'}
+function openColor(anchor,cb){popCb=cb;const cur=anchor.parentNode.querySelector('input').value;
+ const SC=[['Ink',doc.theme.ink],['Paper',doc.theme.paper],['Accent',doc.theme.accent],['Secondary',doc.theme.accent2],...[1,2,3,4,5,6].map(i=>['Area '+i,doc.theme['a'+i]])];pop.innerHTML=`<div class="lbl">Game style</div><div class="chips">${SC.map(([n,c])=>`<button class="chip" data-pc="${esc(c)}" style="background:${esc(c)}" title="${n} ${esc(c)} · ${cmyk(c)}"></button>`).join('')}</div>${doc.swatches.length?`<div class="lbl">Extra swatches</div><div class="chips">${doc.swatches.map(c=>`<button class="chip" data-pc="${esc(c)}" style="background:${esc(c)}" title="${esc(c)} · ${cmyk(c)}"></button>`).join('')}</div>`:''}<input type="color" id="pc-in" value="${esc(/^#[0-9a-f]{6}$/i.test(cur)?cur:'#000000')}"><input class="hex" id="pc-hex" value="${esc(cur)}" spellcheck="false"><div class="cm" id="pc-cm">${/^#[0-9a-f]{6}$/i.test(cur)?cmyk(cur):''}</div>`;place(anchor)}
+function openIcons(anchor,allowNone,cur,cb){popCb=cb;pop.innerHTML=`<div class="lbl" style="display:flex;justify-content:space-between;align-items:center">Icon<button class="btn sm ghost" data-plib>More in the library…</button></div><div class="ig">${allowNone?`<button data-pi="none" aria-pressed="${cur==='none'}" title="none">–</button>`:''}${RW.ICON_NAMES.map(n=>`<button data-pi="${n}" aria-pressed="${cur===n}" title="${esc(RW.CUST[n]?RW.CUST[n].label+' (yours)':n)}"${RW.CUST[n]?' class="mine"':''}><svg viewBox="0 0 24 24">${RW.icon(n,24,'currentColor')}</svg></button>`).join('')}</div>`;place(anchor)}
+pop.addEventListener('click',e=>{if(e.target.closest('[data-plib]')){const cb=popCb;openLibrary(cb);return}const c=e.target.closest('[data-pc]'),i=e.target.closest('[data-pi]');if(c&&popCb){popCb(c.dataset.pc);closePop()}if(i&&popCb){popCb(i.dataset.pi);closePop()}});
+pop.addEventListener('input',e=>{if(!popCb)return;if(e.target.id==='pc-in'){$('#pc-hex').value=e.target.value;$('#pc-cm').textContent=cmyk(e.target.value);popCb(e.target.value)}if(e.target.id==='pc-hex'&&/^#[0-9a-f]{6}$/i.test(e.target.value)){$('#pc-in').value=e.target.value;$('#pc-cm').textContent=cmyk(e.target.value);popCb(e.target.value)}});
+function closePop(){pop.hidden=true;popCb=null}
+addEventListener('pointerdown',e=>{if(!pop.hidden&&!pop.contains(e.target)&&!e.target.closest('[data-col],[data-ic]'))closePop()},true);
+
+/* ---------------- command palette ---------------- */
+let cmdItems=[],cmdIdx=0;
+function commands(){const c=[];const S=sel.size;
+ Object.entries(T).forEach(([k,t])=>{c.push({l:`Insert ${t.name}`,g:'Insert',i:t.ui,run:()=>add(k)});t.pre.forEach((p,i)=>c.push({l:`Insert ${t.name}: ${p[0]}`,g:'Preset',i:t.ui,run:()=>add(k,p[1])}))});
+ RW.STYLES.forEach(st=>c.push({l:`Game style: ${st.name}`,g:'Style',run:()=>applyStyle(st.name,st.style)}));
+ c.push({l:'New project…',g:'Project',run:openNew},{l:'Switch project…',g:'Project',run:openProjects},{l:'Wrap selection in panel',g:'Arrange',run:wrapPanel},{l:'Stack selection with gap',g:'Arrange',run:()=>tidy('v')},{l:'Line up selection in a row with gap',g:'Arrange',run:()=>tidy('h')},{l:'Align by edges / bounds',g:'Arrange',run:()=>{alignBy=alignBy==='edges'?'bounds':'edges';try{localStorage.setItem('rwforge-alignby',alignBy)}catch(e){}toast('Aligning by '+alignBy);renderInspector()}},{l:'Add style specimen to canvas',g:'Style',run:addSpecimen},{l:'Add page texture behind artboard',g:'Style',run:addPage},{l:'Edit game style',g:'Style',run:()=>showTab('style')});
+ if(S)Object.keys(RW.STYLE_PRE).forEach(n=>c.push({l:`Style selection: ${n}`,g:'Style',run:()=>{before();styleTargets().forEach(e=>e.style={...e.style,...RW.STYLE_PRE[n]});draw();renderInspector()}}));
+ [['Undo',undo,MOD+'Z'],['Redo',redo,'⇧'+MOD+'Z'],['Duplicate',()=>dup(),MOD+'D'],['Delete selection',del,'⌫'],['Group selection',group,MOD+'G'],['Ungroup',ungroup,'⇧'+MOD+'G'],['Select all',()=>select(doc.els.filter(o=>!o.hidden&&!o.locked).map(o=>o.id)),MOD+'A'],
+  ['Bring to front',()=>order('front'),'⇧]'],['Send to back',()=>order('back'),'⇧['],['Zoom to fit',()=>fit(),'⇧1'],['Zoom to 100%',()=>zoomAt(3.7795/V.z),'⇧0'],['Zoom to selection',()=>{const u=union(selEls());u&&fit(u)},'⇧2'],
+  ['Toggle snapping',()=>tg('snap'),''],['Toggle grid',()=>tg('grid'),''],['Export…',openExport,MOD+'E'],['Save project file',saveProject,MOD+'S'],['Open project file…',()=>$('#f-open').click(),''],['Keyboard shortcuts',openKeys,'?'],
+  ['Align left',()=>align('al'),''],['Align centre',()=>align('ac'),''],['Align right',()=>align('ar'),''],['Align top',()=>align('at'),''],['Align middle',()=>align('am'),''],['Align bottom',()=>align('ab'),''],['Distribute horizontally',()=>align('dh'),''],['Distribute vertically',()=>align('dv'),'']].forEach(([l,run,k])=>c.push({l,g:'Action',k,run}));
+ return c}
+function openCmd(){closeModals();$('#m-cmd').hidden=false;const i=$('#cmd-in');i.value='';cmdIdx=0;listCmd();i.focus()}
+function listCmd(){const q=$('#cmd-in').value.trim().toLowerCase().split(/\s+/).filter(Boolean);cmdItems=commands().filter(c=>q.every(w=>c.l.toLowerCase().includes(w)||c.g.toLowerCase().includes(w))).slice(0,60);cmdIdx=Math.min(cmdIdx,Math.max(0,cmdItems.length-1));
+ $('#cmd-list').innerHTML=cmdItems.map((c,i)=>`<div class="ci" role="option" data-ci="${i}" aria-selected="${i===cmdIdx}"><svg viewBox="0 0 24 24">${c.i||ICONSVG.search}</svg><span>${esc(c.l)}</span><small>${c.g}</small>${c.k?`<kbd class="k">${esc(c.k)}</kbd>`:''}</div>`).join('')||'<p class="empty">Nothing matches.</p>';
+ const s=$(`[data-ci="${cmdIdx}"]`);s&&s.scrollIntoView({block:'nearest'})}
+$('#cmd-in').addEventListener('input',()=>{cmdIdx=0;listCmd()});
+$('#cmd-in').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();cmdIdx=Math.min(cmdItems.length-1,cmdIdx+1);listCmd()}if(e.key==='ArrowUp'){e.preventDefault();cmdIdx=Math.max(0,cmdIdx-1);listCmd()}if(e.key==='Enter'){e.preventDefault();const c=cmdItems[cmdIdx];closeModals();c&&c.run()}});
+$('#cmd-list').addEventListener('click',e=>{const r=e.target.closest('[data-ci]');if(r){const c=cmdItems[+r.dataset.ci];closeModals();c&&c.run()}});
+$('#b-cmd').addEventListener('click',openCmd);
+function closeModals(){$$('.modal').forEach(m=>m.hidden=true);delArm=null}
+$$('.modal').forEach(m=>m.addEventListener('pointerdown',e=>{if(e.target===m)closeModals()}));
+function openKeys(){closeModals();const K=[['Command palette',MOD+'K'],['Select / Hand tool','V / H'],['Pan','Space + drag · scroll'],['Zoom','Ctrl + scroll · + / −'],['Zoom to fit / 100% / selection','⇧1 / ⇧0 / ⇧2'],['Multi-select','Shift + click · drag a box'],['Duplicate by dragging','Alt + drag'],['Nudge 1 mm / 10 mm / 0.1 mm','Arrows · ⇧ · Alt'],['Duplicate',MOD+'D'],['Copy / Cut / Paste',MOD+'C / X / V'],['Group / Ungroup',MOD+'G / ⇧'+MOD+'G'],['Forward / Backward','] / ['],['Front / Back','⇧] / ⇧['],['Undo / Redo',MOD+'Z / ⇧'+MOD+'Z'],['Delete','⌫'],['Export',MOD+'E'],['Save project',MOD+'S']];
+ $('#keys-body').innerHTML=`<div class="bd"><h2>Keyboard shortcuts</h2><p class="sub">Double-click a layer to rename it, or a group on the canvas to ungroup it.</p><div class="kgrid">${K.map(([a,b])=>`<span>${a}</span><kbd>${esc(b)}</kbd>`).join('')}</div></div><div class="ft"><button class="btn" data-close>Close</button></div>`;$('#m-keys').hidden=false}
+document.addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeModals()});
+
+/* ---------------- export ---------------- */
+let DL=null;(async()=>{try{if(window.claude&&window.claude.use)DL=await window.claude.use('downloads')}catch(e){}})();
+const slug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'element';
+function sceneSVG(list,o={}){const m=+(o.margin??2),defs=[];let box;const used={};if(o.sheet){list=list.filter(e=>{const a=aabb(e),q=o.sheet;return a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y});o={...o,board:true}}const ids=list.map(e=>{let s=slug(e.name);used[s]=(used[s]||0)+1;return used[s]>1?s+'-'+used[s]:s});
+ const pg=o.sheet||(o.board?allSheets().find(q=>q.main)||{x:0,y:0,w:doc.board.w,h:doc.board.h}:null),PF=pg?fmtOf(pg):null;
+ if(o.sheet){box={x:o.sheet.x,y:o.sheet.y,w:o.sheet.w,h:o.sheet.h}}else if(o.board){box={x:0,y:0,w:doc.board.w,h:doc.board.h}}else box=union(list)||{x:0,y:0,w:1,h:1};
+ if(PF&&PF.bleed)box={x:box.x-PF.bleed,y:box.y-PF.bleed,w:box.w+2*PF.bleed,h:box.h+2*PF.bleed};
+ const W=r2(box.w+(o.board?0:2*m)),Hh=r2(box.h+(o.board?0:2*m)),ox=o.board?-box.x:m-box.x,oy=o.board?-box.y:m-box.y;
+ let body=list.map((e,i)=>elSVG(e,{defs,exp:ids[i],noGuides:!o.guides,pdf:o.pdf})).join('');if(o.pdf)body=pdfText(body);
+ if(o.board&&box){const t=pageTex(box.w,box.h);if(t){defs.unshift(t.defs);body=`<g id="page-texture" transform="translate(${r2(box.x)} ${r2(box.y)})">${t.body}</g>`+body}}
+ if(pg){if(o.guides){const gs=pageGuides(pg,1);if(gs)body+=`<g id="page-guides">${gs}</g>`}if(PF.crease&&EXRUN.die!=='none')body+=`<g id="page-crease">${pageCrease(pg)}</g>`}
+ const d=defsOf(defs);
+ return nickSVG({W,H:Hh,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${Hh}mm" viewBox="0 0 ${W} ${Hh}">${d?`<defs>${d}</defs>`:''}${o.paper?`<rect id="paper" width="${W}" height="${Hh}" fill="${esc(doc.theme.paper)}"/>`:''}<g id="artwork" transform="translate(${r2(ox)} ${r2(oy)})">${body}</g></svg>`})}
+/* Nicks: uncut bridges that hold a die-cut piece in its sheet. The Game Crafter wants at least 3 per cut line, 0.01 in
+   wide, plus more along long cuts (one every 3 in); offset printers add their own, so this is an export option.
+   A closed cut gets max(3, length/76.2 mm) nicks, evenly spaced; an open cut segment (an edge shared between abutting
+   pieces) gets one at its midpoint, so every piece on an abutting sheet has a nick on each side. */
+function nickSVG(p){if(!EXRUN.nicks||!/data-die="cut"/.test(p.svg))return p;const NW=.254,host=document.createElementNS('http://www.w3.org/2000/svg','svg');host.style.cssText='position:absolute;left:-9999px;width:1px;height:1px';document.body.appendChild(host);const tp=document.createElementNS('http://www.w3.org/2000/svg','path');host.appendChild(tp);
+ try{const svg=p.svg.replace(/<path d="([^"]+)"([^>]*?)data-die="(cut)"/g,(m,d,rest,kind)=>{const subs=d.match(/M[^M]*/g)||[];let out='';
+   subs.forEach(sp=>{tp.setAttribute('d',sp);let len=0;try{len=tp.getTotalLength()}catch(e){}if(!(len>1)){out+=sp;return}const closed=/Z\s*$/i.test(sp),n=closed?Math.max(3,Math.ceil(len/76.2)):(len>=3?1:0);if(!n){out+=sp;return}
+    const at=[...Array(n)].map((_,i)=>closed?(i+.5)*len/n:len/2),runs=[];
+    if(closed)for(let i=0;i<n;i++)runs.push([at[i]+NW/2,(i+1<n?at[i+1]:at[0]+len)-NW/2]);else runs.push([0,at[0]-NW/2],[at[0]+NW/2,len]);
+    runs.forEach(([s0,e0])=>{if(e0-s0<=.01)return;const steps=Math.max(1,Math.ceil((e0-s0)/.25));let seg='';for(let j=0;j<=steps;j++){const q=tp.getPointAtLength(((s0+(e0-s0)*j/steps)%len+len)%len);seg+=(j?'L':'M')+r2(q.x)+' '+r2(q.y)}out+=seg})});
+   return `<path d="${out}"${rest}data-die="${kind}"`});return{...p,svg}}finally{host.remove()}}
+function symbolSheet(list,o){const cols=Math.ceil(Math.sqrt(list.length)),gap=8,lab=4;let x=0,y=0,rowH=0,uses='',syms='';const defs=[];const used={};
+ list.forEach((e,i)=>{let s=slug(e.name);used[s]=(used[s]||0)+1;if(used[s]>1)s+='-'+used[s];const a=aabb(e);
+  syms+=`<symbol id="${s}" viewBox="${r2(a.x-1)} ${r2(a.y-1)} ${r2(a.w+2)} ${r2(a.h+2)}">${elSVG(e,{defs,exp:s+'-art',noGuides:!o.guides})}</symbol>`;
+  if(i&&i%cols===0){x=0;y+=rowH+gap+lab;rowH=0}uses+=`<use href="#${s}" x="${r2(x)}" y="${r2(y)}" width="${r2(a.w+2)}" height="${r2(a.h+2)}"/>`+(o.labels?`<text x="${r2(x)}" y="${r2(y+a.h+2+3.2)}" font-family="Geist, Arial, sans-serif" font-size="2.8" fill="#71717a">${esc(s)}</text>`:'');x+=a.w+2+gap;rowH=Math.max(rowH,a.h+2)});
+ const d=defsOf(defs);const W=r2(Math.max(...(()=>{let xx=0,mx=0;list.forEach((e,i)=>{if(i&&i%cols===0)xx=0;const a=aabb(e);xx+=a.w+2+gap;mx=Math.max(mx,xx-gap)});return[mx]})())+2),Hh=r2(y+rowH+lab+2);
+ return{W,H:Hh,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${Hh}mm" viewBox="-1 -1 ${W} ${Hh}"><defs>${d}${syms}</defs>${uses}</svg>`}}
+const loadJS=src=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('could not load a library from '+new URL(src).host));document.head.appendChild(s)});
+/* PDF fonts: the forge bundles Latin subsets of every built-in style font (fonts/*.js, loaded only when a PDF needs them);
+   uploaded TrueType fonts are embedded from the project. Anything else falls back to Helvetica and is reported. */
+const PDF_FONTS={"Comic Neue":[400,700],"Alegreya":[400,500,600,700,800],"Alegreya SC":[400,500,700,800],"Archivo":[400,500,600,700,800],"Baloo 2":[400,500,600,700,800],"Bangers":[400],"Barlow":[400,500,600,700,800],"Barlow Condensed":[400,500,600,700,800],"Bebas Neue":[400],"Bungee":[400],"Caveat":[400,500,600,700],"Chakra Petch":[400,500,600,700],"Cinzel":[400,500,600,700,800,900],"Fraunces":[400,500,600,700,800],"IBM Plex Mono":[400,500,600,700],"IBM Plex Serif":[400,500,600,700],"IM Fell English":[400],"IM Fell English SC":[400],"Inter Tight":[400,500,600,700,800],"Josefin Sans":[400,500,600,700],"Limelight":[400],"Nunito":[400,500,600,700,800],"Oswald":[400,500,600,700],"Patrick Hand":[400],"Pirata One":[400],"Poiret One":[400],"Press Start 2P":[400],"Righteous":[400],"Roboto Slab":[400,500,600,700,800],"Rye":[400],"Shippori Mincho":[400,500,600,700,800],"Silkscreen":[400,700],"Space Grotesk":[400,500,600,700],"Space Mono":[400,700],"Special Elite":[400],"Stardos Stencil":[400,700],"VT323":[400],"Zen Kaku Gothic New":[400,500,700],"Young Serif":[400],"Alfa Slab One":[400],"DotGothic16":[400],"Uncial Antiqua":[400],"Overpass":[400,500,600,700,800],"Fira Sans Condensed":[400,500,600,700,800]};Object.assign(PDF_FONTS,window.RW_PDF_EXTRA||{});
+const nearW=(ws,w)=>ws.reduce((b,x)=>Math.abs(x-w)<Math.abs(b-w)||(Math.abs(x-w)===Math.abs(b-w)&&x>b)?x:b,ws[0]);
+const isTT=d=>{try{const v=new DataView(d instanceof ArrayBuffer?d:d.buffer);const t=v.getUint32(0);return t===0x00010000||t===0x74727565}catch(e){return false}};
+async function pdfFontB64(fam,wt,it){const up=CF.filter(c=>c.family===fam&&c.data&&isTT(c.data));if(up.length){const pick=up.filter(c=>(c.style==='italic')===!!it);const L=pick.length?pick:up,w=nearW(L.map(c=>+c.weight||400),wt);return b64((L.find(c=>(+c.weight||400)===w)||L[0]).data)}
+ const ws=PDF_FONTS[fam];if(!ws)return null;const w=nearW(ws,wt),key=fam+'|'+w;try{await loadJS('fonts/'+fam.replace(/ /g,'_')+'-'+w+'.js')}catch(e){return null}return(window.RW_FONTFILES||{})[key]||null}
+async function pdfFonts(pdf,svg,miss){const need=new Map();svg.querySelectorAll('text').forEach(t=>{const fam=(t.getAttribute('font-family')||'').split(',')[0].replace(/['"]/g,'').trim(),wt=+(t.getAttribute('font-weight')||400)||400,it=t.getAttribute('font-style')==='italic';if(fam&&!/^(sans-serif|serif|monospace|Geist|Arial)$/i.test(fam))need.set(fam+'|'+wt+'|'+(it?1:0),{fam,wt,it})});
+ const have=pdf.getFontList();for(const {fam,wt,it} of need.values()){const style=wt==400?(it?'italic':'normal'):wt==700&&!it?'bold':(wt==700?'bold':wt)+(it?'italic':'normal');if(have[fam]&&have[fam].includes(style))continue;
+  const b64=await pdfFontB64(fam,wt,it);if(!b64){miss.add(fam);continue}const fn=fam.replace(/\W/g,'_')+'-'+wt+(it?'i':'')+'.ttf';try{pdf.addFileToVFS(fn,b64);pdf.addFont(fn,fam,style)}catch(e){miss.add(fam)}}}
+async function toPDF(pages){await loadJS('vendor/jspdf.umd.min.js');await loadJS('vendor/svg2pdf.umd.min.js');
+ const {jsPDF}=window.jspdf;let doc_=null;const miss=new Set();for(const p of pages){const o=p.W>p.H?'landscape':'portrait';if(!doc_)doc_=new jsPDF({unit:'mm',format:[p.W,p.H],orientation:o});else doc_.addPage([p.W,p.H],o);
+  const el=new DOMParser().parseFromString(p.svg,'image/svg+xml').documentElement,host=document.createElement('div');host.style.cssText='position:absolute;left:-99999px;top:0';host.appendChild(document.importNode(el,true));document.body.appendChild(host);
+  try{await pdfFonts(doc_,host.firstChild,miss);await window.svg2pdf.svg2pdf(host.firstChild,doc_,{x:0,y:0,width:p.W,height:p.H})}finally{host.remove()}}if(miss.size)setTimeout(()=>toast(`PDF: ${[...miss].join(', ')} could not be embedded and print in Helvetica. Upload a .ttf of ${miss.size>1?'them':'it'} in Style → Fonts to embed.`),400);return doc_.output('arraybuffer')}
+async function bundledFontCSS(svgText){const host=document.createElement('div');host.innerHTML=svgText;const seen=new Map();host.querySelectorAll('text').forEach(t=>{const fam=(t.getAttribute('font-family')||'').split(',')[0].replace(/['"]/g,'').trim(),wt=+(t.getAttribute('font-weight')||400)||400;if(PDF_FONTS[fam]&&!CF.some(c=>c.family===fam))seen.set(fam+'|'+nearW(PDF_FONTS[fam],wt),[fam,nearW(PDF_FONTS[fam],wt),wt])});
+ let css='';for(const [fam,w] of seen.values()){const d=await pdfFontB64(fam,w,false);if(d)css+=`@font-face{font-family:'${fam}';font-weight:${w};src:url(data:font/ttf;base64,${d})}`}return css}
+async function toPNG(p,dpi){p={...p,css:await bundledFontCSS(p.svg)};return toPNG0(p,dpi)}
+function toPNG0(p,dpi){return new Promise((ok,no)=>{const px=v=>Math.max(1,Math.round(v/25.4*dpi)),c=document.createElement('canvas');c.width=px(p.W);c.height=px(p.H);if(c.width*c.height>60e6)return no(new Error('image too large at this DPI'));
+ const css=fontCSS(usedFamilies(doc))+(p.css||''),img=new Image(),url=URL.createObjectURL(new Blob([p.svg.replace(/width="[\d.]+mm" height="[\d.]+mm"/,`width="${c.width}" height="${c.height}"`).replace(/(<svg[^>]*>)/,css?`$1<style>${css}</style>`:'$1')],{type:'image/svg+xml'}));
+ img.onload=()=>{const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(b=>b?ok(b):no(new Error('PNG encoding failed')),'image/png')};img.onerror=()=>{URL.revokeObjectURL(url);no(new Error('could not rasterise'))};img.src=url})}
+const PDFMAP={'−':'-','–':'-','—':'-','×':'x','÷':'/','≥':'>=','≤':'<=','…':'...','’':"'",'‘':"'",'“':'"','”':'"','★':'*'};
+const pdfText=svg=>svg.replace(/>([^<>]*)<\/(text|tspan)>/g,(m,t,tag)=>'>'+t.replace(/[−–—×÷≥≤…’‘“”★]/g,c=>PDFMAP[c])+'</'+tag+'>');
+const XML='<?xml version="1.0" encoding="UTF-8"?>\n';
+let EX={scope:'sel',fmt:'svg',dpi:300,guides:true,margin:2,labels:true,paper:false,name:'',die:'with',nicks:false};let EXRUN={die:'with',nicks:false};try{Object.assign(EX,JSON.parse(localStorage.getItem(KEY+'-ex')||'{}'))}catch(e){}
+function openExport(){closeModals();if(!sel.size&&EX.scope==='sel')EX.scope='all';if(!doc.board.w&&EX.scope==='board')EX.scope='all';if(EX.scope==='sheets'&&allSheets().length<2)EX.scope='all';EX.name=EX.name||'';renderExport();$('#m-export').hidden=false}
+function renderExport(){const n=sel.size,all=doc.els.filter(e=>!e.hidden).length;const opt=(name,v,t,s,dis)=>`<label${dis?' style="opacity:.4;pointer-events:none"':''}><input type="radio" name="${name}" value="${v}"${EX[name]===v?' checked':''}><b>${t}</b><small>${s}</small></label>`;
+ $('#export-body').innerHTML=`<div class="bd"><h2>Export</h2><p class="sub">Millimetre-accurate files with named layers. ${DL?'':'Downloads aren’t available in this view, so use Copy SVG.'}</p>
+ <div class="lbl">What</div><div class="opt">${opt('scope','sel','Selection',`${n} element${n===1?'':'s'}`,!n)}${opt('scope','all','Everything',`${all} visible`,!all)}${opt('scope','board','Artboard',doc.board.w?`${doc.board.w} × ${doc.board.h} mm`:'none set',!doc.board.w)}${allSheets().length>1?opt('scope','sheets','Every sheet',`${allSheets().length} pages — one PDF, or a ZIP`,false):''}${opt('scope','each','Each separately',`${n||all} files in a ZIP`,!(n||all))}</div>
+ <div class="lbl">Format</div><div class="opt">${opt('fmt','svg','SVG','Illustrator, InDesign')}${opt('fmt','pdf','PDF','vector, print')}${opt('fmt','png','PNG',EX.dpi+' dpi raster')}${opt('fmt','sym','Symbol sheet','SVG with &lt;symbol&gt;s',EX.scope==='board')}</div>
+ <div class="row2" style="grid-template-columns:1fr 1fr 1fr;align-items:end"><div><div class="lbl">PNG resolution</div><div class="ctl"><select id="ex-dpi">${[150,300,600].map(d=>`<option${EX.dpi==d?' selected':''}>${d}</option>`).join('')}</select></div></div><div><div class="lbl">Margin</div><div class="ctl"><input id="ex-margin" type="number" step="0.5" min="0" value="${EX.margin}" class="hasu"><span class="u">mm</span></div></div><div><div class="lbl">File name</div><div class="ctl"><input id="ex-name" value="${esc(EX.name)}" placeholder="auto"></div></div></div>
+ <div class="acts" style="margin-top:8px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ex-guides"${EX.guides?' checked':''}> Include guides (crop marks, folds, safe areas)</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ex-labels"${EX.labels?' checked':''}> Label symbols</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ex-paper"${EX.paper?' checked':''}> Paper background (game style colour)</label></div>
+ <div class="row2" style="grid-template-columns:1fr 1fr;align-items:end;margin-top:8px"><div><div class="lbl">Die lines</div><div class="ctl"><select id="ex-die"><option value="with"${EX.die==='with'?' selected':''}>In the file, on their own layers</option><option value="none"${EX.die==='none'?' selected':''}>Leave out (art only)</option><option value="separate"${EX.die==='separate'?' selected':''}>Separate: art file + lines-over-art file</option></select></div></div><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ex-nicks"${EX.nicks?' checked':''}> Nicks in through cuts (0.25 mm; 3+ per shape)</label></div>
+ <p class="hint" style="margin:6px 0 0">Die lines are named as cutting software expects: Die line (through cut), Crease, Perforation, Kiss Cut. Board printers usually want art only plus a separate file with the lines over the art; laser-cut punchouts at The Game Crafter want nicks drawn in, offset printers add their own.</p>
+ <p class="hint" style="margin:10px 0 0">PDF and PNG embed the game's fonts (every built-in style font is bundled; uploaded .ttf fonts too). SVG keeps live text in your chosen font, for Illustrator and InDesign to set. Element names become layer ids.</p></div>
+ <div class="ft"><span class="msg" id="ex-msg" style="margin-right:auto;color:var(--mut);font-size:12.5px;align-self:center"></span><button class="btn" id="ex-copy">Copy SVG</button><button class="btn pri" id="ex-go"${DL?'':' disabled'}>${ico('dl','').replace('class=""','style="width:16px;height:16px;vertical-align:-3px;margin-right:4px"')}Download</button></div>`}
+$('#m-export').addEventListener('change',e=>{const t=e.target;if(t.name)EX[t.name]=t.value;if(t.id==='ex-dpi')EX.dpi=+t.value;if(t.id==='ex-guides')EX.guides=t.checked;if(t.id==='ex-labels')EX.labels=t.checked;if(t.id==='ex-paper')EX.paper=t.checked;if(t.id==='ex-die')EX.die=t.value;if(t.id==='ex-nicks')EX.nicks=t.checked;if(t.id==='ex-margin')EX.margin=+t.value||0;if(t.id==='ex-name')EX.name=t.value.trim();try{localStorage.setItem(KEY+'-ex',JSON.stringify(EX))}catch(err){}if(t.name)renderExport()});
+const exList=()=>{const vis=doc.els.filter(e=>!e.hidden);return EX.scope==='sel'||(EX.scope==='each'&&sel.size)?vis.filter(e=>sel.has(e.id)):vis};
+const baseName=()=>EX.name||(EX.scope==='sheets'?slug(doc.name)+'-sheets':EX.scope==='board'?'artboard':EX.scope==='sel'&&sel.size===1?slug(selEls()[0].name):EX.scope==='sel'?'selection':'rw-assets');
+function single(){const L=exList();return EX.fmt==='sym'?symbolSheet(L,{guides:EX.guides,labels:EX.labels}):sceneSVG(L,{board:EX.scope==='board',margin:EX.margin,guides:EX.guides,paper:EX.paper,pdf:EX.fmt==='pdf'})}
+$('#m-export').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const msg=$('#ex-msg');
+ if(b.id==='ex-copy'){try{const s=EX.scope==='each'?sceneSVG(exList(),{margin:EX.margin,guides:EX.guides}):single();await navigator.clipboard.writeText(s.svg);msg.textContent='SVG copied. In Illustrator, paste onto an artboard.'}catch(err){msg.textContent='Copy was blocked by the browser.'}return}
+ if(b.id!=='ex-go'||!DL)return;b.disabled=true;const o=b.innerHTML;b.textContent='Working…';
+ try{const produce=async()=>{let file,data;
+  if(EX.scope==='sheets'){const SH=allSheets(),pages=SH.map(q=>({...sceneSVG(exList(),{sheet:q,guides:EX.guides,pdf:EX.fmt==='pdf',paper:EX.paper}),name:q.name}));
+   if(EX.fmt==='pdf'){data=await toPDF(pages);file=baseName()+'.pdf'}else{await loadJS('vendor/jszip.min.js');const z=new window.JSZip(),used={};
+    for(const pg of pages){let sn=slug(pg.name);used[sn]=(used[sn]||0)+1;if(used[sn]>1)sn+='-'+used[sn];if(EX.fmt==='png')z.file(sn+'.png',await toPNG(pg,EX.dpi));else z.file(sn+'.svg',XML+pg.svg)}data=await z.generateAsync({type:'blob'});file=baseName()+'.zip'}}
+  else if(EX.scope==='each'){await loadJS('vendor/jszip.min.js');const z=new window.JSZip(),used={};const fmt=EX.fmt==='sym'?'svg':EX.fmt;
+   for(const el of exList()){let s=slug(el.name);used[s]=(used[s]||0)+1;if(used[s]>1)s+='-'+used[s];const p=sceneSVG([el],{margin:EX.margin,guides:EX.guides,pdf:fmt==='pdf'});
+    if(fmt==='svg')z.file(s+'.svg',XML+p.svg);else if(fmt==='pdf')z.file(s+'.pdf',await toPDF([p]));else z.file(s+'.png',await toPNG(p,EX.dpi))}
+   data=await z.generateAsync({type:'blob'});file=baseName()+'.zip'}
+  else{const p=single();if(EX.fmt==='pdf'){data=await toPDF([p]);file=baseName()+'.pdf'}else if(EX.fmt==='png'){data=await toPNG(p,EX.dpi);file=baseName()+'.png'}else{data=XML+p.svg;file=baseName()+(EX.fmt==='sym'?'-symbols':'')+'.svg'}}
+  return{file,data}};
+  let file,data;if(EX.die==='separate'){EXRUN={die:'none',nicks:EX.nicks};const A=await produce();EXRUN={die:'with',nicks:EX.nicks};const B=await produce();EXRUN={die:'with',nicks:false};
+   await loadJS('vendor/jszip.min.js');const z=new window.JSZip(),sfx=(f,s)=>f.replace(/(\.[a-z]+)$/,s+'$1');z.file(sfx(A.file,'-art'),A.data);z.file(sfx(B.file,'-dielines'),B.data);data=await z.generateAsync({type:'blob'});file=baseName()+'-print.zip'}
+  else{EXRUN={die:EX.die,nicks:EX.nicks};({file,data}=await produce());EXRUN={die:'with',nicks:false}}
+  await DL.save({filename:file,data});msg.textContent=`Saved ${file}`}
+ catch(err){msg.textContent=err&&err.code==='declined'?'Download cancelled.':err&&err.code==='rate_limited'?'A save prompt is already open.':'Export failed: '+((err&&err.message)||err)}
+ finally{EXRUN={die:'with',nicks:false};b.disabled=false;b.innerHTML=o}});
+$('#b-export').addEventListener('click',openExport);
+
+/* ---------------- project files ---------------- */
+async function saveProject(){saveNow();const fams=usedFamilies(doc),cf=CF.filter(c=>fams.has(c.family)).map(c=>({family:c.family,weight:c.weight,style:c.style,fileName:c.fileName,b64:b64(c.data)}));const js=JSON.stringify(doc),ims=[];for(const r of Object.values(IMGS)){if(js.includes(r.name)||(doc.data||[]).some(d=>d.rows.some(row=>row.some(c=>String(c).split(/[\\/]/).pop().toLowerCase()===r.name.toLowerCase())))){try{const cur=await idbTx('readonly',st=>st.get(r.name),'images');if(cur)ims.push({name:r.name,type:r.type,credit:r.credit||'',b64:b64(cur.data)})}catch(e){}}}const extra={...(cf.length?{customFonts:cf}:{}),...(ims.length?{customImages:ims}:{})};const data=JSON.stringify(Object.keys(extra).length?{...doc,...extra}:doc,null,1);if(DL){try{await DL.save({filename:slug(doc.name)+'.forge.json',data});toast('Project file saved')}catch(e){toast(e&&e.code==='declined'?'Save cancelled':'Save unavailable: '+(e.message||e.code))}}else openProjects(true)}
+function switchProject(id){if(id===curId)return closeModals();saveNow();const d=loadDoc(id);if(!d)return toast('Could not open that project');doc=d;curId=id;H.past=[];H.future=[];sel.clear();fixIds();refreshAll();fit();closeModals();toast(`Opened ${doc.name}`)}
+/* Components & aids sample: shelf-packed (left to right, wrapping) with measured sizes, so nothing overlaps in any style. */
+function componentEls(theme,bw=210,bh=297){uid=1;const st=theme||RW.STYLE_DEF,M=14,W=Math.max(150,bw)-2*M,G=6,E=[],P=(t,n)=>((T[t].pre||[]).find(q=>q[0]===n)||[0,{}])[1];
+ const items=[['text',{text:'Components & aids',font:'title',size:7,weight:'auto',caps:false,frame:'none'},'Title',1],
+  ['dieNet',{...P('dieNet','Standard d6'),size:13},'Standard die'],['dieNet',{...P('dieNet','Route die (rails & roads)'),size:13},'Route die'],
+  ['tokens',{count:8,cols:4,size:13,gutter:3.5},'Coin tokens'],['tokens',{...P('tokens','Hex markers'),size:13,gutter:3.5},'Terrain markers'],
+  ['card',{...P('card','Mini objective card')},'Objective card'],['tiers',{stepW:12,minH:8,maxH:21,size:4.4},'Set tiers'],['tiers',{...P('tiers','Majority podium'),stepW:14,minH:8,maxH:17,size:4.6},'Majority podium'],
+  ['steps',{stepW:84,size:2.6,badge:6.5},'Turn steps'],['legend',{},'Icon key'],['banner',P('banner','Resource label'),'Wood label'],['banner',{...P('banner','Resource label'),text:'Ore',icon:'pickaxe'},'Ore label'],['banner',{...P('banner','Resource label'),text:'Food',icon:'wheat'},'Food label']];
+ let x=M,y=M,rowH=0;items.forEach(([t,p,name,br])=>{const b=RW.build(t,{...T[t].def,...p},st);RW.takeDefs();if(x>M&&x+b.w>M+W){x=M;y+=rowH+G;rowH=0}
+  E.push(mk(t,p,{x:Math.round(x*10)/10,y:Math.round(y*10)/10,name}));x+=b.w+G;rowH=Math.max(rowH,b.h);if(br){x=M;y+=rowH+G;rowH=0}});
+ return E}
+/* shelf-pack measured items into a sheet (left to right, wrapping) — used by the multi-sheet game kit */
+function packSheet(items,st,q,M=10,G=5){const E=[],P=(t,n)=>((T[t].pre||[]).find(z=>z[0]===n)||[0,{}])[1];let x=q.x+M,y=q.y+M,rowH=0;const W=q.w-2*M;
+ items.forEach(([t,p0,name,br])=>{const p=typeof p0==='string'?P(t,p0):p0;let b=RW.build(t,{...T[t].def,...p},st);RW.takeDefs();if(x>q.x+M&&x+b.w>q.x+M+W){x=q.x+M;y+=rowH+G;rowH=0}
+  E.push(mk(t,p,{x:Math.round(x*10)/10,y:Math.round(y*10)/10,name}));x+=b.w+G;rowH=Math.max(rowH,b.h);if(br){x=q.x+M;y+=rowH+G;rowH=0}});return E}
+/* Game kit: an A4 player sheet, a half-A4 second sheet, an A6 player aid and two poker cards — one page each on export */
+function kitProject(d){const st=d.theme,P=(t,n)=>((T[t].pre||[]).find(z=>z[0]===n)||[0,{}])[1];d.board={...d.board,show:true,w:210,h:297,preset:'A4',name:'Player sheet'};d.els=sampleEls(st,210,297);
+ const S2={id:'s2',name:'Village sheet',preset:'Half A4 (landscape)',x:234,y:0,w:210,h:148.5},S3={id:'s3',name:'Player aid',preset:'Player aid (A6)',x:468,y:0,w:105,h:148},S4={id:'s4',name:'Card 1',preset:'Custom',x:597,y:0,w:69,h:94},S5={id:'s5',name:'Card 2',preset:'Custom',x:690,y:0,w:69,h:94};d.sheets=[S2,S3,S4,S5];
+ d.els=d.els.concat(packSheet([['text',{text:'Village',font:'title',size:6,weight:'auto',caps:false,frame:'none'},'Title',1],['unlock',{boxSize:6.5},'Buildings',1],['fork',{boxSize:7},'Split path'],['recipe',{size:6.5},'Conversions',1],['seasons',{slots:'A,B,a:coin',ops:'+,+',boxW:6.5,boxH:7,groupGap:3,size:2.3,grand:false},'Season scores',1],['track','Boat row with harvest circles','Boat row'],['checklist',{size:2.3,boxSize:4.5,rowGap:1.2},'Objectives']],st,S2,10,6));
+ d.els=d.els.concat(packSheet([['text',{text:'Player aid',font:'title',size:5,weight:'auto',caps:false,frame:'none'},'Title',1],['steps',{stepW:80,size:2.4,badge:5.5},'Turn steps',1],['legend',{size:2.4,tokenSize:5.5},'Icon key',1],['compass',{size:18,tokenSize:4.5},'Direction key']],st,S3,8,5));
+ d.els.push(mk('card',{...P('card','Explore card (shape + terrain)'),cutMarks:false},{x:S4.x,y:S4.y,name:'Explore card'}));d.els.push(mk('card',{...P('card','Objective card'),cutMarks:false},{x:S5.x,y:S5.y,name:'Objective card'}));return d}
+function createProject(o){saveNow();const d=newDoc(o.name||'Untitled game',o.styleName,o.style);d.styleBase=baseFor(d.styleName,o.style);if(o.board){const b=BOARDS[o.board];d.board.preset=o.board;if(b){d.board.w=b[0];d.board.h=b[1];d.board.show=true}else d.board.show=false}if(o.sample==='kit')kitProject(d);else if(o.sample)d.els=(o.sample==='components'?componentEls:sampleEls)(d.theme,d.board.show?d.board.w:210,d.board.show?d.board.h:297);const id=newPid();persist(d,id);doc=d;curId=id;H.past=[];H.future=[];sel.clear();fixIds();refreshAll();fit();closeModals();toast(`Created ${d.name}`)}
+const myStyles=()=>{try{return JSON.parse(localStorage.getItem(LIB)||'[]')}catch(e){return[]}};
+const setMyStyles=a=>{try{localStorage.setItem(LIB,JSON.stringify(a))}catch(e){toast('Could not save style library')}syncPush('styles')};
+const specCache=new Map(),vCache=new Map();
+const VIS={cellSkin:['box',{w:10,h:10,content:'value',value:'5',size:4.4}],numStyle:['box',{w:10,h:10,content:'value',value:'7',size:4.6}],frameSkin:['panel',{w:34,h:18,title:'',titleMode:'none'}],
+ tab:['banner',{text:'Ab',filled:true,size:3,h:7,pad:2}],panelTitle:['panel',{w:34,h:16,title:'Title',titleSize:2.6,titleMode:'auto'}],divider:['divider',{length:34,height:5}],page:['backdrop',{w:34,h:20}],
+ badge:['icon',{icon:'star',size:7,color:'paper',badge:'auto',badgeFill:'accent'}],iconStyle:['icon',{icon:'gem',size:9,color:'accent',badge:'none'}],container:['track',{count:3,values:'1-3',boxW:6,boxH:6,gap:1.2,endCap:'none',startCap:'none',container:'auto'}]};
+function visChips(k,opts,cur){const [type,p]=VIS[k];return`<div class="vgrid">${opts.map(o=>{const st={...doc.theme,[k]:o},key=k+'|'+o+'|'+JSON.stringify(doc.theme);let v=vCache.get(key);if(!v){const b=RW.build(type,{...T[type].def,...p},st),d=RW.takeDefs();v=`<svg viewBox="${r2(b.x-1)} ${r2(b.y-1)} ${r2(b.w+2)} ${r2(b.h+2)}" preserveAspectRatio="xMidYMid meet"><defs>${d}</defs>${b.body}</svg>`;if(vCache.size>800)vCache.clear();vCache.set(key,v)}
+  return`<button class="vchip${String(cur)===String(o)?' on':''}" data-vk="${k}" data-vv="${esc(o)}" title="${esc(tokLabel(o))}" style="background:${esc(doc.theme.paper)}">${v}<span>${esc(tokLabel(o))}</span></button>`}).join('')}</div>`}
+const TOK_LABEL={loteria:'lotería',thickthin:'thick + thin',dotgrid:'dot grid',hexgrid:'hex grid',crosshatch:'cross-hatch',split:'split-flap',greenbar:'green bar',brackets:'brackets',inset:'bevelled',registration:'reg. marks'};
+const tokLabel=o=>TOK_LABEL[o]||String(o);
+function specSVG(style){const k=JSON.stringify(style);let v=specCache.get(k);if(!v){const sp=RW.specimen(style);v=`<svg viewBox="0 0 ${r2(sp.w)} ${r2(sp.h)}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs>${sp.defs}</defs>${sp.body}</svg>`;if(specCache.size>80)specCache.clear();specCache.set(k,v)}return v}
+let delArm=null;
+function openProjects(showJson){const keepArm=delArm;closeModals();delArm=keepArm;saveNow();const rows=[...index].sort((a,b)=>b.updated-a.updated).map(it=>{const d=it.id===curId?doc:loadDoc(it.id);if(!d)return'';const when=new Date(it.updated).toLocaleDateString('en-US',{day:'numeric',month:'short'});
+  return`<div class="prow${it.id===curId?' cur':''}"><button class="pthumb" data-po="${it.id}" style="background:${esc(d.theme.paper)}" aria-label="Open ${esc(d.name)}">${specSVG(d.theme)}</button><div class="pinfo"><b>${esc(d.name)}</b><small>${esc(d.styleName)}${d.styleEdited?' · edited':''} · ${d.els.length} elements · ${when}</small></div><div class="pacts">${it.id===curId?'<span class="badge">Open</span>':`<button class="btn sm" data-po="${it.id}">Open</button>`}<button class="btn sm ghost" data-pdup="${it.id}" title="Duplicate">${ico('dup')}</button>${index.length>1?`<button class="btn sm ghost danger" data-pdel="${it.id}" title="Delete">${delArm===it.id?'Confirm':ico('trash')}</button>`:''}</div></div>`}).join('');
+ $('#file-body').innerHTML=`<div class="bd"><h2>Projects</h2><p class="sub">One project per game. Each keeps its own game style, artboard and elements, saved in this browser.</p><div class="plist">${rows}</div>
+ ${showJson||!DL?`<div class="lbl" style="margin-top:14px">Current project JSON (copy to keep a backup)</div><div class="ctl"><textarea readonly style="min-height:110px">${esc(JSON.stringify(doc))}</textarea></div>`:''}</div>
+ <div class="ft"><button class="btn" data-pf="open">${ico('up','').replace('class=""','style="width:15px;height:15px;vertical-align:-3px;margin-right:4px"')}Open file…</button><button class="btn" data-pf="save"${DL?'':' disabled'}>${ico('dl','').replace('class=""','style="width:15px;height:15px;vertical-align:-3px;margin-right:4px"')}Save to file</button><span style="flex:1"></span><button class="btn pri" data-pf="new">New project…</button></div>`;$('#m-file').hidden=false}
+$('#m-file').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.po)return switchProject(d.po);
+ if(d.pdup){saveNow();const src=d.pdup===curId?doc:loadDoc(d.pdup);if(!src)return;const c=clone(src);c.name=src.name+' copy';persist(c,newPid());openProjects();return}
+ if(d.pdel){if(delArm!==d.pdel){delArm=d.pdel;openProjects();return}delArm=null;try{localStorage.removeItem(PK(d.pdel))}catch(err){}index=index.filter(x=>x.id!==d.pdel);try{localStorage.setItem(IDX,JSON.stringify(index))}catch(err){}if(d.pdel===curId){clearTimeout(svT);curId=null;switchProject(index[0].id)}openProjects();toast('Project deleted');return}
+ if(d.pf==='save')saveProject();if(d.pf==='open')$('#f-open').click();if(d.pf==='new')openNew()});
+$('#b-proj').addEventListener('click',()=>openProjects(false));
+function projUI(){$('#proj-name').textContent=doc.name;document.title=doc.name+' · Asset forge'}
+let NP={style:0,sample:true,board:'A4'};
+function openNew(){closeModals();const mine=myStyles(),opts=[...RW.STYLES.map((s,i)=>({k:'s'+i,name:s.name,blurb:s.blurb,style:s.style})),...mine.map((s,i)=>({k:'m'+i,name:s.name,blurb:'Your saved style',style:s.style}))];
+ opts.forEach(o=>ensureFonts({...RW.STYLE_DEF,...o.style}));
+ $('#new-body').innerHTML=`<div class="bd"><h2>New game project</h2><p class="sub">Pick the game’s starting style. You can change every token later, and all elements follow it.</p>
+ <div class="row2" style="grid-template-columns:2fr 1fr;gap:10px"><div><div class="lbl">Name</div><div class="ctl"><input id="np-name" placeholder="e.g. Desert Caravan" maxlength="60"></div></div><div><div class="lbl">Artboard</div><div class="ctl"><select id="np-board">${Object.keys(BOARDS).filter(b=>b!=='Custom').map(b=>`<option${b===NP.board?' selected':''}>${b}</option>`).join('')}</select></div></div></div>
+ <div class="opt" style="margin-top:10px"><label><input type="radio" name="np-sample" value="0"${NP.sample?'':' checked'}><b>Empty</b><small>Start from a blank artboard</small></label><label><input type="radio" name="np-sample" value="1"${NP.sample===true?' checked':''}><b>Sample sheet</b><small>Eleven elements to restyle</small></label><label><input type="radio" name="np-sample" value="2"${NP.sample==='components'?' checked':''}><b>Components &amp; aids</b><small>Dice, tokens, cards, tiers, steps</small></label><label><input type="radio" name="np-sample" value="3"${NP.sample==='kit'?' checked':''}><b>Game kit (5 sheets)</b><small>Player sheet, village sheet, aid, two cards</small></label></div>
+ <div class="lbl">Starting style</div><div class="sgrid">${opts.map(o=>`<label class="scard"><input type="radio" name="np-style" value="${o.k}"${o.k===(NP.k||'s0')?' checked':''}><span class="spec" style="background:${esc(({...RW.STYLE_DEF,...o.style}).paper)}">${specSVG({...RW.STYLE_DEF,...o.style})}</span><b>${esc(o.name)}</b><small>${esc(o.blurb)}</small></label>`).join('')}</div></div>
+ <div class="ft"><button class="btn" data-close>Cancel</button><button class="btn pri" id="np-go">Create project</button></div>`;$('#m-new').hidden=false;$('#np-name').focus();
+ $('#np-go').onclick=()=>{const k=($('input[name=np-style]:checked')||{}).value||'s0',o=opts.find(x=>x.k===k);NP={k,sample:{'1':true,'2':'components','3':'kit'}[$('input[name=np-sample]:checked').value]||false,board:$('#np-board').value};createProject({name:$('#np-name').value.trim(),styleName:o.name,style:o.style,sample:NP.sample,board:NP.board})}}
+$('#f-open').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.els))throw new Error('not a forge project');normSheets(d);saveNow();const cfs=Array.isArray(d.customFonts)?d.customFonts:[];delete d.customFonts;const cis=Array.isArray(d.customImages)?d.customImages:[];delete d.customImages;for(const c of cis){try{if(IMGS[c.name])continue;await addImageBlob(c.name,new Blob([unb64(c.b64)],{type:c.type}),{credit:c.credit})}catch(err){}}for(const c of cfs){try{if(CF.some(x=>x.family===c.family&&x.weight===c.weight&&x.style===c.style))continue;const rec={id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),family:String(c.family).replace(/['"<>&;{}]/g,'').slice(0,60),weight:Math.max(100,Math.min(900,+c.weight||400)),style:c.style==='italic'?'italic':'normal',fileName:String(c.fileName||'font.ttf'),data:unb64(c.b64)};await registerFace(rec);await idbTx('readwrite',st=>st.put({...rec,face:undefined}))}catch(err){}}const n={...newDoc(),...d,v:3,icons:Object.fromEntries(Object.entries(d.icons&&typeof d.icons==='object'?d.icons:{}).filter(([k,v])=>/^u-[a-z0-9-]{1,40}$/.test(k)&&v&&Array.isArray(v.els)).map(([k,v])=>[k,sanIcon(v)])),theme:{...RW.STYLE_DEF,...d.theme},name:d.name||f.name.replace(/\..*$/,''),styleName:d.styleName||'Custom'};const id=newPid();persist(n,id);doc=n;curId=id;H.past=[];H.future=[];sel.clear();fixIds();refreshAll();fit();closeModals();toast(`Imported ${n.name} as a new project`)}catch(err){toast('Could not open: '+err.message)}e.target.value=''});
+
+/* ---------------- style pane ---------------- */
+function applyStyle(name,style){before();doc.theme={...RW.STYLE_DEF,...style};doc.styleName=name;doc.styleEdited=false;doc.styleBase=baseFor(name,style);cache.clear();draw();thumbKey='';renderInsert();renderInspector();renderStyle();toast(`Game style: ${name} (undo to revert)`)}
+function styleBaseUI(){ensureBase(doc);const b=doc.styleBase,E=styleEdits(),lab=k=>(RW.SF.find(f=>f[0]===k)||[k,k])[1],src=b.src==='builtin'?'built-in style':b.src==='mine'?'your style':'this project only';
+ return`<div class="sbase"><small>Based on <b>${esc(b.name)}</b> (${src})${E.length?` · ${E.length} change${E.length>1?'s':''} in this project`:' · no changes in this project'}</small>
+ ${styleBaseChanged()?`<div class="pbanner">“${esc(b.name)}” has changed since this project took it. <button class="btn sm" data-sa="baseupd">Update</button><span class="mut"> keeps this project's changes</span></div>`:''}
+ ${E.length?`<div class="schg">${E.map(k=>`<button class="echip" data-reset="${esc(k)}" data-rsrc="th" title="Back to ${esc(b.name)}">${esc(lab(k))} ×</button>`).join('')}<button class="btn sm ghost" data-sa="resetall">Reset all</button></div>`:''}</div>`}
+function styleHead(){const h=$('#st-head');if(!h)return;clearTimeout(styleHead.t);styleHead.t=setTimeout(()=>{h.querySelector('.spec').innerHTML=specSVG(doc.theme);h.querySelector('.spec').style.background=doc.theme.paper;h.querySelector('b').textContent=doc.styleName+(doc.styleEdited?' · edited':'');const sb=h.querySelector('.sbase');if(sb)sb.outerHTML=styleBaseUI()},120)}
+function typeRole(title,[kf,kw,ks,kc,kt,role,sample],t){const inh=title==='Titles',fam=(t[kf]||(inh?t.labelFont:''))||'Archivo',fc=facesOf(fam),ws=fc.w.length?fc.w:[400,700];
+ const curW=t[kw],wOpts=[...new Set([...ws,...(curW!==''&&curW!=null?[+curW]:[])])].sort((a,b)=>a-b),hasI=fc.i.length>0;
+ const ready=RW.fontReady(fam,false,400),src=isCustom(fam)?'Uploaded':gUser.includes(fam)||RW.FONT_META[fam]?'Google Fonts':ready?'Installed':'Not available';
+ const pv=(()=>{try{const b=RW.build('text',{text:sample,font:role,size:3.4,weight:'auto',frame:'none',caps:false,color:'ink'},t),d=RW.takeDefs();return`<svg viewBox="${r2(b.x-1)} ${r2(b.y-1)} ${r2(b.w+2)} ${r2(b.h+2)}" preserveAspectRatio="xMinYMid meet"><defs>${d}</defs>${b.body}</svg>`}catch(e){return''}})();
+ const sel=(k,opts,cur,lab)=>`<div class="f"><label for="th-${k}">${lab}</label><div class="ctl"><select id="th-${k}" data-src="th" data-k="${k}">${opts.map(([v,l])=>`<option value="${esc(v)}"${String(v)===String(cur??'')?' selected':''}>${esc(l)}</option>`).join('')}</select></div></div>`;
+ const WN={100:'Thin',200:'Extra light',300:'Light',400:'Regular',500:'Medium',600:'Semibold',700:'Bold',800:'Extra bold',900:'Black'};
+ return sec('st-'+title,title,`<div class="tpv" style="background:${esc(t.paper)}">${pv}</div>
+  <div class="f"><label for="th-${kf}">Font</label><div class="ctl"><input id="th-${kf}" data-src="th" data-k="${kf}" list="fontlist" value="${esc(t[kf]||'')}" placeholder="${inh?'Same as labels':''}" autocomplete="off" spellcheck="false"></div></div>
+  <p class="hint fsrc ${src==='Not available'?'bad':''}">${esc(fam)} · ${src}${src==='Not available'?' — upload it or add it from Google Fonts below':''}</p>
+  ${sel(kw,[...(inh?[['','Same as labels']]:[]),...wOpts.map(w=>[w,`${w} ${WN[w]||''}${ws.includes(w)?'':' (nearest face)'}`])],curW,'Weight')}
+  ${sel(ks,[...(inh?[['','Same as labels']]:[]),['normal','Upright'],['italic',hasI?'Italic':'Italic (slanted)']],t[ks],'Style')}
+  ${kc?sel(kc,[...(inh?[['','Same as labels']]:[]),['upper','UPPERCASE'],['none','As typed'],['lower','lowercase']],t[kc],'Case'):''}
+  ${kt?ctl([kt,'Tracking','n',[-.05,.4,.01],'em'],t[kt]??'','th'):''}`)}
+/* ---------- Custom icons ----------
+   SVG only. The file is sanitised (no scripts, links, images or text), flattened to leaf shapes, measured in an isolated
+   shadow root, then fitted into the 24-unit icon box with one uniform scale (aspect always kept). Dark parts become ink,
+   white parts become cut-outs, so the icon follows every style colour and icon mode like the built-in set. */
+const SVG_OK=new Set(['svg','g','path','circle','ellipse','rect','line','polyline','polygon','style','defs','title','desc','lineargradient','radialgradient','stop','clippath','mask','symbol']);
+const NUMRE=/^-?[\d.]+(e-?\d+)?(px)?$/i,PATHRE=/^[\d\s.,eE+\-MmLlHhVvCcSsQqTtAaZz]*$/;
+function parseIconSVG(text,label){const notes=[];if(text.length>400000)throw new Error('file is over 400 KB');
+ const doc0=new DOMParser().parseFromString(text,'image/svg+xml'),root=doc0.documentElement;if(!root||root.nodeName.toLowerCase()!=='svg'||doc0.querySelector('parsererror'))throw new Error('not a valid SVG');
+ let dropped={text:0,image:0,use:0,other:0};const walk=n=>{[...n.children].forEach(c=>{const t=c.nodeName.toLowerCase().replace(/^svg:/,'');if(!SVG_OK.has(t)){dropped[t==='text'||t==='tspan'?'text':t==='image'?'image':t==='use'?'use':'other']++;c.remove();return}
+  [...c.attributes].forEach(a=>{const nm=a.name.toLowerCase();if(nm.startsWith('on')||nm.includes('href'))c.removeAttribute(a.name);else if(/url\(/i.test(a.value)&&!/^url\(#[\w-]+\)$/.test(a.value.trim()))c.removeAttribute(a.name)});
+  if(t==='style')c.textContent=c.textContent.replace(/@import[^;]*;?/gi,'').replace(/url\((?!#)[^)]*\)/gi,'none');walk(c)})};
+ [...root.attributes].forEach(a=>{if(/^on|href/i.test(a.name))root.removeAttribute(a.name)});walk(root);
+ if(dropped.text)notes.push(`${dropped.text} text element${dropped.text>1?'s':''} removed — convert text to outlines first`);if(dropped.image)notes.push('embedded images removed');if(dropped.use)notes.push('linked <use> copies removed — expand them first');
+ root.setAttribute('width','400');root.setAttribute('height','400');if(!root.getAttribute('viewBox')){}
+ const host=document.createElement('div');host.style.cssText='position:fixed;left:-9999px;top:0;width:400px;height:400px;overflow:hidden';document.body.appendChild(host);const sh=host.attachShadow({mode:'open'});sh.innerHTML=new XMLSerializer().serializeToString(root);
+ try{const svg=sh.querySelector('svg'),base=svg.getScreenCTM().inverse(),leaves=[...svg.querySelectorAll('path,circle,ellipse,rect,line,polyline,polygon')].filter(e=>!e.closest('defs,clipPath,mask,symbol'));
+  if(!leaves.length)throw new Error('no shapes found');if(leaves.length>800)throw new Error('too many shapes (over 800)');
+  const lum=c=>{const m=/rgba?\(([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?/.exec(c);if(!m)return{l:0,a:1};const f=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4};return{l:.2126*f(+m[1])+.7152*f(+m[2])+.0722*f(+m[3]),a:m[4]==null?1:+m[4]}};
+  const els=[];let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,dl=0,lightN=0;
+  for(const e of leaves){const cs=getComputedStyle(e);if(cs.display==='none'||cs.visibility==='hidden')continue;const op=+cs.opacity||1,t=e.nodeName.toLowerCase();
+   const cls=(paint,alpha)=>{if(!paint||paint==='none')return null;if(/url\(/.test(paint))return'i';const q=lum(paint);if(q.a*alpha*op<.15)return null;if(q.l>.78){lightN++;return'd'}return'i'};
+   const F=t==='line'||t==='polyline'?null:cls(cs.fill,+cs.fillOpacity||1),swr=parseFloat(cs.strokeWidth)||0,K=swr>0?cls(cs.stroke,+cs.strokeOpacity||1):null;if(!F&&!K)continue;
+   const a={};let bad=false;for(const k of GEO[t]){const v=e.getAttribute(k);if(v==null)continue;if(k==='d'||k==='points'){if(!PATHRE.test(v)){bad=true;break}dl+=v.length;a[k]=v.replace(/\s+/g,' ').trim()}else{if(!NUMRE.test(v.trim())){bad=true;break}a[k]=parseFloat(v)}}if(bad){dropped.other++;continue}
+   const M=base.multiply(e.getScreenCTM()),m=[M.a,M.b,M.c,M.d,M.e,M.f].map(v=>+v.toFixed(5)),sc=Math.sqrt(Math.abs(M.a*M.d-M.b*M.c))||1;let B;try{B=e.getBBox()}catch(err){continue}
+   const pad=K?swr*sc/2:0;let ex0=1e9,ey0=1e9,ex1=-1e9,ey1=-1e9;[[B.x,B.y],[B.x+B.width,B.y],[B.x,B.y+B.height],[B.x+B.width,B.y+B.height]].forEach(([px,py])=>{const X=M.a*px+M.c*py+M.e,Y=M.b*px+M.d*py+M.f;ex0=Math.min(ex0,X);ey0=Math.min(ey0,Y);ex1=Math.max(ex1,X);ey1=Math.max(ey1,Y);x0=Math.min(x0,X-pad);y0=Math.min(y0,Y-pad);x1=Math.max(x1,X+pad);y1=Math.max(y1,Y+pad)});
+   els.push({t,a,m:m.join(',')==='1,0,0,1,0,0'?null:m,f:F,k:K,sw:swr,sc,fr:cs.fillRule==='evenodd'?'evenodd':null,mn:+Math.min(ex1-ex0,ey1-ey0).toFixed(3)})}
+  if(!els.length)throw new Error('nothing visible to import');if(dl>200000)throw new Error('paths are too complex (over 200k characters)');
+  if(!els.some(e=>e.f==='i'||e.k==='i')){els.forEach(e=>{if(e.f)e.f='i';if(e.k)e.k='i'});notes.push('all-white artwork treated as ink')}else if(lightN)notes.push('white shapes kept as cut-outs');
+  const w=x1-x0,h=y1-y0;if(!(w>0&&h>0))throw new Error('artwork has no size');const asp=w/h,opt=asp>.85&&asp<1.18?.92:1,sc=20*opt/Math.max(w,h);
+  // leaves were measured in root units; bake each leaf's own matrix so the stored geometry stays in its source units
+  return{icon:{label:String(label).slice(0,40),tf:[+(12-(x0+w/2)*sc).toFixed(4),+(12-(y0+h/2)*sc).toFixed(4),+sc.toFixed(6)],els:els.map(e=>({...e,m:e.m?e.m:null})),src:{w:+w.toFixed(2),h:+h.toFixed(2)}},notes}}
+ finally{host.remove()}}
+const sanSrc=v=>v&&typeof v==='object'?{pack:String(v.pack||'').slice(0,20),name:String(v.name||'').slice(0,60),license:String(v.license||'').slice(0,20),credit:String(v.credit||'').slice(0,240)}:undefined;
+function sanIcon(v){const PR=/^[\d\s.,eE+\-MmLlHhVvCcSsQqTtAaZz]*$/;if(v&&v.tb){const P=v.tb,ok=x=>x==null||(typeof x==='string'&&x.length<60000&&PR.test(x));const lab=String(v.label||'icon').slice(0,40);if(!(typeof P.s==='string'&&ok(P.s)&&ok(P.f)&&ok(P.fs)&&ok(P.f0)))return{label:lab,tf:[0,0,1],els:[]};const t={s:P.s};['f','fs','f0'].forEach(q=>{if(P[q])t[q]=P[q]});return{label:lab,tb:t,src:sanSrc(v.src)}}if(v&&v.ph){const P=v.ph,ok=x=>typeof x==='string'&&x.length<60000&&PR.test(x);if(!(ok(P.f)&&ok(P.r)&&ok(P.b)&&Array.isArray(P.du)&&ok(P.du[0])&&ok(P.du[1])))return{label:String(v.label||'icon').slice(0,40),tf:[0,0,1],els:[]};return{label:String(v.label||'icon').slice(0,40),ph:{f:P.f,r:P.r,b:P.b,du:[P.du[0],P.du[1]]},src:sanSrc(v.src)}}const els=(v.els||[]).slice(0,800).filter(e=>e&&GEO[e.t]).map(e=>{const a={};for(const k of GEO[e.t]){const x=e.a&&e.a[k];if(x==null)continue;if(k==='d'||k==='points'){if(typeof x==='string'&&PR.test(x))a[k]=x}else if(isFinite(+x))a[k]=+x}
+  return{t:e.t,a,m:Array.isArray(e.m)&&e.m.length===6&&e.m.every(n=>isFinite(+n))?e.m.map(Number):null,f:e.f==='i'||e.f==='d'?e.f:null,k:e.k==='i'||e.k==='d'?e.k:null,sw:+e.sw||0,sc:+e.sc||1,fr:e.fr==='evenodd'?'evenodd':null,mn:+e.mn||9}});
+ const tf=(v.tf||[]).slice(0,3).map(Number);return{label:String(v.label||'icon').slice(0,40),tf:tf.length===3&&tf.every(isFinite)?tf:[0,0,1],els,src:sanSrc(v.src)}}
+const GEO={path:['d'],circle:['cx','cy','r'],ellipse:['cx','cy','rx','ry'],rect:['x','y','width','height','rx','ry'],line:['x1','y1','x2','y2'],polyline:['points'],polygon:['points']};
+function iconBytes(){try{return JSON.stringify(doc.icons||{}).length}catch(e){return 0}}
+async function addIconFiles(files){let n=0;for(const f of files){if(!/\.svg$/i.test(f.name)&&f.type!=='image/svg+xml'){toast(`${f.name}: icons must be SVG files`);continue}
+  try{const {icon,notes}=parseIconSVG(await f.text(),f.name.replace(/\.svg$/i,'').replace(/[-_]+/g,' ').trim()||'icon');addIcon(icon,notes);n++}catch(e){toast(`${f.name}: ${e.message}`)}}}
+function addIcon(icon,notes){const ic=doc.icons||(doc.icons={});const base='u-'+(slug(icon.label)||'icon').slice(0,24);let id=base,i=2;while(ic[id]||RW.ICONS[id])id=base+'-'+i++;
+ if(iconBytes()+JSON.stringify(icon).length>900000){toast('This project already holds a lot of icon data — simplify the SVG or remove some icons');return null}
+ before();ic[id]=icon;RW.setIcons(ic);specCache.clear();vCache.clear();draw();renderStyle();renderInspector();saveSoon();toast(`Added icon “${icon.label}”${notes&&notes.length?' — '+notes.join('; '):''}`);return id}
+
+/* ---------------- icon library (Phosphor · Game Icons · Tabler), bundled with the forge and loaded on first use ---------------- */
+const LIBS=[['ph','Phosphor','icons/lib-ph.js'],['game-icons','Game Icons','icons/lib-game.js'],['tabler','Tabler','icons/lib-tabler.js']];let libPack='game-icons',libQ='',libMore=0,libPickCb=null;const libLoading={};
+function loadLib(k){const L=window.RW_LIB||{};if(L[k])return Promise.resolve(L[k]);if(libLoading[k])return libLoading[k];const f=LIBS.find(x=>x[0]===k)[2];
+ return libLoading[k]=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=f;sc.onload=()=>res((window.RW_LIB||{})[k]);sc.onerror=()=>{delete libLoading[k];rej(new Error('Could not load the '+k+' library'))};document.head.appendChild(sc)})}
+function libSVG(pk,name){const P=pk.icons[name];if(pk.kind==='tb')return`<svg viewBox="0 0 24 24">${P.s?`<path d="${P.s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`:''}${P.f0?`<path d="${P.f0}" fill="currentColor"/>`:''}</svg>`+(P.f?'<i class="hasf" title="Has a filled version"></i>':'');if(pk.kind==='ph')return`<svg viewBox="0 0 256 256" fill="currentColor"><path d="${P.f}"/></svg>`;return`<svg viewBox="0 0 ${pk.w} ${pk.w}"${pk.kind==='svg'&&pk.w===512?' fill="currentColor"':''}>${P}</svg>`}
+function openLibrary(pickCb){libPickCb=pickCb||null;closePop();$('#m-lib').hidden=false;renderLib();setTimeout(()=>{const i=$('#lib-q');if(i)i.focus()},30)}
+async function renderLib(){const B=$('#lib-body');const tabs=LIBS.map(([k,t])=>`<button class="btn sm${k===libPack?' on':''}" data-lp="${k}" aria-pressed="${k===libPack}">${t}</button>`).join('');
+ B.innerHTML=`<div class="bd"><h2>Icon library</h2><p class="sub">Professionally drawn icons, bundled with the forge. Clicking one adds it to this project’s icons${libPickCb?' and uses it here':''}; it then follows the game style like any other icon.</p>
+  <div class="libbar"><div class="seg">${tabs}</div><input id="lib-q" placeholder="Search, e.g. sword, wheat, meeple, castle" value="${esc(libQ)}" spellcheck="false" autocomplete="off"></div><p class="hint" id="lib-lic"></p><div class="libgrid" id="lib-grid"><p class="hint">Loading…</p></div></div>
+  <div class="ft"><button class="btn" data-close>Close</button></div>`;
+ let pk;try{pk=await loadLib(libPack)}catch(e){$('#lib-grid').innerHTML=`<p class="hint">${esc(e.message)}</p>`;return}fillLib(pk)}
+const LIBSYN={money:['coin','gold','cash','currency','dollar'],gold:['coin','gold','ingot'],food:['apple','bread','meat','wheat','cheese','carrot','fish','grain','food'],grain:['wheat','grain','grains'],wood:['log','wood','tree','lumber','plank'],stone:['stone','rock','brick','wall','mountain'],ore:['ore','gem','crystal','mining','pick'],worker:['meeple','person','worker','user','peasant'],people:['meeple','person','user','users','people','crowd'],magic:['magic','wand','spell','sparkle','potion','rune'],health:['heart','health','life','medical','potion'],life:['heart','life'],attack:['sword','axe','attack','dagger','fist'],weapon:['sword','axe','bow','dagger','spear','hammer','mace'],defense:['shield','armor','wall','castle'],points:['star','trophy','medal','crown','laurel'],score:['star','trophy','medal','crown','laurel'],victory:['trophy','crown','laurel','medal','flag'],time:['clock','hourglass','timer','time','sun','moon'],water:['drop','wave','water','river','lake'],fire:['fire','flame','burn','torch'],energy:['bolt','lightning','energy','battery','power'],house:['house','home','building','hut'],city:['city','building','buildings','castle','tower'],road:['road','path','route'],dice:['dice','die','perspective-dice'],die:['dice','die'],card:['card','cards'],move:['arrow','footprint','boot','walk'],travel:['ship','boat','compass','map','route','horse','car','train'],animal:['horse','cow','dog','cat','bird','fish','paw','sheep','pig','wolf'],monster:['monster','skull','dragon','ghost','troll','goblin','beast'],danger:['skull','warning','alert','bomb','danger'],key:['key','lock']};
+function fillLib(pk){const g=$('#lib-grid');if(!g)return;const toks=libQ.toLowerCase().split(/[\s,]+/).filter(Boolean).map(t=>[t,...(LIBSYN[t]||[])]),names=Object.keys(pk.icons).filter(n=>toks.every(al=>al.some(t=>n.includes(t)))),lim=240*(libMore+1),have=new Set(Object.values(doc.icons||{}).map(v=>v.src&&v.src.pack+':'+v.src.name));
+ $('#lib-lic').innerHTML=`${esc(pk.title)} · ${esc(pk.license)} · <a href="${esc(pk.url)}" target="_blank" rel="noopener">${esc(pk.url.replace(/^https:\/\//,''))}</a>${pk.credit?' · attribution required — the Icons section gives you the credit line':''} · ${names.length} match${names.length===1?'':'es'}`;
+ g.innerHTML=names.slice(0,lim).map(n=>`<button class="libt${have.has(libPack+':'+n)?' got':''}" data-li="${esc(n)}" title="${esc(n)}">${libSVG(pk,n)}<span>${esc(n.replace(/-/g,' '))}</span></button>`).join('')+(names.length>lim?`<button class="btn sm libmore" data-lmore>Show more (${names.length-lim} left)</button>`:'')+(names.length?'':'<p class="hint">Nothing matches. Try a shorter word, or another library.</p>')}
+async function addFromLib(name){const pk=await loadLib(libPack),P=pk.icons[name];if(!P)return;const label=name.replace(/-/g,' '),src={pack:libPack,name,license:pk.license,credit:pk.credit||''};let id=null;
+ if(pk.kind==='ph')id=addIcon({label,ph:{f:P.f,r:P.r,b:P.b,du:[P.du[0],P.du[1]]},src},[]);
+ else if(pk.kind==='tb'){const t={s:P.s};['f','fs','f0'].forEach(q=>{if(P[q])t[q]=P[q]});id=addIcon({label,tb:t,src},[])}
+ else{try{const {icon,notes}=parseIconSVG(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${pk.w} ${pk.w}">${P}</svg>`,label);icon.src=src;id=addIcon(icon,notes.filter(n=>!/white shapes|all-white/.test(n)))}catch(e){toast(`${label}: ${e.message}`)}}
+ if(id&&libPickCb){const cb=libPickCb;libPickCb=null;$('#m-lib').hidden=true;cb(id)}else fillLib(pk)}
+function creditsText(){const by={};Object.values(doc.icons||{}).forEach(v=>{if(v.src&&v.src.pack){(by[v.src.pack]=by[v.src.pack]||{c:v.src.credit,l:v.src.license,n:[]}).n.push(v.src.name)}});
+ return Object.entries(by).map(([k,v])=>{const t=(LIBS.find(x=>x[0]===k)||[0,k])[1];return v.c?v.c+` — used: ${v.n.join(', ')}`:`${t} icons (${v.l}) — used: ${v.n.join(', ')}`}).join('\n')}
+document.addEventListener('click',e=>{const m=$('#m-lib');if(!m||m.hidden||!m.contains(e.target))return;const lp=e.target.closest('[data-lp]'),li=e.target.closest('[data-li]'),lm=e.target.closest('[data-lmore]');
+ if(lp){libPack=lp.dataset.lp;libMore=0;renderLib()}if(li)addFromLib(li.dataset.li);if(lm){libMore++;loadLib(libPack).then(fillLib)}});
+document.addEventListener('input',e=>{if(e.target.id!=='lib-q')return;libQ=e.target.value;libMore=0;clearTimeout(fillLib.t);fillLib.t=setTimeout(()=>loadLib(libPack).then(fillLib),120)});
+function iconUses(id){let n=0;const walk=a=>a.forEach(e=>{if(e.children)walk(e.children);if(e.p&&JSON.stringify(e.p).includes(id))n++});walk(doc.els);return n}
+function iconsSection(){const ic=doc.icons||{},ids=Object.keys(ic),t=doc.theme;
+ const tile=id=>{const mk=(st,o)=>{try{const b=RW.build('icon',{icon:id,size:9,...o},{...t,...st}),d=RW.takeDefs();return`<svg viewBox="${r2(b.x-.5)} ${r2(b.y-.5)} ${r2(b.w+1)} ${r2(b.h+1)}"><defs>${d}</defs>${b.body}</svg>`}catch(e){return''}};
+  return`<div class="itile"><div class="iv" style="background:${esc(t.paper)}">${mk({},{badge:'none',color:'ink'})}${mk({iconStyle:'outline'},{badge:'none',color:'accent'})}${mk({},{badge:'auto',color:'paper',badgeFill:'accent'})}</div><input data-iname="${id}" value="${esc(ic[id].label)}" aria-label="Icon name"><code title="Use in cells as i:${id}">${id}</code><button class="btn sm ghost danger" data-idel="${id}" aria-label="Delete ${esc(ic[id].label)}">${ico('trash')}</button></div>`};
+ return sec('st-icons','Icons',`<p class="hint" style="margin:0 0 8px">Add SVG icons for this game. Each is fitted into the icon box without stretching and follows the style's colours, outline and duotone modes. Dark shapes print as ink, white shapes as cut-outs.</p>
+  <div class="ilist">${ids.map(tile).join('')||'<p class="hint">No custom icons yet.</p>'}</div>
+  <div class="acts"><button class="btn sm pri" data-sa="ilib">Browse icon library…</button><button class="btn sm" data-sa="iup">Upload SVG…</button><button class="btn sm" data-sa="ipaste">Paste SVG…</button></div>${(()=>{const c=creditsText();return c?`<div class="credits"><div class="lbl">Credits to print with your game</div><pre>${esc(c)}</pre><button class="btn sm" data-sa="icred">Copy credits</button></div>`:''})()}
+  <div class="ipaste" hidden><textarea id="i-paste" rows="4" placeholder="<svg …>…</svg>" spellcheck="false"></textarea><div class="acts"><input id="i-pname" placeholder="Name" style="flex:1"><button class="btn sm" data-sa="ipadd">Add icon</button></div></div>`)}
+function fontsSection(){const fams=[...new Set(CF.map(c=>c.family))];return sec('st-fonts','Fonts',`<p class="hint" style="margin:0 0 8px">Upload font files, or add any Google Fonts family by name. Every face is measured on load, so text keeps its proportions in every box.</p>
+ <div class="flist">${fams.map(f=>{const fc=CF.filter(c=>c.family===f).map(c=>c.weight+(c.style==='italic'?'i':'')).sort().join(' · ');return`<div class="frow"><span style="font-family:'${esc(f)}'">${esc(f)}</span><small>${esc(fc)}</small><button class="btn sm ghost danger" data-fdel="${esc(f)}" aria-label="Remove ${esc(f)}">${ico('trash')}</button></div>`}).join('')||'<p class="hint">No uploaded fonts yet.</p>'}</div>
+ <div class="acts"><button class="btn sm" data-sa="fup">Upload font files…</button></div>
+ <div class="f"><label for="g-add">Google</label><div class="tidy"><div class="ctl" style="width:auto;flex:1"><input id="g-add" placeholder="Family name, e.g. Lora" autocomplete="off"></div><button class="btn sm" data-sa="gadd">Add</button></div></div>
+ ${gUser.length?`<p class="hint">Added from Google: ${gUser.map(esc).join(', ')}</p>`:''}`)}
+function renderStyle(){const P=$('#stylepane');if(!P||$('#pane-style').hidden)return;const t=doc.theme,mine=myStyles();RW.STYLES.forEach(s=>ensureFonts({...RW.STYLE_DEF,...s.style}));
+ const fonts=[...new Set(roleFaces(t).map(r=>r[0]).filter(Boolean))];
+ const ROLE={Numerals:['font','weight','fontStyle',null,null,'numeral','0 1 2 3 4 5 6 7 8 9 12'],Labels:['labelFont','labelWeight','labelStyle','labelCase','labelTracking','label','Gold · Health · Round'],Titles:['titleFont','titleWeight','titleStyle','titleCase','titleTracking','title','Harvest Season'],Body:['bodyFont','bodyWeight','bodyStyle',null,null,'body','Cross off one box per turn.']};
+ const tok=(title,keys)=>ROLE[title]?typeRole(title,ROLE[title],t):sec('st-'+title,title,RW.SF.filter(f=>keys.includes(f[0])).map(f=>VIS[f[0]]?`<div class="vf"><label>${esc(f[1])}</label>${visChips(f[0],f[3],t[f[0]])}</div>`:ctl(f,t[f[0]],'th')).join(''));
+ const secs=[];let cur=null;RW.SF.forEach(f=>{if(f[0]==='#'){cur={t:f[1],k:[]};secs.push(cur)}else cur.k.push(f[0])});
+ P.innerHTML=`<div class="sthead" id="st-head"><span class="spec" style="background:${esc(t.paper)}">${specSVG(t)}</span><div><b>${esc(doc.styleName)}${doc.styleEdited?' · edited':''}</b><small>Game style for “${esc(doc.name)}”</small></div>${styleBaseUI()}
+  <div class="acts">${doc.styleBase&&doc.styleBase.src==='mine'&&myStyles().some(x=>x.id===doc.styleBase.id||x.name===doc.styleBase.name)?`<button class="btn sm" data-sa="save" title="Write this project's style into “${esc(doc.styleBase.name)}”; projects using it will offer the update">Update “${esc(doc.styleBase.name)}”</button><button class="btn sm ghost" data-sa="savenew">Save as new style</button>`:'<button class="btn sm" data-sa="savenew">Save to my styles</button>'}<button class="btn sm" data-sa="spec">Add specimen</button><button class="btn sm" data-sa="page">Add page texture</button><button class="btn sm" data-sa="export">Export style</button><button class="btn sm" data-sa="import">Import style</button></div></div>`+
+  sec('st-start','Starting styles',`<div class="slist">${RW.STYLES.map((s,i)=>`<button class="scard sm${doc.styleName===s.name?' on':''}" data-sp="${i}"><span class="spec" style="background:${esc(({...RW.STYLE_DEF,...s.style}).paper)}">${specSVG({...RW.STYLE_DEF,...s.style})}</span><b>${esc(s.name)}</b><small>${esc(s.blurb)}</small></button>`).join('')}</div>`)+
+  (mine.length?sec('st-mine','My styles',`${syncNote()}<div class="slist">${mine.map((s,i)=>`<div class="scard sm${doc.styleName===s.name?' on':''}"><button class="sbtn" data-sm="${i}"><span class="spec" style="background:${esc(({...RW.STYLE_DEF,...s.style}).paper)}">${specSVG({...RW.STYLE_DEF,...s.style})}</span><b>${esc(s.name)}</b></button><button class="btn sm ghost danger" data-smdel="${i}" aria-label="Delete ${esc(s.name)}">${ico('trash')}</button></div>`).join('')}</div>`):'')+
+  secs.map(x=>tok(x.t,x.k)+(x.t==='Type'?fontsSection():'')+(x.t==='Treatments'?iconsSection():'')).join('')+`<datalist id="fontlist">${allFonts().map(f=>`<option value="${esc(f)}">`).join('')}</datalist>`+
+  `<p class="hint" style="margin:8px 0 0">Fonts in this style: ${fonts.map(f=>RW.FONT_META[f]?`<a href="https://fonts.google.com/specimen/${f.replace(/ /g,'+')}" target="_blank" rel="noopener">${esc(f)}</a>`:esc(f)).join(', ')}. Install them where you open the exported SVG so live text matches; uploaded fonts are embedded in PNG exports and saved project files.</p>`}
+$('#stylepane').addEventListener('click',async e=>{const b=e.target.closest('button,.sh');if(!b)return;
+ if(b.classList.contains('sh')){const s=b.closest('.sec');s.classList.toggle('closed');const id=s.dataset.sec;s.classList.contains('closed')?closed.add(id):closed.delete(id);try{localStorage.setItem(KEY+'-closed',JSON.stringify([...closed]))}catch(err){}return}
+ if(b.dataset.vk){setField('th',b.dataset.vk,b.dataset.vv);renderStyle();return}
+ if(b.dataset.fdel){removeFamily(b.dataset.fdel);return}
+ if(b.dataset.idel){const id=b.dataset.idel,u=iconUses(id);before();delete doc.icons[id];RW.setIcons(doc.icons);specCache.clear();vCache.clear();draw();renderStyle();renderInspector();saveSoon();toast(u?`Deleted — ${u} element${u>1?'s':''} using it now show a star (undo to restore)`:'Icon deleted');return}
+ if(b.dataset.reset&&b.dataset.rsrc==='th'){resetStyleEdits([b.dataset.reset]);return}
+ if(b.dataset.sp!=null){const s=RW.STYLES[+b.dataset.sp];return applyStyle(s.name,s.style)}
+ if(b.dataset.sm!=null){const s=myStyles()[+b.dataset.sm];return applyStyle(s.name,s.style)}
+ if(b.dataset.smdel!=null){const a=myStyles();a.splice(+b.dataset.smdel,1);setMyStyles(a);renderStyle();return}
+ if(b.dataset.col){openColor(b,v=>{const tx=b.parentNode.querySelector('input');tx.value=v;setField('th',b.dataset.k,v,tx)});return}
+ const a=b.dataset.sa;
+ if(a==='save'){saveMyStyle(false);return}
+ if(a==='savenew'){saveMyStyle(true);return}
+ if(a==='resetall'){resetStyleEdits();return}
+ if(a==='baseupd'){updateStyleBase();return}
+ if(a==='spec')addSpecimen();
+ if(a==='page')addPage();
+ if(a==='fup')$('#f-font').click();
+ if(a==='iup')$('#f-icon').click();if(a==='ilib')openLibrary();if(a==='icred'){const c=creditsText();(navigator.clipboard?navigator.clipboard.writeText(c):Promise.reject()).then(()=>toast('Credits copied'),()=>toast('Select the credits text and copy it'))}
+ if(a==='ipaste'){const b2=$('#stylepane .ipaste');if(b2){b2.hidden=!b2.hidden;if(!b2.hidden)$('#i-paste').focus()}}
+ if(a==='ipadd'){try{const {icon,notes}=parseIconSVG($('#i-paste').value,($('#i-pname').value||'pasted icon').trim());addIcon(icon,notes)}catch(err){toast('Could not use that SVG: '+err.message)}}
+ if(a==='gadd')addGoogleFamily(($('#g-add')||{}).value);
+ if(a==='export'){const data=JSON.stringify({forgeStyle:1,name:doc.styleName,style:doc.theme,icons:doc.icons&&Object.keys(doc.icons).length?doc.icons:undefined},null,1);if(DL){try{await DL.save({filename:slug(doc.styleName)+'.style.json',data});toast('Style exported')}catch(err){toast('Export cancelled')}}else{try{await navigator.clipboard.writeText(data);toast('Style JSON copied')}catch(err){toast('Copy blocked')}}}
+ if(a==='import')$('#f-style').click()});
+$('#f-icon').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)await addIconFiles(fs)});
+$('#stylepane').addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.iname){const ic=doc.icons[t.dataset.iname];if(ic&&t.value.trim()){before();ic.label=t.value.trim().slice(0,40);saveSoon();RW.setIcons(doc.icons);renderInspector()}}});
+$('#f-font').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)await addFontFiles(fs)});
+$('#stylepane').addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.src==='th'&&/Font$|^font$|Weight$|^weight$|Style$|^numSmall$/.test(t.dataset.k)){ensureFonts(doc.theme);renderStyle()}});
+$('#stylepane').addEventListener('keydown',e=>{if(e.target.id==='g-add'&&e.key==='Enter'){e.preventDefault();addGoogleFamily(e.target.value)}});
+$('#stylepane').addEventListener('input',e=>{const t=e.target;if(t.dataset.src!=='th')return;const row=t.closest('.f');if(row&&row.querySelector('.sw')&&!/^#[0-9a-f]{6}$/i.test(t.value))return;setField('th',t.dataset.k,val(t),t);if(/font/i.test(t.dataset.k))ensureFonts(doc.theme)});
+$('#stylepane').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')e.target.blur()});
+$('#f-style').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());const st=d.style||d;if(!st||typeof st!=='object'||!('ink' in st))throw new Error('not a style file');applyStyle(d.name||f.name.replace(/\..*$/,''),st);if(d.icons&&typeof d.icons==='object'){const ic=doc.icons||(doc.icons={});let n=0;for(const [k,v] of Object.entries(d.icons)){if(!/^u-[a-z0-9-]{1,40}$/.test(k)||ic[k]||!v||!Array.isArray(v.els)||!Array.isArray(v.tf))continue;ic[k]=sanIcon(v);n++}if(n){RW.setIcons(ic);specCache.clear();vCache.clear();draw();renderStyle();toast(`Style imported with ${n} icon${n>1?'s':''}`)}}}catch(err){toast('Could not import: '+err.message)}e.target.value=''});
+function addPage(){const B=doc.board,w=B.show&&B.w?B.w:210,h=B.show&&B.h?B.h:297;before();const e=mk('backdrop',{kind:'auto',w,h},{x:0,y:0,name:'Page texture',locked:true});doc.els.unshift(e);draw();select([e.id]);renderLayers();toast('Page texture added under everything (locked) — change its kind in the inspector')}
+function addSpecimen(){const t=doc.theme;uid=Math.max(uid,1);const tones=['accent','accent2','ink','1','2','3','4','5','6'];const E=[];
+ E.push(mk('text',{text:`${doc.styleName} — style specimen`,font:'label',size:5,weight:700,caps:false},{x:0,y:0,name:'Specimen title'}));
+ tones.forEach((tn,i)=>E.push(mk('banner',{text:tn==='accent'?'ACC':tn==='accent2'?'SEC':tn==='ink'?'INK':tn,tone:tn,shape:'plain',filled:true,w:13,h:9,size:2.6},{x:i*15,y:11,name:'Swatch '+(TONE_L[tn]||tn)})));
+ E.push(mk('track',{count:11,values:'2-12',tone:'1',startCap:'label',startLabel:'A',endCap:'lock',container:'auto'},{x:0,y:26,name:'Sample track'}));
+ E.push(mk('track',{count:11,values:'≥1,≥1,≥2,≥2,≥3,≥3,≥4,≥4,≥5,≥5,≥6',valueStyle:'faint',tone:'4',startCap:'label',startLabel:'B',marks:'3:+1,6:a:reroll,9:*,11:+2',endCap:'none',container:'auto'},{x:0,y:44,name:'Sample bonus track'}));
+ E.push(mk('bank',{count:10,label:'Health',shape:'heart',tone:'1',groupEvery:0,size:5},{x:0,y:70,name:'Sample bank'}));
+ E.push(mk('summary',{labels:'A,B,C,D',swatch:'tab',penalty:true},{x:0,y:82,name:'Sample summary'}));
+ E.push(mk('table',{cols:'1,2,3,Total',rows:'Rows,Columns,Bonus,Total',corner:'Round',colW:'11',rowH:6.5},{x:118,y:70,name:'Sample table'}));
+ ['star','coin','skull','reroll','gem','heart'].forEach((ic,i)=>E.push(mk('icon',{icon:ic,size:7,color:i>2?'paper':i%2?'accent':'ink',badge:i>2?'auto':'none',badgeFill:'accent'},{x:118+i*12,y:112,name:'Icon '+ic})));
+ E.push(mk('banner',{text:'Round',shape:'auto',filled:true},{x:118,y:0,name:'Sample tab'}));
+ E.push(mk('divider',{kind:'auto',length:186},{x:0,y:62,name:'Sample divider'}));
+ E.push(mk('panel',{w:84,h:56,title:'Province',titleMode:'auto'},{x:200,y:0,name:'Sample panel'}));
+ E.push(mk('grid',{kind:'square',cols:4,rows:4,cell:9,coords:false,region:0,content:'none',marked:'',mask:'',values:'3 6 5 #\n2 1 # 5\n1 # 2 4\n# 3 4 6',rowEnds:'a:coin,+1,a:reroll,*',colEnds:'a:star,+2,a:drop,a:coin',exits:'',zone:''},{x:206,y:12,name:'Sample grid'}));
+ E.unshift(mk('backdrop',{kind:'auto',w:300,h:130},{x:-8,y:-8,name:'Page texture'}));
+ before();const g={id:nid(),type:'group',name:'Style specimen',x:0,y:0,rot:0,op:1,hidden:false,locked:false,children:E};const {w,h}=size(g);if(doc.board.show&&doc.board.w){g.x=r2(doc.board.w+20);g.y=0}else{const c=viewCenter();g.x=r2(c.x-w/2);g.y=r2(c.y-h/2)}doc.els.push(g);draw();select([g.id]);fit({x:g.x-10,y:g.y-10,w:w+20,h:h+20});toast('Specimen added beside the artboard')}
+
+/* ---------------- dock & boot ---------------- */
+function tg(w){if(w==='snap'){snapOn=!snapOn;$('#t-snap').setAttribute('aria-pressed',snapOn);toast(`Snapping ${snapOn?'on':'off'}`)}else{gridOn=!gridOn;$('#t-grid').setAttribute('aria-pressed',gridOn);draw()}}
+$('#t-snap').addEventListener('click',()=>tg('snap'));$('#t-grid').addEventListener('click',()=>tg('grid'));
+$('#z-in').addEventListener('click',()=>zoomAt(1.25));$('#z-out').addEventListener('click',()=>zoomAt(.8));$('#z-fit').addEventListener('click',()=>fit());$('#z-pct').addEventListener('click',()=>zoomAt(3.7795/V.z));
+$('#b-undo').addEventListener('click',undo);$('#b-redo').addEventListener('click',redo);
+function refreshAll(){cache.clear();specCache.clear();thumbKey='';draw();renderLayers();renderInspector();renderInsert();renderStyle();undoUI();projUI()}
+new ResizeObserver(()=>{drawRulers()}).observe(view);
+// ── Account sync: the preset library and "my styles" follow the signed-in person between browsers.
+// localStorage stays the working copy (everything reads it synchronously); each item is also one document under
+// data/users/<id>/lists/{presets|styles}/<itemId>, private to that person. Every item carries a change time t; the
+// newer side wins per item, and deletions leave a small tombstone so another browser does not put the item back.
+var SYNC={db:null,uid:null,state:'local',chain:{},warned:false,timer:null};
+var SMETA='rwforge-sync';
+function syncMeta(){try{const m=JSON.parse(localStorage.getItem(SMETA)||'{}');return{presets:m.presets||{},styles:m.styles||{}}}catch(e){return{presets:{},styles:{}}}}
+function setSyncMeta(m){try{localStorage.setItem(SMETA,JSON.stringify(m))}catch(e){}}
+function syncFlat(kind){const o={};if(kind==='presets'){for(const [type,L] of Object.entries(libPresets()))if(T[type]&&Array.isArray(L))L.forEach((x,i)=>{if(x&&x.id)o[x.id]={...x,type,o:i}})}
+ else{let a=myStyles();if(!Array.isArray(a))a=[];if(a.some(s=>s&&!s.id)){a=a.map(s=>s&&s.id?s:{...s,id:pid()});try{localStorage.setItem(LIB,JSON.stringify(a))}catch(e){}}a.forEach((s,i)=>{if(s&&s.id)o[s.id]={...s,o:i}})}
+ return o}
+function syncStore(kind,o){const items=Object.values(o).sort((a,b)=>(a.o||0)-(b.o||0));try{
+ if(kind==='presets'){const all={};items.forEach(x=>{const {type,o:_o,...r}=x;if(type&&T[type])(all[type]=all[type]||[]).push(r)});localStorage.setItem(LIBP,JSON.stringify(all))}
+ else localStorage.setItem(LIB,JSON.stringify(items.map(({o:_o,...r})=>r)))}catch(e){}}
+const syncHash=x=>{const {o:_o,...r}=x||{};return JSON.stringify(r)};
+function acctCol(kind){return SYNC.db.collection('data/users/'+SYNC.uid+'/lists/'+kind)}
+function syncWrite(kind,id,body){if(!SYNC.db)return;const k=kind+'/'+id,clean=JSON.parse(JSON.stringify(body));
+ SYNC.chain[k]=(SYNC.chain[k]||Promise.resolve()).then(()=>acctCol(kind).doc(id).set(clean)).catch(e=>{const c=e&&e.code;
+  if(c==='unavailable')return new Promise(r=>setTimeout(r,800+Math.random()*800)).then(()=>acctCol(kind).doc(id).set(clean)).catch(()=>syncFail());
+  syncFail(c)})}
+function syncFail(c){if(SYNC.warned)return;SYNC.warned=true;SYNC.state=c==='quota_exceeded'?'full':'error';syncUI();
+ toast(c==='quota_exceeded'?'Your saved library is full, so new presets and styles stay in this browser. Delete some to sync again.':'Couldn’t save to your account; changes are kept in this browser.')}
+// A local change: give changed items the current time, leave tombstones for removed ones, send them.
+// initial=true marks items seen for the first time with time 0, so an older copy in this browser never beats the account.
+function syncPush(kind,initial){if(!SYNC)return;const M=syncMeta(),m=M[kind],cur=syncFlat(kind),now=Date.now(),send=[];
+ for(const [id,x] of Object.entries(cur)){const h=syncHash(x),e=m[id];if(!e||e.deleted||e.h!==h){m[id]={t:initial?(e&&!e.deleted?e.t:0):now,h};send.push(id)}}
+ for(const [id,e] of Object.entries(m))if(!e.deleted&&!(id in cur)){m[id]={t:now,deleted:true};send.push(id)}
+ setSyncMeta(M);if(SYNC.db&&SYNC.state!=='connecting')send.forEach(id=>syncWrite(kind,id,m[id].deleted?{t:m[id].t,deleted:true}:{t:m[id].t,item:cur[id]}))}
+function syncPull(kind,snap){const M=syncMeta(),m=M[kind],cur=syncFlat(kind),R={},sure=!(snap.metadata&&snap.metadata.fromCache);let changed=false;
+ snap.docs.forEach(d=>{const v=d.exists?d.data():null;if(v&&typeof v.t==='number')R[d.id]=v});
+ for(const [id,r] of Object.entries(R)){const e=m[id];
+  if(!e||r.t>e.t){if(r.deleted){if(id in cur){delete cur[id];changed=true}m[id]={t:r.t,deleted:true}}
+   else if(r.item&&typeof r.item==='object'){const it={...r.item};if(kind==='presets'&&!(it.type&&T[it.type]&&it.p))continue;cur[id]=it;m[id]={t:r.t,h:syncHash(it)};changed=true}}
+  else if(sure&&e.t>r.t)syncWrite(kind,id,e.deleted?{t:e.t,deleted:true}:{t:e.t,item:cur[id]})}
+ if(sure)for(const [id,e] of Object.entries(m))if(!(id in R)&&(e.deleted||id in cur))syncWrite(kind,id,e.deleted?{t:e.t,deleted:true}:{t:e.t,item:cur[id]});
+ if(changed)syncStore(kind,cur);setSyncMeta(M);
+ if(sure){SYNC.seen=SYNC.seen||{};SYNC.seen[kind]=true;if(SYNC.seen.presets&&SYNC.seen.styles){clearTimeout(SYNC.timer);if(SYNC.state==='connecting'||SYNC.state==='slow'){SYNC.state='synced';changed=true}}}
+ if(changed)syncRefresh()}
+function syncRefresh(){thumbKey='';renderInsert();renderStyle();const a=document.activeElement;if(!(a&&$('#inspector').contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))renderInspector()}
+function syncUI(){document.querySelectorAll('.syncnote').forEach(s=>s.outerHTML=syncNote())}
+function syncNote(){if(!SYNC)return'';const t={local:'Saved in this browser only. Open the forge from Claude while signed in to keep them in your account.',connecting:'Connecting to your account…',slow:'Your account can’t be reached yet; changes are kept here and sent when it answers.',synced:'Saved to your account: they follow you to any browser where you open the forge.',error:'Couldn’t reach your account; changes are kept in this browser.',full:'Your saved library is full; new items stay in this browser.'}[SYNC.state];
+ return`<p class="hint syncnote" data-sync="${SYNC.state}">${t}</p>`}
+(async()=>{syncPush('presets',true);syncPush('styles',true);
+ try{if(!(window.claude&&window.claude.use))return;const [db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);if(!db||!user)return;
+  const id=await user.id();if(!id)return;SYNC.db=db;SYNC.uid=id;SYNC.state='connecting';syncUI();renderStyle();
+  SYNC.timer=setTimeout(()=>{if(SYNC.state==='connecting'){SYNC.state='slow';syncUI()}},10000);
+  for(const kind of ['presets','styles'])acctCol(kind).onSnapshot(s=>{try{syncPull(kind,s)}catch(e){console.warn('sync',e)}},e=>{clearTimeout(SYNC.timer);SYNC.state='error';syncUI()})
+ }catch(e){SYNC.state='local'}})();
+
+
+/* ---------------- data sources, image library, data merge ---------------- */
+/* Data sources live in the project (doc.data: name, columns, rows). Images live in the browser's library (IndexedDB),
+   are matched by file name, and travel inside a saved project file. */
+function syncData(){const m={};(doc.data||(doc.data=[])).forEach(d=>m[d.id]={name:d.name,cols:d.cols,rows:d.rows});const k=JSON.stringify(m).length+':'+(doc.data||[]).map(d=>d.id+d.v).join();if(syncData.k!==k){syncData.k=k;RW.setData(m)}}
+function parseCSV(text){text=String(text).replace(/^﻿/,'');const first=text.split(/\r?\n/)[0]||'',cnt=c=>first.split(c).length-1,del=cnt('\t')>cnt(',')&&cnt('\t')>=cnt(';')?'\t':cnt(';')>cnt(',')?';':',';
+ const rows=[];let row=[],f='',q=false;for(let i=0;i<text.length;i++){const ch=text[i];if(q){if(ch==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}else if(ch==='"'&&f==='')q=true;else if(ch===del){row.push(f);f=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=ch}
+ if(f!==''||row.length){row.push(f);rows.push(row)}const R=rows.filter(r=>r.some(c=>String(c).trim()!==''));if(!R.length)throw new Error('no rows found');const cols=R[0].map((c,i)=>String(c).trim()||'col'+(i+1));return{cols,rows:R.slice(1).map(r=>cols.map((_,i)=>r[i]??''))}}
+const csvOut=d=>[d.cols,...d.rows].map(r=>r.map(c=>/[",\n\r]/.test(String(c))?'"'+String(c).replace(/"/g,'""')+'"':String(c)).join(',')).join('\n');
+function addSource(name,parsed,src,quiet){before();const d={id:'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:String(name||'Data').slice(0,60),cols:parsed.cols,rows:parsed.rows,src:src||{kind:'local'},v:1};(doc.data||(doc.data=[])).push(d);saveSoon();if(!quiet){draw();renderData();toast(`Added “${d.name}”: ${d.rows.length} rows, ${d.cols.length} columns`)}else renderData();return d}
+async function fetchSource(d){if(!d.src||!d.src.url)return;try{const r=await fetch(d.src.url,{mode:'cors'});if(!r.ok)throw new Error('HTTP '+r.status);const p=parseCSV(await r.text());before();d.cols=p.cols;d.rows=p.rows;d.v=(d.v||0)+1;d.src.fetched=new Date().toISOString();saveSoon();draw();renderData();toast(`Refreshed “${d.name}”: ${d.rows.length} rows`)}catch(err){toast(`Could not fetch that address (${err.message||'blocked'}). The site may not allow it, or this page's network rules block it: download the CSV and import the file instead.`)}}
+/* image library */
+const IMGS={};let imgReady=false;
+function blobToDataURL(b){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>rej(fr.error);fr.readAsDataURL(b)})}
+function imgSize(url){return new Promise(res=>{const im=new Image();im.onload=()=>res([im.naturalWidth,im.naturalHeight]);im.onerror=()=>res([0,0]);im.src=url})}
+function pushImages(){const m={};Object.values(IMGS).forEach(r=>m[r.name]={href:r.href,w:r.w,h:r.h});RW.setImages(m)}
+async function loadImages(){try{const all=await idbTx('readonly',st=>st.getAll(),'images')||[];for(const r of all){if(!r||!r.name||!r.data)continue;const href=await blobToDataURL(new Blob([r.data],{type:r.type}));IMGS[r.name]={...r,href,data:undefined}}}catch(e){}imgReady=true;pushImages();draw()}
+async function addImageBlob(name,blob,meta={}){name=String(name).split(/[\\/]/).pop().replace(/[<>"'&]/g,'').slice(0,120)||'image';if(!/^image\//.test(blob.type))throw new Error('not an image file');if(blob.size>12e6)throw new Error('over 12 MB');
+ const href=await blobToDataURL(blob),[w,h]=await imgSize(href),rec={name,type:blob.type,w,h,credit:meta.credit||'',url:meta.url||'',added:Date.now()};const buf=await blob.arrayBuffer();await idbTx('readwrite',st=>st.put({...rec,data:buf}),'images');IMGS[name]={...rec,href};pushImages();return rec}
+async function addImageFiles(files){let n=0;for(const f of files){try{await addImageBlob(f.name,f);n++}catch(err){toast(`${f.name}: ${err.message}`)}}if(n){toast(`Added ${n} image${n>1?'s':''} to the library`);draw();renderData()}}
+async function delImage(name){try{await idbTx('readwrite',st=>st.delete(name),'images')}catch(e){}delete IMGS[name];pushImages();draw();renderData()}
+/* after each build: fetch URL images once, import library icons named pack:name, render ink treatments */
+const triedURL=new Set(),triedLib=new Set(),doneVar=new Set();let abT=0;const abQ={urls:new Set(),libs:[],vars:[]};
+function afterBuild(rep){rep.missing.forEach(m=>{if(typeof m==='object'&&m.lib){const k=m.lib.join(':');if(!triedLib.has(k)){triedLib.add(k);abQ.libs.push(m.lib)}}else if(/^https:\/\//i.test(m)&&!triedURL.has(m)){triedURL.add(m);abQ.urls.add(m)}});
+ rep.req.forEach(q=>{if(!doneVar.has(q.key)){doneVar.add(q.key);abQ.vars.push(q)}});if(abQ.urls.size||abQ.libs.length||abQ.vars.length){clearTimeout(abT);abT=setTimeout(runAfter,30)}}
+async function runAfter(){let changed=false;const urls=[...abQ.urls],libs=abQ.libs.splice(0),vars=abQ.vars.splice(0);abQ.urls.clear();
+ for(const u of urls){try{const r=await fetch(u,{mode:'cors'});if(!r.ok)throw new Error('HTTP '+r.status);const b=await r.blob();await addImageBlob(u,b,{url:u});changed=true}catch(err){toast(`Could not load ${u.slice(0,60)}: ${err.message||'blocked'}. Download it and add it to the image library.`)}}
+ for(const [pk,nm] of libs){try{const lp=await loadLib(pk),P=lp&&lp.icons[nm];if(!P){toast(`No icon “${nm}” in that library`);continue}const label=nm.replace(/-/g,' '),src={pack:pk,name:nm,license:lp.license,credit:lp.credit||''};
+   if(lp.kind==='ph')addIcon({label,ph:{f:P.f,r:P.r,b:P.b,du:[P.du[0],P.du[1]]},src},[]);else if(lp.kind==='tb'){const t={s:P.s};['f','fs','f0'].forEach(q=>{if(P[q])t[q]=P[q]});addIcon({label,tb:t,src},[])}else{const {icon,notes}=parseIconSVG(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${lp.w} ${lp.w}">${P}</svg>`,label);icon.src=src;addIcon(icon,[])}changed=true}catch(err){toast(`Could not load icon ${pk}:${nm}`)}}
+ for(const q of vars){try{const r=IMGS[q.name];if(!r)continue;const url=await duotone(r.href,q);RW.addVariant(q.key,url);changed=true}catch(e){}}
+ if(changed){draw();if($('#pane-data')&&!$('#pane-data').hidden)renderData();renderInspector()}}
+/* duotone: the image's lightness drives a ramp between the style's inks, as a halftone plate printed in a spot colour */
+function duotone(href,q){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const sc=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*sc));c.height=Math.max(1,Math.round(im.naturalHeight*sc));const g=c.getContext('2d');g.drawImage(im,0,0,c.width,c.height);const D=g.getImageData(0,0,c.width,c.height),A=D.data,hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),I=hx(q.ink),P=hx(q.paper),M=hx(q.accent||q.ink);
+  for(let i=0;i<A.length;i+=4){const l=(.2126*A[i]+.7152*A[i+1]+.0722*A[i+2])/255;let o;if(q.treat==='plates'){o=l<.5?I.map((v,k)=>v+(M[k]-v)*l*2):M.map((v,k)=>v+(P[k]-v)*(l-.5)*2)}else o=I.map((v,k)=>v+(P[k]-v)*l);A[i]=o[0];A[i+1]=o[1];A[i+2]=o[2]}g.putImageData(D,0,0);res(c.toDataURL('image/png'))};im.onerror=rej;im.src=href})}
+/* the Data pane */
+function renderData(){const P=$('#datapane');if(!P)return;const D=doc.data||[];const imgs=Object.values(IMGS).sort((a,b)=>a.name.localeCompare(b.name));
+ P.innerHTML=`<div class="dsec"><h3>Data sources</h3><p class="hint">Tables of rows for a <b>Data merge</b>: one counter, card or hex per row. Column headers are field names; a header starting with <b>@</b> holds images or icons (file names, icon names, <code>game:castle</code>, or https addresses). Text fields can use <code>{Column}</code>.</p>
+  ${D.length?D.map(d=>`<div class="drow"><div><b>${esc(d.name)}</b><small>${d.rows.length} rows · ${d.cols.length} columns${d.src&&d.src.url?' · linked':''}</small></div><div class="dacts"><button class="btn sm" data-dact="edit" data-did="${d.id}">Edit</button>${d.src&&d.src.url?`<button class="btn sm" data-dact="refetch" data-did="${d.id}">Refresh</button>`:''}<button class="btn sm" data-dact="csv" data-did="${d.id}">CSV</button><button class="ib" data-dact="del" data-did="${d.id}" title="Delete source" aria-label="Delete ${esc(d.name)}">${ico('trash')}</button></div></div>`).join(''):'<p class="hint">No data yet.</p>'}
+  <div class="acts"><button class="btn sm" data-dact="import">Import CSV…</button><button class="btn sm" data-dact="paste">Paste</button><button class="btn sm" data-dact="url">From URL…</button><button class="btn sm" data-dact="blank">Blank table</button><button class="btn sm" data-dact="sample">Sample data</button></div>
+  <div class="dpaste" hidden><textarea id="d-paste" placeholder="Paste CSV or tab-separated rows (from a spreadsheet), header row first"></textarea><input id="d-pname" placeholder="Name" value="Pasted data"><button class="btn sm" data-dact="pasteadd">Add</button></div>
+  <div class="durl" hidden><input id="d-url" placeholder="https://… (a CSV address, e.g. a published Google Sheet: File → Share → Publish to web → CSV)"><button class="btn sm" data-dact="urladd">Fetch</button></div></div>
+ <div class="dsec"><h3>Image library</h3><p class="hint">Saved in this browser and inside saved project files. Rows match images by file name; any folder path in the data is ignored.</p>
+  <div class="acts"><button class="btn sm" data-dact="imgadd">Add images…</button></div>
+  <div class="igrid">${imgs.map(r=>`<figure title="${esc(r.name)}"><img src="${esc(r.href)}" alt=""><figcaption>${esc(r.name)}<small>${r.w}×${r.h}px</small></figcaption><input data-icredit="${esc(r.name)}" placeholder="Credit / licence" value="${esc(r.credit||'')}"><button class="ib" data-dact="imgdel" data-iname="${esc(r.name)}" aria-label="Delete ${esc(r.name)}">${ico('trash')}</button></figure>`).join('')||(imgReady?'<p class="hint">No images yet.</p>':'<p class="hint">Loading…</p>')}</div></div>`}
+function sampleData(quiet){const oob=parseCSV(`id,parent,type,echelon,att,def,mov,batt,bdef,side,@art,qty,hex
+12,II,infantry,XX,4,4,6,2,2,accent,,2,0412
+7,III,armor,XX,8,5,8,4,3,accent,,1,0513
+3,7,mech,III,6,6,8,3,3,accent,,1,0612
+101,XXX,artillery,III,3,2,4,1,1,accent,,1,
+45,LIII,infantry,XX,5,5,4,2,3,2,,2,0907
+2 Gd,4,armor,XX,9,6,8,5,3,2,,1,1006
+Lowe,,hq,XXX,0,1,6,,,accent,,1,0311
+Disrupted,,,,,,,,,ink,skull,6,`);
+ const map=parseCSV(`hex,terrain,n,ne,se,s,sw,nw,roads,rails,settlement,name,@icon
+0101,clear,,,,,,,,,,,
+0102,forest,,,river,,,,,,,,
+0103,forest,,,,,,,n,,,,
+0201,hills,,,,,,,,,,,
+0202,clear,,,river,,,,"nw,se",,town,Krasny,
+0203,clear,,,,,,,,ne,,,
+0301,mountain,,,,,,,,,,,
+0302,clear,,,,river,,,"nw,s",,,,
+0303,city,,,,,,,n,sw,city,Orsha,
+0401,marsh,,,,,,,,,,,
+0402,water,,,,,,,,,,,
+0403,clear,,,,,,,,,,,game:castle`);
+ const cards=parseCSV(`name,cost,text,@art,qty
+Ambush,2,Attack before the enemy moves.,sword,3
+Forced march,1,One unit moves twice this turn.,star,2
+Supply drop,3,Remove one Out of Supply marker.,coin,2
+Rally,1,Flip a reduced unit to full strength.,crown,1`);
+ addSource('Order of battle',oob,null,true);addSource('Map hexes',map,null,true);addSource('Cards',cards,null,true);if(!quiet)toast('Added sample data: Order of battle, Map hexes, Cards')}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-dact]');if(!b||!b.closest('#datapane,#m-grid'))return;const a=b.dataset.dact,d=(doc.data||[]).find(x=>x.id===b.dataset.did);
+ if(a==='import')$('#f-data').click();else if(a==='paste'){const q=$('#datapane .dpaste');q.hidden=!q.hidden;if(!q.hidden)$('#d-paste').focus()}else if(a==='url'){const q=$('#datapane .durl');q.hidden=!q.hidden;if(!q.hidden)$('#d-url').focus()}
+ else if(a==='pasteadd'){try{addSource($('#d-pname').value||'Pasted data',parseCSV($('#d-paste').value))}catch(err){toast('Could not read that: '+err.message)}}
+ else if(a==='urladd'){const u=$('#d-url').value.trim();if(!/^https:\/\//i.test(u))return toast('Use an https:// address');const dd=addSource(u.split('/').pop().slice(0,40)||'Linked data',{cols:['loading'],rows:[]},{kind:'url',url:u});await fetchSource(dd)}
+ else if(a==='blank')addSource('Table '+((doc.data||[]).length+1),{cols:['id','name','value'],rows:[['1','',''],['2','','']]});
+ else if(a==='sample')sampleData();else if(a==='refetch'&&d)fetchSource(d);
+ else if(a==='csv'&&d){const data=csvOut(d);if(DL){try{await DL.save({filename:slug(d.name)+'.csv',data});toast('CSV saved')}catch(err){toast('Save cancelled')}}else{(navigator.clipboard?navigator.clipboard.writeText(data):Promise.reject()).then(()=>toast('CSV copied to the clipboard'),()=>toast('Could not copy'))}}
+ else if(a==='del'&&d){if(b.dataset.arm!=='1'){b.dataset.arm='1';b.classList.add('arm');toast('Click again to delete this data source');setTimeout(()=>{b.dataset.arm='';b.classList.remove('arm')},2500);return}before();doc.data=doc.data.filter(x=>x!==d);saveSoon();draw();renderData();renderInspector()}
+ else if(a==='edit'&&d)openGrid(d);else if(a==='imgadd')$('#f-img').click();else if(a==='imgdel')delImage(b.dataset.iname);
+ else if(a==='gadd-r'||a==='gadd-c'||a==='gdel-r'||a==='gdel-c'||a==='gsave'||a==='gcancel')gridAct(a,b)});
+document.addEventListener('change',async e=>{const t=e.target;if(t.id==='f-data'){const f=t.files[0];t.value='';if(!f)return;try{addSource(f.name.replace(/\.[^.]+$/,''),parseCSV(await f.text()),{kind:'file',file:f.name})}catch(err){toast(`${f.name}: ${err.message}`)}}
+ else if(t.id==='f-img'){const fs=[...t.files];t.value='';if(fs.length)await addImageFiles(fs)}
+ else if(t.dataset&&t.dataset.icredit){const r=IMGS[t.dataset.icredit];if(r){r.credit=t.value.slice(0,200);try{const cur=await idbTx('readonly',st=>st.get(r.name),'images');if(cur)await idbTx('readwrite',st=>st.put({...cur,credit:r.credit}),'images')}catch(err){}}}});
+/* grid editor */
+let gridD=null,gridW=null;
+function openGrid(d){gridD=d;gridW={cols:[...d.cols],rows:d.rows.map(r=>[...r]),name:d.name};renderGrid();$('#m-grid').hidden=false}
+function readGrid(){const G=$('#m-grid');if(!G||!gridW)return;G.querySelectorAll('[data-gc]').forEach(i=>{gridW.cols[+i.dataset.gc]=i.value});G.querySelectorAll('[data-gr]').forEach(i=>{gridW.rows[+i.dataset.gr][+i.dataset.gi]=i.value});const n=$('#g-name');if(n)gridW.name=n.value}
+function renderGrid(){const W=gridW,lim=400;$('#grid-body').innerHTML=`<div class="ghead"><input id="g-name" value="${esc(W.name)}" aria-label="Source name"><span class="hint">${W.rows.length} rows${W.rows.length>lim?` (showing ${lim})`:''}</span></div>
+ <div class="gwrap"><table class="dgrid"><thead><tr><th></th>${W.cols.map((c,i)=>`<th><input data-gc="${i}" value="${esc(c)}" aria-label="Column ${i+1} name"><button class="ib" data-dact="gdel-c" data-gi="${i}" title="Delete column" aria-label="Delete column ${esc(c)}">×</button></th>`).join('')}<th><button class="btn sm" data-dact="gadd-c">+ Column</button></th></tr></thead>
+ <tbody>${W.rows.slice(0,lim).map((r,ri)=>`<tr><td><button class="ib" data-dact="gdel-r" data-gr2="${ri}" title="Delete row" aria-label="Delete row ${ri+1}">×</button></td>${W.cols.map((_,ci)=>`<td><input data-gr="${ri}" data-gi="${ci}" value="${esc(r[ci]??'')}"></td>`).join('')}<td></td></tr>`).join('')}</tbody></table></div>
+ <div class="acts gfoot"><button class="btn sm" data-dact="gadd-r">+ Row</button><span style="flex:1"></span><button class="btn sm" data-dact="gcancel">Cancel</button><button class="btn primary sm" data-dact="gsave">Save</button></div>`}
+function gridAct(a,b){readGrid();const W=gridW;if(!W)return;if(a==='gadd-r')W.rows.push(W.cols.map(()=>''));else if(a==='gadd-c'){W.cols.push('col'+(W.cols.length+1));W.rows.forEach(r=>r.push(''))}else if(a==='gdel-r')W.rows.splice(+b.dataset.gr2,1);else if(a==='gdel-c'){const i=+b.dataset.gi;W.cols.splice(i,1);W.rows.forEach(r=>r.splice(i,1))}
+ else if(a==='gsave'){before();gridD.cols=W.cols.map((c,i)=>String(c).trim()||'col'+(i+1));gridD.rows=W.rows.map(r=>gridD.cols.map((_,i)=>r[i]??''));gridD.name=W.name||gridD.name;gridD.v=(gridD.v||0)+1;saveSoon();$('#m-grid').hidden=true;gridD=gridW=null;draw();renderData();renderInspector();return}else if(a==='gcancel'){$('#m-grid').hidden=true;gridD=gridW=null;return}renderGrid()}
+/* merge inspector: the template's own fields, links from fields to columns, and a report */
+function mergeInspector(el){const p=el.p,t=T[p.tpl]||T.counter,d=(doc.data||[]).find(x=>x.id===p.source),cols=d?d.cols:[],tp={...t.def,...(p.tp||{})},bind=p.bind||{};let h='';
+ if(p.layout!=='table'){h+=formSections(t.f.filter(f=>f[0]!=='tone'||true),tp,'tp','tp-'+p.tpl+'-',{show:t.show,title:'Template: '+t.name});
+  const F=t.f.filter(f=>f[0]!=='#');h+=sec('mbind','Link fields to columns',d?`<p class="hint" style="margin:0 0 6px">A linked field takes its value from that column in every row. Text fields can also use <code>{Column}</code>, e.g. <code>{att}-{def}-{mov}</code>.</p>`+F.map(f=>`<div class="f"><label>${esc(f[1])}</label><div class="ctl"><select data-src="tb" data-k="${f[0]}"><option value="">—</option>${cols.map(c=>`<option value="${esc(c)}"${bind[f[0]]===c?' selected':''}>${esc(c)}</option>`).join('')}</select></div></div>`).join(''):'<p class="hint">Choose a data source first.</p>')}
+ const r=built(el).b.report||{missing:[],used:[],warn:[]},miss=[...new Set(r.missing.map(m=>typeof m==='object'?m.name:m))],ppi=u=>{if(!u.pw||!u.ph)return 0;const sx=u.w/u.pw,sy=u.h/u.ph,s=u.fit==='cover'||u.fit==='stretch'?Math.min(sx,sy):Math.max(sx,sy);return 25.4/s},low=[...new Map(r.used.map(u=>[u.name,ppi(u)]).filter(([,v])=>v&&v<300)).entries()];
+ h+=sec('mrep','Merge report',`<p class="hint" style="margin:0 0 6px">${d?`${d.rows.length} rows in “${esc(d.name)}”.`:'No data source.'}</p>${miss.length?`<p class="warn">Missing images or icons (${miss.length}): ${miss.slice(0,12).map(esc).join(', ')}${miss.length>12?'…':''}. Add them to the image library, or check the names.</p>`:''}${low.length?`<p class="warn">Below 300 ppi at print size: ${low.slice(0,8).map(([n,v])=>`${esc(n)} (${Math.round(v)} ppi)`).join(', ')}.</p>`:''}${r.warn.length?`<p class="warn">${[...new Set(r.warn)].slice(0,10).map(esc).join('<br>')}</p>`:''}${!miss.length&&!low.length&&!r.warn.length&&d?'<p class="ok">No problems found.</p>':''}${d?`<div class="acts"><button class="btn sm" data-act="medit">Edit data</button></div>`:''}`);
+ return h}
+/* ---------- Vision check ----------
+   See the sheet as other readers do, then list what fails them.
+   Colour: Machado, Oliveira & Fernandes (2009) matrices, severity 1, in linear RGB (SVG filters work in linearRGB).
+   Eyesight and distance: a 20/X eye resolves about 30 × 20/X cycles per degree. The blur is a Gaussian low-pass with its
+   1/e point at that cut-off (the model Legge et al. 1985 used for blurred text), minus what a 20/20 eye already loses,
+   converted to mm on the sheet at that distance. With it, a Snellen-threshold letter lands near the ~1.5 cycles per
+   letter where letter recognition fails (Kwon & Legge), which is also where the forge's blur test calibrates.
+   Size: a 20/X reader resolves a capital X/20 × 5 arcmin tall; spot-reading needs ~1.3× that (Whittaker & Lovie-Kitchin 1993). */
+const VSN={c:'normal',a:20,d:400};
+const visMat=k=>{if(k==='mono')return'.2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 0 0 0 1 0';const M=RW.vision.CVD[k[0]];return M.map(r=>r.join(' ')+' 0 0').join(' ')+' 0 0 0 1 0'};
+const visSigDeg=X=>X/(600*Math.PI*Math.SQRT2),visSigmaMM=(X,d)=>{const s=Math.sqrt(Math.max(0,visSigDeg(X)**2-visSigDeg(20)**2));return d*Math.tan(s*Math.PI/180)};
+const capNeed=(X,d)=>d*Math.tan(5/60*Math.PI/180)*X/20*1.3;
+function applyVision(){const g=$('#vis'),on=VSN.c!=='normal'||VSN.a>20;$('#t-vis').setAttribute('aria-pressed',on||!$('#vispop').hidden?'true':'false');
+ if(!on){g.removeAttribute('filter');$('#visdefs').innerHTML='';return}
+ const sg=visSigmaMM(VSN.a,VSN.d);$('#visdefs').innerHTML=`<filter id="visf" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="linearRGB">${VSN.c!=='normal'?`<feColorMatrix type="matrix" values="${visMat(VSN.c)}"/>`:''}${sg>0?`<feGaussianBlur stdDeviation="${sg.toFixed(3)}"/>`:''}</filter>`;g.setAttribute('filter','url(#visf)')}
+function visSeg(id,key,num){$(id).addEventListener('click',ev=>{const b=ev.target.closest('button[data-v]');if(!b)return;$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));VSN[key]=num?+b.dataset.v:b.dataset.v;applyVision();if($('#vis-rep').dataset.done)visCheck()})}
+visSeg('#vis-c','c');visSeg('#vis-a','a',1);visSeg('#vis-d','d',1);
+$('#t-vis').addEventListener('click',()=>{const p=$('#vispop');p.hidden=!p.hidden;$('#t-vis').setAttribute('aria-expanded',String(!p.hidden));applyVision()});
+$('#vis-off').addEventListener('click',()=>{VSN.c='normal';VSN.a=20;['#vis-c','#vis-a'].forEach(id=>$(id).querySelectorAll('button').forEach((x,i)=>x.setAttribute('aria-pressed',i?'false':'true')));applyVision()});
+$('#vis-check').addEventListener('click',()=>visCheck());
+const hexOk=c=>/^#[0-9a-f]{6}$/i.test(c||'');
+const rgbHex=(r,g,b)=>'#'+[r,g,b].map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+function visRaster(svg,w,h,K){return new Promise(ok=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(w*K));c.height=Math.max(1,Math.ceil(h*K));const g=c.getContext('2d');g.drawImage(im,0,0,c.width,c.height);try{ok(g.getImageData(0,0,c.width,c.height))}catch(e){ok(null)}URL.revokeObjectURL(im.src)};im.onerror=()=>ok(null);im.src=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))})}
+async function visCheck(){const rep=$('#vis-rep');rep.innerHTML='<p>Checking…</p>';const K=8,out=[],host=document.createElement('div');host.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden';document.body.appendChild(host);
+ const leaves=[];const walk=(list)=>list.forEach(e=>{if(e.hidden)return;if(e.type==='group')walk(e.children);else leaves.push(e)});walk(doc.els);
+ const Xs=VSN.a>20?VSN.a:40,need=Math.ceil(capNeed(Xs,VSN.d)*10)/10;
+ for(const el of leaves){const st={...RW.STYLE_DEF,...eff(el)};const c=built(el),b=c.b;const vb=`${b.x-1} ${b.y-1} ${b.w+2} ${b.h+2}`;
+  host.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${b.w+2}" height="${b.h+2}"><defs>${c.defs}</defs>${b.body}</svg>`;const sv=host.firstChild;const T=[...sv.querySelectorAll('text[data-cap]:not([data-deco])')];if(!T.length)continue;
+  const boxes=T.map(t=>{const r=t.getBBox(),m=sv.getCTM().inverse().multiply(t.getCTM()),p=(x,y)=>({x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f}),q=[p(r.x,r.y),p(r.x+r.width,r.y+r.height)];return{t,x0:Math.min(q[0].x,q[1].x),x1:Math.max(q[0].x,q[1].x),y0:Math.min(q[0].y,q[1].y),y1:Math.max(q[0].y,q[1].y)}});
+  const img=await visRaster(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${b.w+2}mm" height="${b.h+2}mm"><defs>${c.defs}</defs>${b.body.replace(/<text[\s\S]*?<\/text>/g,'')}</svg>`,b.w+2,b.h+2,K);if(!img)continue;
+  const P=hexOk(st.paper)?st.paper:'#ffffff',pr=parseInt(P.slice(1,3),16),pg=parseInt(P.slice(3,5),16),pb=parseInt(P.slice(5,7),16);
+  for(const q of boxes){const t=q.t,s=t.textContent.trim();if(!s)continue;const fill=t.getAttribute('fill'),col=hexOk(fill)?fill:hexOk(t.getAttribute('stroke'))?t.getAttribute('stroke'):null;if(!col)continue;
+   const X0=Math.max(0,Math.floor((q.x0-b.x+1)*K)),X1=Math.min(img.width-1,Math.ceil((q.x1-b.x+1)*K)),Y0=Math.max(0,Math.floor((q.y0-b.y+1)*K)),Y1=Math.min(img.height-1,Math.ceil((q.y1-b.y+1)*K));if(X1<=X0||Y1<=Y0)continue;
+   const cnt=new Map();for(let y=Y0;y<=Y1;y+=2)for(let x=X0;x<=X1;x+=2){const i=(y*img.width+x)*4,a=img.data[i+3]/255,r=img.data[i]*a+pr*(1-a),g=img.data[i+1]*a+pg*(1-a),bl=img.data[i+2]*a+pb*(1-a),k=(r>>4)+','+(g>>4)+','+(bl>>4);const v=cnt.get(k)||[0,0,0,0];v[0]++;v[1]+=r;v[2]+=g;v[3]+=bl;cnt.set(k,v)}
+   let mv=null;cnt.forEach(v=>{if(!mv||v[0]>mv[0])mv=v});if(!mv)continue;const bg=rgbHex(mv[1]/mv[0],mv[2]/mv[0],mv[3]/mv[0]);
+   const cap=+t.getAttribute('data-cap'),wt=+t.getAttribute('font-weight')||400,nd=RW.vision.needFor(cap,wt),v=RW.vision.crViews(col,bg),cvd=Math.min(v[1],v[2],v[3]);
+   const probs=[];if(v[0]<nd)probs.push(`contrast ${v[0].toFixed(1)}:1, needs ${nd}:1`);else if(cvd<Math.min(nd,3))probs.push(`drops to ${cvd.toFixed(1)}:1 for ${['','protan','deutan','tritan'][v.indexOf(cvd)]} readers`);
+   if(Math.round(cap*10)/10<need)probs.push(`${cap.toFixed(1)} mm capitals; 20/${Xs} at ${VSN.d/10} cm needs ${need.toFixed(1)} mm`);
+   out.push({el,s,cap,v,bg,col,probs})}}
+ host.remove();
+ const bad=out.filter(o=>o.probs.length),byEl=new Map();bad.forEach(o=>{if(!byEl.has(o.el.id))byEl.set(o.el.id,[]);byEl.get(o.el.id).push(o)});
+ const minCap=out.length?Math.min(...out.map(o=>o.cap)):0,lim=minCap?Math.floor(20*minCap/(VSN.d*Math.tan(5/60*Math.PI/180)*1.3)):0;
+ let h=`<p>${out.length} labels and numbers checked on ${leaves.length} elements. Size target: a 20/${Xs} reader at ${VSN.d/10} cm, which needs capitals of ${need.toFixed(1)} mm${VSN.a>20?'':' (20/40 is the usual line between typical and impaired sight)'}. Smallest text is ${minCap.toFixed(1)} mm, readable to about 20/${lim} at that distance.</p>`;
+ h+=bad.length?`<h4>${byEl.size} element${byEl.size>1?'s':''} with text that fails</h4>`+[...byEl.values()].map(L=>{const o=L[0],ex=L.slice(0,3).map(x=>`“${esc(x.s.slice(0,18))}”`).join(', ');return`<div class="vi" data-vid="${o.el.id}"><b>${esc(o.el.name||o.el.type)}</b><span>${L.length}</span><small>${ex}: ${esc(o.probs.join('; '))}</small></div>`}).join(''):`<p class="ok">Every label and number passes for this reader.</p>`;
+ h+=visPalette();rep.innerHTML=h;rep.dataset.done='1';
+ rep.querySelectorAll('[data-vid]').forEach(d=>d.onclick=()=>{select([d.dataset.vid])})}
+/* the six palette colours as small marks (a 4 mm swatch at 40 cm): Szafir (2017) noticeable-difference model for point marks */
+function visPalette(){const st={...RW.STYLE_DEF,...doc.theme},P=[1,2,3,4,5,6].map(i=>st['a'+i]).filter(hexOk);if(P.length<2)return'';const V=RW.vision,D=Math.max(.25,2*Math.atan(2/400)*180/Math.PI),nd=[.5/(.0937-.0085/D),.5/(.0775-.0121/D),.5/(.0611-.0096/D)];
+ const simC=(c,k)=>{if(!k)return c;const n=parseInt(c.slice(1),16),l=[n>>16&255,n>>8&255,n&255].map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4}),M=V.CVD[k],o=M.map(r=>r[0]*l[0]+r[1]*l[1]+r[2]*l[2]);return rgbHex(...o.map(x=>{x=Math.max(0,Math.min(1,x));return(x<=.0031308?x*12.92:1.055*x**(1/2.4)-.055)*255}))};
+ const dist=(a,b)=>{const A=V.toLab(a),B=V.toLab(b);return Math.hypot((A[0]-B[0])/nd[0],(A[1]-B[1])/nd[1],(A[2]-B[2])/nd[2])};const pairs=[];
+ [['','typical'],['p','protan'],['d','deutan'],['t','tritan']].forEach(([k,nm])=>{for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){if(P[i].toLowerCase()===P[j].toLowerCase())continue;const d=dist(simC(P[i],k),simC(P[j],k));if(d<2)pairs.push({i,j,nm,d})}});
+ pairs.sort((a,b)=>a.d-b.d);const sw=c=>`<span class="sw" style="background:${c}"></span>`;
+ return`<h4>Palette colours as small marks</h4>`+(pairs.length?`<p>${pairs.length} pair${pairs.length>1?'s':''} of palette colours sit under two noticeable differences apart for some readers, so a 4 mm mark in one could be taken for the other. Where colour carries meaning (player colours, tones, premiums), print a word, number or symbol with it as well.</p>`+pairs.slice(0,6).map(p=>`<p>${sw(P[p.i])}${sw(P[p.j])} a${p.i+1} and a${p.j+1} — ${p.nm} (${p.d.toFixed(1)})</p>`).join(''):`<p class="ok">All six palette colours stay apart for typical, protan, deutan and tritan readers.</p>`)}
+loadImages();
+refreshAll();requestAnimationFrame(()=>fit());
+window.__forge={setExRun:o=>{EXRUN={...EXRUN,...o}},fmtOf,foldLines,openLibrary,openKeys,addPage,draw,switchProject,cur:()=>curId,doc:()=>doc,coreBox,aabb,tidy,select,add,sceneSVG,symbolSheet,toPDF,toPNG,align,group,ungroup,undo,redo,fit,V};
+})();

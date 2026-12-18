@@ -1,0 +1,31 @@
+# Fonts UI: upload font files, pick per-role faces, add a Google family, check measurement + no errors.
+from playwright.sync_api import sync_playwright
+F='/mnt/skills/examples/canvas-design/canvas-fonts/'
+with sync_playwright() as p:
+    b=p.chromium.launch(proxy={'server':__import__('os').environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']); ctx=b.new_context(viewport={'width':1440,'height':1000})
+    pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(1500)
+    pg.click('[data-tab=style]'); pg.wait_for_timeout(300)
+    pg.set_input_files('#f-font',[F+'NothingYouCouldDo-Regular.ttf',F+'InstrumentSerif-Italic.ttf',F+'InstrumentSerif-Regular.ttf',F+'WorkSans-Bold.ttf',F+'WorkSans-BoldItalic.ttf',F+'WorkSans-Regular.ttf'])
+    pg.wait_for_timeout(1500)
+    print('custom',pg.evaluate("()=>[...document.querySelectorAll('.frow span')].map(s=>s.textContent+' '+s.nextElementSibling.textContent)"))
+    pg.fill('#th-titleFont','Nothing You Could Do'); pg.dispatch_event('#th-titleFont','change'); pg.wait_for_timeout(1200)
+    pg.fill('#th-labelFont','Work Sans'); pg.dispatch_event('#th-labelFont','change'); pg.wait_for_timeout(1200)
+    print('label weights',pg.evaluate("()=>[...document.querySelectorAll('#th-labelWeight option')].map(o=>o.textContent)"))
+    pg.select_option('#th-labelStyle','italic'); pg.wait_for_timeout(1000)
+    pg.fill('#th-bodyFont','Instrument Serif'); pg.dispatch_event('#th-bodyFont','change'); pg.wait_for_timeout(800)
+    pg.select_option('#th-bodyStyle','italic'); pg.wait_for_timeout(1000)
+    print('MET',pg.evaluate("()=>Object.keys(window.RW.MET).filter(k=>/Nothing|Work|Instrument/.test(k))"))
+    print('src', pg.evaluate("()=>[...document.querySelectorAll('.fsrc')].map(e=>e.textContent)"))
+    pg.fill('#g-add','Lora'); pg.click('[data-sa=gadd]'); pg.wait_for_timeout(3000)
+    print('google list', pg.evaluate("()=>JSON.parse(localStorage.getItem('rwforge-gfonts')||'[]')"))
+    pg.fill('#g-add','Definitely Not A Font Xyz'); pg.click('[data-sa=gadd]'); pg.wait_for_timeout(5000)
+    print('toast', pg.evaluate("()=>(document.querySelector('.toast')||{}).textContent"))
+    pg.click('#z-fit'); pg.wait_for_timeout(1500)
+    pg.screenshot(path='/tmp/d11.png')
+    pg.evaluate("()=>{const p=document.querySelector('#pane-style');p.scrollTop=document.querySelector('[data-sec=\"st-Labels\"]').offsetTop-60}"); pg.wait_for_timeout(300)
+    pg.screenshot(path='/tmp/d11b.png',clip={'x':0,'y':50,'width':260,'height':950})
+    # reload: fonts persist from IndexedDB
+    pg.reload(); pg.wait_for_timeout(3000)
+    print('after reload MET',pg.evaluate("()=>Object.keys(window.RW.MET).filter(k=>/Nothing|Work|Instrument/.test(k)).length"), pg.evaluate("()=>window.__forge.doc().theme.labelFont"))
+    print('errs',errs); b.close()

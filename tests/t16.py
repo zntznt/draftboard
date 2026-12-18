@@ -1,0 +1,17 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b=p.chromium.launch(proxy={'server':__import__('os').environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']); ctx=b.new_context(viewport={'width':1440,'height':900}); ctx.route('https://fonts.googleapis.com/**',lambda r:r.abort())
+    pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(900)
+    pg.evaluate("()=>{}")
+    pg.click('#b-proj'); pg.click('[data-pf=new]'); pg.fill('#np-name','Riso test'); pg.check('input[name=np-style][value=s3]',force=True); pg.click('#np-go'); pg.wait_for_timeout(500)
+    pg.screenshot(path='/tmp/r1.png')
+    ids=pg.evaluate("()=>window.__forge.doc().els.map(e=>e.id+':'+e.type)"); print(ids[:4])
+    pg.evaluate("()=>window.__forge.select([window.__forge.doc().els.find(e=>e.name==='Health').id])"); pg.wait_for_timeout(200)
+    print('head',pg.input_value('.ihead input'))
+    pg.select_option('#p-tone','3'); pg.wait_for_timeout(200)
+    pg.screenshot(path='/tmp/r2.png')
+    pg.keyboard.press('Escape'); pg.evaluate("()=>document.activeElement.blur()"); pg.keyboard.press('Escape')
+    pg.keyboard.press('Control+k'); pg.fill('#cmd-in','specimen'); pg.keyboard.press('Enter'); pg.wait_for_timeout(400)
+    pg.keyboard.press('Shift+2'); pg.wait_for_timeout(300); pg.screenshot(path='/tmp/r3.png')
+    print('errs',errs); b.close()

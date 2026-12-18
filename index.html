@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roll and write asset forge</title>
+<meta name="claude:search" content="A canvas editor for building the graphic parts of print-and-play roll-and-write game sheets: write-in boxes, number tracks, checkbox banks, number pyramids, radial dials, square and hex grids, node maps, scoring ladders, score summaries, die faces and nets, card frames, icons, arrows, label tabs and text. Keep one project per game, each with its own game style system (fonts, palette, line, cell shape, badges, tabs) chosen from thirteen starting styles, place and arrange parts on an artboard with layers, snapping, alignment, grouping and undo, and export layered SVG, PDF, PNG, ZIP bundles or symbol sheets for Illustrator and InDesign. Works like a Figma-style component editor for game sheet assets.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Archivo:wght@400;500;600;700;800&family=Barlow+Condensed:wght@500;700;800&family=Oswald:wght@500;700&family=Roboto+Slab:wght@500;700&family=Space+Grotesk:wght@500;700&family=Bebas+Neue&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="8" height="8" rx="1.5"/><rect x="13.5" y="2.5" width="8" height="8" rx="4"/><rect x="2.5" y="13.5" width="8" height="8" rx="1.5"/><path d="M13.5 17.5h8M17.5 13.5v8"/></svg><span>Asset forge</span></div>
+  <button class="proj" id="b-proj" title="Projects (one per game)"><span id="proj-name">Project</span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  <div class="grp">
+    <button class="ib" id="b-undo" title="Undo (⌘Z)" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button>
+    <button class="ib" id="b-redo" title="Redo (⇧⌘Z)" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/></svg></button>
+  </div>
+  <div class="grp seg" id="tools">
+    <button class="ib" data-tool="select" aria-pressed="true" title="Select (V)" aria-label="Select tool"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z"/></svg></button>
+    <button class="ib" data-tool="hand" aria-pressed="false" title="Hand (H, or hold Space)" aria-label="Hand tool"><svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 013 0V11m0-6.5a1.5 1.5 0 013 0V11m0-5a1.5 1.5 0 013 0v7.5c0 4-2.5 7-6.5 7S5.5 18 4.5 15.5l-1-2.5a1.5 1.5 0 012.6-1.4L8 13"/></svg></button>
+  </div>
+  <button class="search" id="b-cmd"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><span>Search actions, elements, presets…</span><kbd>⌘K</kbd></button>
+  <div class="grp right">
+    
+    <button class="btn pri" id="b-export">Export</button>
+  </div>
+</header>
+
+<main class="app">
+  <aside class="left">
+    <div class="tabs" role="tablist"><button role="tab" data-tab="insert" aria-selected="true">Insert</button><button role="tab" data-tab="layers" aria-selected="false">Layers <span id="lcount"></span></button><button role="tab" data-tab="style" aria-selected="false">Style</button><button role="tab" data-tab="data" aria-selected="false">Data</button></div>
+    <div class="pane" id="pane-insert"><input class="filter" id="ins-filter" placeholder="Filter elements" spellcheck="false"><div id="insert"></div></div>
+    <div class="pane" id="pane-layers" hidden><div id="layers"></div></div>
+    <div class="pane" id="pane-style" hidden><div id="stylepane"></div></div>
+    <div class="pane" id="pane-data" hidden><div id="datapane"></div></div>
+  </aside>
+
+  <section class="stage">
+    <canvas class="ruler h" id="rh"></canvas><canvas class="ruler v" id="rv"></canvas><div class="corner"></div>
+    <div class="view" id="view">
+      <svg id="scene" xmlns="http://www.w3.org/2000/svg"><defs id="defs"></defs><defs id="visdefs"></defs><g id="world"><g id="vis"><rect id="board" fill="#fff"/><g id="xboards"></g><g id="ptex" pointer-events="none"></g><g id="els"></g></g><g id="pguides" pointer-events="none"></g><g id="ovl"></g></g><rect id="marq" fill="rgba(13,153,255,.08)" stroke="#0d99ff" stroke-width="1" visibility="hidden"/></svg>
+    </div>
+    <div class="dock">
+      <button class="ib" id="z-out" title="Zoom out (−)" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button class="zl" id="z-pct" title="Zoom to 100% (⇧0)">100%</button>
+      <button class="ib" id="z-in" title="Zoom in (+)" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+      <button class="ib" id="z-fit" title="Zoom to fit (⇧1)" aria-label="Zoom to fit"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <span class="sep"></span>
+      <button class="tg" id="t-snap" aria-pressed="true" title="Snap to objects and grid">Snap</button>
+      <button class="tg" id="t-grid" aria-pressed="true" title="Show 5 mm grid">Grid</button>
+      <button class="tg" id="t-vis" aria-pressed="false" aria-expanded="false" title="See the sheet through other eyes: colour-vision types, weaker eyesight, distance">Vision</button>
+      <span class="sep"></span><span class="coords" id="coords">0, 0 mm</span>
+    </div>
+    <div class="vispop" id="vispop" hidden>
+      <div class="vrow"><span class="vl">Colour</span><div class="seg" id="vis-c"><button data-v="normal" aria-pressed="true">Typical</button><button data-v="protan" title="Protan: red cones missing (about 1 in 100 men)">Protan</button><button data-v="deutan" title="Deutan: green cones missing or shifted (about 6 in 100 men; the commonest)">Deutan</button><button data-v="tritan" title="Tritan: blue cones (rare)">Tritan</button><button data-v="mono" title="Greyscale: a black-and-white photocopy, or no colour vision">Grey</button></div></div>
+      <div class="vrow"><span class="vl">Eyesight</span><div class="seg" id="vis-a"><button data-v="20" aria-pressed="true">20/20</button><button data-v="40" title="20/40 (6/12): the line most driving tests require; beyond it is mild impairment">20/40</button><button data-v="70" title="20/70 (6/21): moderate visual impairment">20/70</button><button data-v="200" title="20/200 (6/60): severe impairment">20/200</button></div></div>
+      <div class="vrow"><span class="vl">Distance</span><div class="seg" id="vis-d"><button data-v="400" aria-pressed="true" title="Your own sheet, held or on the table in front of you">40 cm</button><button data-v="750" title="Reading a neighbour's sheet or the middle of the table">75 cm</button><button data-v="1200" title="A shared board read from across the table">1.2 m</button></div></div>
+      <div class="vfoot"><button class="btn" id="vis-check">Check this sheet</button><button class="lnk" id="vis-off">Back to normal view</button></div>
+      <div class="vrep" id="vis-rep"></div>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </section>
+
+  <aside class="right" id="inspector"></aside>
+</main>
+
+<div class="modal" id="m-cmd" hidden><div class="sheet cmd"><input id="cmd-in" placeholder="Type a command or element name…" spellcheck="false" autocomplete="off"><div id="cmd-list" role="listbox"></div><div class="cmdfoot"><span>↑↓ navigate</span><span>↵ run</span><span>esc close</span></div></div></div>
+<div class="modal" id="m-export" hidden><div class="sheet"><div id="export-body"></div></div></div>
+<div class="modal" id="m-file" hidden><div class="sheet"><div id="file-body"></div></div></div>
+<div class="modal" id="m-new" hidden><div class="sheet wide"><div id="new-body"></div></div></div>
+<div class="modal" id="m-grid" hidden><div class="sheet wide"><div id="grid-body"></div></div></div>
+<div class="modal" id="m-lib" hidden><div class="sheet wide"><div id="lib-body"></div></div></div>
+<div class="modal" id="m-keys" hidden><div class="sheet"><div id="keys-body"></div></div></div>
+<div class="pop" id="pop" hidden></div>
+<input type="file" id="f-data" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden>
+<input type="file" id="f-img" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" multiple hidden>
+<input type="file" id="f-open" accept=".json,application/json" hidden>
+<input type="file" id="f-style" accept=".json,application/json" hidden>
+<input type="file" id="f-font" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" multiple hidden>
+<input type="file" id="f-icon" accept=".svg,image/svg+xml" multiple hidden>
+
+<script src="icons/core.js"></script>
+<script src="engine.js"></script>
+<script src="ext/sashiko.js"></script>
+<script src="ext/kumiko.js"></script>
+<script src="ext/girih.js"></script>
+<script src="ext/iznik.js"></script>
+<script src="ext/wycinanki.js"></script>
+<script src="ext/blockprint.js"></script>
+<script src="ext/stripweave.js"></script>
+<script src="ext/tocapu.js"></script>
+<script src="ext/fret.js"></script>
+<script src="ext/werkstatte.js"></script>
+<script src="ext/constructivist.js"></script>
+<script src="ext/wargame.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>

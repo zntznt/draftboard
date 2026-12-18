@@ -1,0 +1,23 @@
+#!/bin/bash
+# Full regression: engine sweep, editor flows, exports, mobile, precision audit, numeral centring, galleries.
+cd /tmp
+node /home/claude/rw-forge-tests/eng.js | tail -1
+for t in t7 t8 t15 t16 t22 t23 d7 d10 d11 d12 d13 d14 d15 d16 d17 d18; do echo "== $t"; timeout 400 python3 /home/claude/rw-forge-tests/$t.py 2>&1 | grep -E "errs|mobile|Error|after|stack|bad|added|overlaps|icons|credits|element|reload|tiles|CID|pix |dun |sheets|banner placed|pdf |zip|after 2|after reload" ; done
+cd /home/claude/rw-forge
+timeout 900 python3 /home/claude/rw-forge-tests/audit.py | head -12
+timeout 300 python3 /home/claude/rw-forge-tests/center.py
+python3 /home/claude/rw-forge-tests/d19_delete.py; node /home/claude/rw-forge-tests/deadfield.js | tail -1
+timeout 400 python3 /home/claude/rw-forge-tests/d20_newfonts.py 2>&1 | grep -E "CID|errs|toasts"
+python3 /home/claude/rw-forge-tests/d21_impose.py
+python3 /home/claude/rw-forge-tests/d22_sizes.py
+python3 /home/claude/rw-forge-tests/d23_presets.py
+python3 /home/claude/rw-forge-tests/d24_inherit.py
+python3 /home/claude/rw-forge-tests/d25_sync.py
+python3 /home/claude/rw-forge-tests/d26_vision.py
+python3 /home/claude/rw-forge-tests/d27_merge.py
+python3 /home/claude/rw-forge-tests/d28_blur.py
+python3 /home/claude/rw-forge-tests/d29_mark.py
+python3 /home/claude/rw-forge-tests/d30_icons.py
+node /home/claude/rw-forge-tests/d31_cats.js
+python3 /home/claude/rw-forge-tests/d32_die.py
+node /home/claude/rw-forge-tests/d33_track.js

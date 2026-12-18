@@ -73,6 +73,19 @@ with sync_playwright() as p:
     if any(x[0] == 'bleed' for x in m['abut']): fails.append(f"abutting counters wrongly need bleed {m['abut']}")
     if any(x[0] == 'bleed' for x in m['hand']): fails.append(f"hand-cut counters wrongly need bleed {m['hand']}")
     seen['merged sheet'] = [[x[0], x[1]] for x in m['spaced']]
+    # 7. previewed fix: preview clears the finding, Cancel restores, Apply is one undo step
+    pv = pg.evaluate("""async()=>{const F=window.__forge,d=F.doc();F.add('counter',{dieColor:'magenta',bleed:0});const e=d.els[d.els.length-1];await F.runChecks();
+      const has=()=>(F.findings().get(e.id)||[]).some(x=>x.check==='bleed');const r={before:has()};
+      await F.previewFix(e.id,'bleed');r.prevInset=e.p.bleed;r.during=has();document.getElementById('vis-print').innerHTML='';
+      F.cancelFix();await F.runChecks();const e2=F.doc().els.find(x=>x.id===e.id);r.cancelInset=e2.p.bleed;r.afterCancel=(F.findings().get(e.id)||[]).some(x=>x.check==='bleed');
+      const h0=F.history().past.length;await F.previewFix(e.id,'bleed');F.applyFix();r.steps=F.history().past.length-h0;r.applied=F.doc().els.find(x=>x.id===e.id).p.bleed;
+      return r}""")
+    if not pv['before']: fails.append('preview test: printer-cut counter without bleed had no bleed finding')
+    if pv['during'] or pv['prevInset'] != 3.2: fails.append(f'preview did not apply and clear: {pv}')
+    if pv['cancelInset'] != 0 or not pv['afterCancel']: fails.append(f'cancel did not restore: {pv}')
+    if pv['steps'] != 1 or pv['applied'] != 3.2: fails.append(f'apply was not one undo step: {pv}')
+    pg.keyboard.press('Control+z'); pg.wait_for_timeout(300)
+    if pg.evaluate("()=>{const d=window.__forge.doc();return d.els[d.els.length-1].p.bleed}") != 0: fails.append('undo did not take the fix back')
     if errs: fails.append('page errors: ' + str(errs[:3]))
     b.close()
 srv.shutdown()

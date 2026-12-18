@@ -292,3 +292,7 @@ kbd{font:500 11.5px "Geist Mono",ui-monospace,monospace;border:1px solid var(--l
 .vrep .gtag{display:inline-block;font-size:10.5px;font-weight:700;padding:0 5px;border-radius:4px;background:#d92d20;color:#fff;margin-right:2px}
 .vrep .vi small i{font-style:normal;color:var(--ink)}
 #ovl .chkb{pointer-events:all;cursor:pointer}
+.vrep .fixb{margin-left:4px;font:inherit;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.vrep .fixb:hover{border-color:var(--ink)}
+.vrep .fixbar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 10px;margin:6px 0 10px;border-radius:8px;background:light-dark(#fff4e5,#3a2a12);font-size:12.5px}
+.vrep .fixbar span{display:flex;gap:6px;margin-left:auto}

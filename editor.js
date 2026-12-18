@@ -1138,7 +1138,7 @@ async function visCheck(){const rep=$('#vis-rep');rep.innerHTML='<p>Checking…<
  let h=`<p>${out.length} labels and numbers checked on ${leaves.length} elements. Size target: a 20/${Xs} reader at ${VSN.d/10} cm, which needs capitals of ${need.toFixed(1)} mm${VSN.a>20?'':' (20/40 is the usual line between typical and impaired sight)'}. Smallest text is ${minCap.toFixed(1)} mm, readable to about 20/${lim} at that distance.</p>`;
  h+=bad.length?`<h4>${byEl.size} element${byEl.size>1?'s':''} with text that fails</h4>`+[...byEl.values()].map(L=>{const o=L[0],ex=L.slice(0,3).map(x=>`“${esc(x.s.slice(0,18))}”`).join(', ');return`<div class="vi" data-vid="${o.el.id}"><b>${esc(o.el.name||o.el.type)}</b><span>${L.length}</span><small>${ex}: ${esc(o.probs.join('; '))}</small></div>`}).join(''):`<p class="ok">Every label and number passes for this reader.</p>`;
  h+=`<div id="vis-print">${printReport()}</div>`+visPalette();rep.innerHTML=h;rep.dataset.done='1';
- rep.onclick=e=>{const d=e.target.closest('[data-vid]');if(d)select([d.dataset.vid])}}
+ rep.onclick=e=>{const fb=e.target.closest('[data-fix]');if(fb){previewFix(fb.dataset.fid,fb.dataset.fix);return}const fg=e.target.closest('[data-fixgo]');if(fg){fg.dataset.fixgo==='apply'?applyFix():cancelFix();return}const d=e.target.closest('[data-vid]');if(d)select([d.dataset.vid])}}
 
 /* ---------------- checks (checks.js): print-and-play findings per element, cached per build, run shortly after edits ---------------- */
 const CHK=new WeakMap(),chkCtx=document.createElement('canvas').getContext('2d');let chkT=0,chkRun=0,FIND=new Map();
@@ -1168,12 +1168,24 @@ function scheduleChecks(){clearTimeout(chkT);chkT=setTimeout(runChecks,700)}
 async function runChecks(){const my=++chkRun;try{await document.fonts.ready}catch(e){}const out=new Map();
  for(const [el,top] of leafList(doc.els)){if(my!==chkRun)return;let f=[];try{f=await checkEl(el)}catch(e){}if(f.length){if(!out.has(top.id))out.set(top.id,[]);out.get(top.id).push(...f.map(x=>({...x,el})))}await new Promise(r=>setTimeout(r,0))}
  if(my!==chkRun)return;FIND=out;drawOverlay();if(!$('#vispop').hidden&&$('#vis-rep').dataset.done)$('#vis-print').innerHTML=printReport()}
+/* fixes that are mechanical and safe to apply without guessing intent; the rest stay advice. A preview applies the change and
+   rechecks; Apply keeps it as one undo step, Cancel restores the snapshot taken before it. */
+const FIXES={
+ bleed:{label:'set bleed to 3.2 mm',patch:e=>e.type==='merge'?{tp:{...(e.p.tp||{}),bleed:3.2}}:{bleed:3.2}}};
+/* not here on purpose: card text already sits 5 mm or more inside the cut whatever the frame inset, so a safe-zone finding means
+   overflowing text, which only shortening fixes; pencil, tick-box and collision fixes depend on intent the checks can't see */
+let PREVIEW=null;
+async function previewFix(id,check){if(PREVIEW)cancelFix(true);const e=byId(id),fx=FIXES[check];if(!e||!fx)return;PREVIEW={id,check,snap:state(),label:fx.label};Object.assign(e.p,fx.patch(e));draw();await runChecks()}
+function cancelFix(quiet){if(!PREVIEW)return;restore(PREVIEW.snap);PREVIEW=null;draw();if(!quiet)runChecks()}
+function applyFix(){if(!PREVIEW)return;H.past.push(PREVIEW.snap);if(H.past.length>150)H.past.shift();H.future=[];H.key=null;undoUI();toast('Fix applied');PREVIEW=null;saveSoon();if($('#vis-print'))$('#vis-print').innerHTML=printReport()}
 const gatesFor=list=>{const ids=new Set(list.map(e=>e.id));return[...FIND.entries()].filter(([id])=>ids.has(id)).flatMap(([,f])=>f.filter(x=>x.gate))};
 const cap1=t=>t.charAt(0).toUpperCase()+t.slice(1);
 function findingLine(x){return`${esc(cap1(x.msg))}. ${esc(cap1(x.model))} needs ${esc(x.condition)}. <i>${esc(cap1(x.fix))}.</i>`}
+function previewBar(){if(!PREVIEW)return'';const e=byId(PREVIEW.id),left=[...FIND.values()].flat().some(x=>x.el&&x.el.id===PREVIEW.id&&x.check===PREVIEW.check);
+ return`<div class="fixbar"><div><b>Previewing on ${esc(e?e.name||e.type:'')}:</b> ${esc(PREVIEW.label)}. ${left?'This does not clear the finding yet.':'This clears the finding.'}</div><span><button type="button" class="btn sm" data-fixgo="apply">Apply</button><button type="button" class="btn sm ghost" data-fixgo="cancel">Cancel</button></span></div>`}
 function printReport(){/* overflow is listed with readability above, so it is badged on the canvas but not repeated here */const rows=[...FIND.entries()].map(([id,f])=>[byId(id),f.filter(x=>x.check!=='overflow')]).filter(([e,f])=>e&&f.length);const g=rows.reduce((n,[,f])=>n+f.filter(x=>x.gate).length,0),bd=rows.reduce((n,[,f])=>n+f.filter(x=>!x.gate).length,0);
- if(!rows.length)return`<h4>Print and play</h4><p class="ok">Nothing to report: lines print, pencil marks show, text clears the cut and the drawing.</p>`;
- return`<h4>Print and play</h4><p>${g?`${g} problem${g>1?'s':''} that won\u2019t show on screen but will in print (export asks before going on)`:'No print failures'}${bd?`; ${bd} thing${bd>1?'s':''} to look at`:''}.</p>`+rows.sort((a,b)=>b[1].filter(x=>x.gate).length-a[1].filter(x=>x.gate).length).map(([e,f])=>`<div class="vi${f.some(x=>x.gate)?' gate':''}" data-vid="${e.id}"><b>${esc(e.name||e.type)}</b><span>${f.length}</span>${f.map(x=>`<small>${x.gate?'<span class="gtag">Print</span> ':''}${findingLine(x)}</small>`).join('')}</div>`).join('')}
+ if(!rows.length)return`<h4>Print and play</h4>${previewBar()}<p class="ok">Nothing to report: lines print, pencil marks show, text clears the cut and the drawing.</p>`;
+ return`<h4>Print and play</h4>${previewBar()}<p>${g?`${g} problem${g>1?'s':''} that won\u2019t show on screen but will in print (export asks before going on)`:'No print failures'}${bd?`; ${bd} thing${bd>1?'s':''} to look at`:''}.</p>`+rows.sort((a,b)=>b[1].filter(x=>x.gate).length-a[1].filter(x=>x.gate).length).map(([e,f])=>`<div class="vi${f.some(x=>x.gate)?' gate':''}" data-vid="${e.id}"><b>${esc(e.name||e.type)}</b><span>${f.length}</span>${f.map(x=>`<small>${x.gate?'<span class="gtag">Print</span> ':''}${findingLine(x)}${FIXES[x.check]&&!PREVIEW?` <button type="button" class="fixb" data-fix="${x.check}" data-fid="${x.el.id}">Preview: ${esc(FIXES[x.check].label)}</button>`:''}</small>`).join('')}</div>`).join('')}
 /* the six palette colours as small marks (a 4 mm swatch at 40 cm): Szafir (2017) noticeable-difference model for point marks */
 function visPalette(){const st={...RW.STYLE_DEF,...doc.theme},P=[1,2,3,4,5,6].map(i=>st['a'+i]).filter(hexOk);if(P.length<2)return'';const V=RW.vision,D=Math.max(.25,2*Math.atan(2/400)*180/Math.PI),nd=[.5/(.0937-.0085/D),.5/(.0775-.0121/D),.5/(.0611-.0096/D)];
  const simC=(c,k)=>{if(!k)return c;const n=parseInt(c.slice(1),16),l=[n>>16&255,n>>8&255,n&255].map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4}),M=V.CVD[k],o=M.map(r=>r[0]*l[0]+r[1]*l[1]+r[2]*l[2]);return rgbHex(...o.map(x=>{x=Math.max(0,Math.min(1,x));return(x<=.0031308?x*12.92:1.055*x**(1/2.4)-.055)*255}))};
@@ -1183,5 +1195,5 @@ function visPalette(){const st={...RW.STYLE_DEF,...doc.theme},P=[1,2,3,4,5,6].ma
  return`<h4>Palette colours as small marks</h4>`+(pairs.length?`<p>${pairs.length} pair${pairs.length>1?'s':''} of palette colours sit under two noticeable differences apart for some readers, so a 4 mm mark in one could be taken for the other. Where colour carries meaning (player colours, tones, premiums), print a word, number or symbol with it as well.</p>`+pairs.slice(0,6).map(p=>`<p>${sw(P[p.i])}${sw(P[p.j])} a${p.i+1} and a${p.j+1} — ${p.nm} (${p.d.toFixed(1)})</p>`).join(''):`<p class="ok">All six palette colours stay apart for typical, protan, deutan and tritan readers.</p>`)}
 loadImages();
 refreshAll();requestAnimationFrame(()=>fit());
-window.__forge={checkEl,runChecks,findings:()=>FIND,ensureFonts,setExRun:o=>{EXRUN={...EXRUN,...o}},fmtOf,foldLines,openLibrary,openKeys,addPage,draw,switchProject,cur:()=>curId,doc:()=>doc,coreBox,aabb,tidy,select,add,sceneSVG,symbolSheet,toPDF,toPNG,bundledFont,ORIGINAL_TTF,PDF_FONTS,loadJS,align,group,ungroup,undo,redo,fit,V};
+window.__forge={checkEl,runChecks,previewFix,applyFix,cancelFix,preview:()=>PREVIEW,history:()=>H,findings:()=>FIND,ensureFonts,setExRun:o=>{EXRUN={...EXRUN,...o}},fmtOf,foldLines,openLibrary,openKeys,addPage,draw,switchProject,cur:()=>curId,doc:()=>doc,coreBox,aabb,tidy,select,add,sceneSVG,symbolSheet,toPDF,toPNG,bundledFont,ORIGINAL_TTF,PDF_FONTS,loadJS,align,group,ungroup,undo,redo,fit,V};
 })();

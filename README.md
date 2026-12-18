@@ -13,7 +13,7 @@ It is a static site: open `index.html` from any web server. Everything runs in y
 - `index.html`, `app.css`, `editor.js`: the editor
 - `engine.js`: the surface engine (also runs headless in Node, which the tests use)
 - `ext/`: pattern modules used by some styles
-- `fonts/`: bundled fonts (Latin subsets, see `THIRD_PARTY.md`)
+- `fonts/`: bundled fonts for exports (Latin subsets, or original files where the licence reserves the name; see `THIRD_PARTY.md`)
 - `icons/`: bundled icon sets
 - `vendor/`: jsPDF, svg2pdf.js and JSZip, kept here so Draftboard works offline
 - `tests/`: the regression and readability suite (see `tests/README.md`)

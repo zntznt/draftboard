@@ -21,3 +21,4 @@ python3 /home/claude/rw-forge-tests/d30_icons.py
 node /home/claude/rw-forge-tests/d31_cats.js
 python3 /home/claude/rw-forge-tests/d32_die.py
 node /home/claude/rw-forge-tests/d33_track.js
+timeout 300 python3 /home/claude/rw-forge-tests/d34_origfonts.py

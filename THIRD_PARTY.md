@@ -20,7 +20,7 @@ Everything bundled with Draftboard, with its licence. Licence texts are in `lice
 
 ## Fonts
 
-All fonts come from Google Fonts (github.com/google/fonts) and are bundled as Latin subsets for PDF embedding. A subset is a Modified Version under the SIL Open Font License.
+Fonts are bundled so exports (PDF, PNG) can embed them. Families without a Reserved Font Name ship as Latin subsets in `fonts/*.js`; a subset is a Modified Version under the SIL Open Font License, which the OFL allows when no name is reserved. Families with a Reserved Font Name ship as the original, unmodified `.ttf` files (see below). Embedding a font, whole or subset, inside an exported PDF is permitted by the OFL and does not change the licence of your document (OFL FAQ 1.12, 1.13).
 
 | Family | Licence | Designer | Reserved Font Name | Licence text |
 |---|---|---|---|---|
@@ -69,8 +69,22 @@ All fonts come from Google Fonts (github.com/google/fonts) and are bundled as La
 | Young Serif | OFL | Bastien Sozeau | — | `licenses/fonts/Young_Serif.txt` |
 | Zen Kaku Gothic New | OFL | Yoshimichi Ohira | — | `licenses/fonts/Zen_Kaku_Gothic_New.txt` |
 
-### Open issue: Reserved Font Names
+### Reserved Font Names
 
-Under the OFL, a Modified Version may not use a Reserved Font Name without the copyright holder's permission. These 11 families declare one, and Draftboard currently ships them as subsets under their original names: Alfa Slab One, IBM Plex Mono, IBM Plex Serif, Josefin Sans, Limelight, Pirata One, Press Start 2P, Righteous, Rye, Stardos Stencil, Uncial Antiqua.
+Under the OFL, a Modified Version may not use a Reserved Font Name without the copyright holder's permission. These 11 families declare one, so Draftboard ships them as the original font files, byte for byte, under their original names in `fonts/*.ttf`:
 
-Before public release, each needs one of: ship the original, unmodified font file; rename the subset so it no longer uses the Reserved Font Name; or get permission from the copyright holder.
+| Family | Weights | Source |
+|---|---|---|
+| Alfa Slab One | 400 | github.com/google/fonts, `ofl/alfaslabone` |
+| IBM Plex Mono | 400, 500, 600, 700 | github.com/google/fonts, `ofl/ibmplexmono` |
+| IBM Plex Serif | 400, 500, 600, 700 | github.com/google/fonts, `ofl/ibmplexserif` |
+| Josefin Sans | 400, 600, 700 | github.com/ThomasJockin/JosefinSansFont-master, `fonts/ttf` (the designer's static cuts; Google Fonts ships only the variable font, and there is no static Medium) |
+| Limelight | 400 | github.com/google/fonts, `ofl/limelight` |
+| Pirata One | 400 | github.com/google/fonts, `ofl/pirataone` |
+| Press Start 2P | 400 | github.com/google/fonts, `ofl/pressstart2p` |
+| Righteous | 400 | github.com/google/fonts, `ofl/righteous` |
+| Rye | 400 | github.com/google/fonts, `ofl/rye` |
+| Stardos Stencil | 400, 700 | github.com/google/fonts, `ofl/stardosstencil` |
+| Uncial Antiqua | 400 | github.com/google/fonts, `ofl/uncialantiqua` |
+
+`tests/d34_origfonts.py` checks that the editor loads each of these unchanged.

@@ -82,7 +82,7 @@ X.style({name:'Wiener Werkstätte',
  blurb:'Vienna 1903: checkerboard frames, cells marked with a corner square, rows of checks, faint square-grid paper.',
  style:{ink:'#141414',paper:'#ffffff',accent:'#8c6d2c',accent2:'#7a2420',a1:'#8c6d2c',a2:'#7a2420',a3:'#141414',a4:'#5c5c5c',a5:'#2e4034',a6:'#b8b2a4',
   font:'Josefin Sans',weight:600,fontStyle:'normal',labelFont:'Josefin Sans',labelWeight:700,labelStyle:'normal',labelCase:'upper',labelTracking:0.14,
-  titleFont:'Josefin Sans',titleWeight:500,titleStyle:'normal',titleCase:'upper',titleTracking:0.16,bodyFont:'Josefin Sans',bodyWeight:400,bodyStyle:'normal',textMode:'live',
+  titleFont:'Josefin Sans',titleWeight:600,titleStyle:'normal',titleCase:'upper',titleTracking:0.16,bodyFont:'Josefin Sans',bodyWeight:400,bodyStyle:'normal',textMode:'live',
   cellSkin:'gridsquare',frameSkin:'checkerband',numStyle:'plain',panelTitle:'rules',divider:'checkrow',page:'squaregrid',
   stroke:0.5,outer:1.4,radius:0,border:'single',dgap:0.7,cellShape:'square',fill:'paper',tint:12,texture:'none',texScale:1.2,
   badge:'square',badgeFill:'ink',tab:'plain',container:'frame',iconStyle:'filled',shadow:'none',sx:0.7,sy:0.7,wobble:0}});

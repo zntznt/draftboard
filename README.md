@@ -4,6 +4,8 @@ A browser tool for making game surfaces for tabletop prototypes: roll-and-write 
 
 It makes templates for testing and prototyping, not finished art. Final art happens in other tools.
 
+For playtests, Export → Playtest print lays the sheets out on A4 or US Letter at 100% (copies per page, tiles for anything bigger, cut guides), stamps each page with a draft version and a 50 mm scale bar, and can print the same pages in two to four styles under blind letters with a feedback page and a separate key.
+
 ## Running it
 
 It is a static site: open `index.html` from any web server. Everything runs in your browser. Draftboard has no server, stores nothing online and never uploads your files.
@@ -11,6 +13,7 @@ It is a static site: open `index.html` from any web server. Everything runs in y
 ## Layout
 
 - `index.html`, `app.css`, `editor.js`: the editor
+- `checks.js`: print-and-play checks; `playtest.js`: playtest print layout
 - `engine.js`: the surface engine (also runs headless in Node, which the tests use)
 - `ext/`: pattern modules used by some styles
 - `fonts/`: bundled fonts for exports (Latin subsets, or original files where the licence reserves the name; see `THIRD_PARTY.md`)

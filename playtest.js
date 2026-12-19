@@ -1,0 +1,162 @@
+/* Playtest print: the artboard (or every sheet, or what's on the canvas) laid out on A4 or US Letter at 100%, for printing at home.
+   - Margins of 1/4 in: most desktop printers cannot print closer to the edge than that (OnlineLabels; Oracle print guidelines),
+     though some Epson models reach 3-5 mm.
+   - Copies per page, abutting so one cut serves two pieces; cut guides run into the margin for scissors or a trimmer.
+   - Anything larger than the page is tiled with a 10 mm overlap, alignment crosses and a cut line on each tile.
+   - A footer on every page: a 50 mm scale bar to check the print came out at Actual size, and (optionally) the draft stamp:
+     version, date (ISO, never the browser's locale), project and, when comparing styles, a blind letter.
+   - Compare: the same pages in 2-4 styles under shuffled letters A-D, a feedback page, and a separate key file for the designer
+     (Tohidi et al. 2006: testers criticise more freely when shown alternatives).
+   - Duplex test pages and a low-ink variant (white paper, no textures, light tints) whose saving is measured, not claimed.
+   The editor hands in what this needs (window.DBPlaytest(api)); nothing here reaches into the editor otherwise. */
+window.DBPlaytest=function(api){
+const {sceneSVG,allSheets,toPDF,visRaster,saveSoon,slug,r2,RW,KEY,loadJS,EX,aabb}=api,D=api.doc;
+/* a full footer (two lines) needs 11 mm of free paper inside the margin; the one-line footer needs 5 mm */
+const PT_FOOT1=5;
+const PT_PAPER={letter:{w:215.9,h:279.4,name:'US Letter'},a4:{w:210,h:297,name:'A4'}},PT_M=6.35,PT_FOOT=11,PT_OV=10;
+const PT_LETTERS='ABCD';
+/* countries that use US Letter (most of the Americas and the Philippines); everyone else A4. A starting guess only. */
+const PT_LETTER_REGIONS=new Set(['US','CA','MX','PH','CL','CO','VE','PR','GT','CR','PA','DO','SV','NI','HN','BO']);
+let PT={paper:PT_LETTER_REGIONS.has(((navigator.language||'').split('-')[1]||'').toUpperCase())?'letter':'a4',copies:'fit',stamp:true,compare:[],duplex:false,lowInk:false};
+try{Object.assign(PT,JSON.parse(localStorage.getItem(KEY+'-pt')||'{}'))}catch(e){}
+const ptSave=()=>{try{localStorage.setItem(KEY+'-pt',JSON.stringify(PT))}catch(e){}};
+const ptDate=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`};
+const ptEsc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+/* what gets printed: each sheet, or the artboard, or everything on the canvas */
+function ptUnits(){const SH=allSheets(),list=D().els.filter(e=>!e.hidden);
+ /* the drawn content of a sheet, relative to it, so a page-sized sheet can keep its stamp clear of the design */
+ const inside=q=>{const L=list.map(aabb).filter(a=>a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y);if(!L.length)return null;const x0=Math.min(...L.map(a=>a.x)),y0=Math.min(...L.map(a=>a.y)),x1=Math.max(...L.map(a=>a.x+a.w)),y1=Math.max(...L.map(a=>a.y+a.h));return{x:x0-q.x,y:y0-q.y,w:x1-x0,h:y1-y0}};
+ if(SH.length)return SH.map(q=>({name:q.name,content:inside(q),...sceneSVG(list,{sheet:q,guides:EX.guides,pdf:true,paper:true})}));
+ return[{name:D().name,content:null,...sceneSVG(list,{margin:0,guides:EX.guides,pdf:true,paper:true})}]}
+const ptWhat=()=>{const n=allSheets().length;return n>1?`${n} sheets`:n?'the artboard':'everything on the canvas'};
+function ptPlan(){const paper=PT_PAPER[PT.paper],U=ptUnits();let pg=0,tl=0,pgs=0;U.forEach(u=>{const L=ptLayout(u.W,u.H,paper,PT.copies);if(L.page)pgs++;else if(L.tile)tl+=L.pages;else pg++});
+ return[pgs?`${pgs} as full page${pgs>1?'s':''}`:'',pg?`${pg} page${pg>1?'s':''} with copies laid out`:'',tl?`${tl} tile${tl>1?'s':''} (larger than the paper)`:''].filter(Boolean).join(', ')}
+
+/* layout of one unit (W x H mm) on a paper: copies that fit, or tiles */
+function ptLayout(W,H,paper,copies){let best=null;
+ /* a sheet that already is this paper size prints as the page itself */
+ for(const land of [false,true]){const pw=land?paper.h:paper.w,ph=land?paper.w:paper.h;if(Math.abs(W-pw)<1.5&&Math.abs(H-ph)<1.5)return{land,pw,ph,page:true,n:1}}
+ for(const land of [false,true]){const pw=land?paper.h:paper.w,ph=land?paper.w:paper.h,aw=pw-2*PT_M,ah=ph-2*PT_M-PT_FOOT;
+  if(W<=aw+.01&&H<=ah+.01){const nx=copies==='one'?1:Math.floor((aw+.01)/W),ny=copies==='one'?1:Math.floor((ah+.01)/H),n=nx*ny;
+   if(!best||best.tile||n>best.n||(n===best.n&&!land&&best.land))best={land,pw,ph,aw,ah,nx,ny,n,tile:false}}
+  else{const cx=Math.ceil((W-PT_OV)/(aw-PT_OV)),cy=Math.ceil((H-PT_OV)/(ah-PT_OV)),pages=cx*cy;if(!best||(best.tile&&pages<best.pages))best={land,pw,ph,aw,ah,cx,cy,pages,tile:true}}}
+ return best}
+
+/* the unit's SVG as a nested viewport (clips tiles), placed at x,y */
+function ptPlace(u,x,y,vx=0,vy=0,vw=u.W,vh=u.H){const inner=u.svg.replace(/^[\s\S]*?<svg[^>]*>/,'').replace(/<\/svg>\s*$/,'');
+ return`<svg x="${r2(x)}" y="${r2(y)}" width="${r2(vw)}" height="${r2(vh)}" viewBox="${r2(vx)} ${r2(vy)} ${r2(vw)} ${r2(vh)}" overflow="hidden">${inner}</svg>`}
+
+const PT_FONT="font-family=\"Archivo\"",PT_INK='#1b1b1f',PT_GUIDE='#8a8a8a';
+/* footer: 50 mm scale bar on the right, stamp and notes line on the left */
+function ptFooter(pw,ph,o){if(o.foot==='none')return'';
+ if(o.foot==='bottom1'||o.foot==='top1'){/* one line: stamp on the left, 50 mm bar on the right, 4.5 mm tall */
+  const yb=o.foot==='top1'?PT_M+3.6:ph-PT_M-.6,x1=pw-PT_M,x0=x1-50;let s=`<g id="playtest-footer"><path d="M${r2(x0)} ${r2(yb)}H${r2(x1)}" stroke="${PT_INK}" stroke-width=".2" fill="none"/>`;
+  for(let i=0;i<=50;i+=5)s+=`<path d="M${r2(x0+i)} ${r2(yb)}V${r2(yb-(i%10?1:1.8))}" stroke="${PT_INK}" stroke-width=".2" fill="none"/>`;
+  s+=`<text x="${r2(x0-1.5)}" y="${r2(yb)}" font-size="2.1" ${PT_FONT} fill="${PT_GUIDE}" text-anchor="end">50 mm at Actual size</text>`;
+  const parts=[o.stamp?`Playtest draft v${o.v}`:'',o.stamp?o.date:'',o.stamp?o.project:'',o.letter?`Version ${o.letter}`:'',`page ${o.page} of ${o.pages}`].filter(Boolean);
+  return s+`<text x="${PT_M}" y="${r2(yb)}" font-size="2.3" ${PT_FONT} font-weight="700" fill="${PT_INK}">${ptEsc(parts.join('  \u00b7  '))}</text></g>`}
+ const y=o.foot==='top'?PT_M+1:ph-PT_M-PT_FOOT+2,x1=pw-PT_M,x0=x1-50;let s=`<g id="playtest-footer">`;
+ s+=`<path d="M${r2(x0)} ${r2(y+3)}H${r2(x1)}" stroke="${PT_INK}" stroke-width=".2" fill="none"/>`;
+ for(let i=0;i<=50;i+=5)s+=`<path d="M${r2(x0+i)} ${r2(y+3)}V${r2(y+3-(i%10?1.2:2))}" stroke="${PT_INK}" stroke-width=".2" fill="none"/>`;
+ s+=`<text x="${r2(x0)}" y="${r2(y+6.2)}" font-size="2.3" ${PT_FONT} fill="${PT_INK}">0</text><text x="${r2(x1)}" y="${r2(y+6.2)}" font-size="2.3" ${PT_FONT} fill="${PT_INK}" text-anchor="end">50 mm</text>`;
+ s+=`<text x="${r2((x0+x1)/2)}" y="${r2(y+6.2)}" font-size="2.1" ${PT_FONT} fill="${PT_GUIDE}" text-anchor="middle">print at Actual size (100%)</text>`;
+ const parts=[o.stamp?`Playtest draft v${o.v}`:'',o.stamp?o.date:'',o.stamp?o.project:'',o.letter?`Version ${o.letter}`:'',o.tile||'',`page ${o.page} of ${o.pages}`].filter(Boolean);
+ s+=`<text x="${PT_M}" y="${r2(y+1.8)}" font-size="2.5" ${PT_FONT} font-weight="700" fill="${PT_INK}">${ptEsc(parts.join('  \u00b7  '))}</text>`;
+ if(o.stamp)s+=`<text x="${PT_M}" y="${r2(y+6.4)}" font-size="2.2" ${PT_FONT} fill="${PT_INK}">Notes for the designer:</text><path d="M${r2(PT_M+28)} ${r2(y+6.6)}H${r2(x0-6)}" stroke="${PT_GUIDE}" stroke-width=".2" fill="none"/>`;
+ return s+'</g>'}
+
+/* cut guides: every unit edge continued into the margin, so a straight cut runs edge to edge */
+function ptCutGuides(xs,ys,pw,ph,top,bot){let s='<g id="playtest-cut-guides">';const L=PT_M-1.2;
+ xs.forEach(x=>{s+=`<path d="M${r2(x)} 0V${r2(L)}M${r2(x)} ${r2(bot+1.2)}V${r2(bot+1.2+L*.6)}" stroke="${PT_INK}" stroke-width=".2" fill="none"/>`});
+ ys.forEach(y=>{s+=`<path d="M0 ${r2(y)}H${r2(L)}M${r2(pw-L)} ${r2(y)}H${r2(pw)}" stroke="${PT_INK}" stroke-width=".2" fill="none"/>`});
+ return s+'</g>'}
+const ptCross=(x,y,r=3)=>`<path d="M${r2(x-r)} ${r2(y)}H${r2(x+r)}M${r2(x)} ${r2(y-r)}V${r2(y+r)}" stroke="${PT_INK}" stroke-width=".2" fill="none"/><circle cx="${r2(x)}" cy="${r2(y)}" r="${r2(r*.5)}" stroke="${PT_INK}" stroke-width=".2" fill="none"/>`;
+const ptPage=(pw,ph,body)=>({W:pw,H:ph,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${pw}mm" height="${ph}mm" viewBox="0 0 ${pw} ${ph}"><rect width="${pw}" height="${ph}" fill="#ffffff"/>${body}</svg>`});
+
+/* pages for one set of units (one style); footer fields filled in later, once the page count is known */
+function ptPagesFor(units,paper,letter){const out=[];
+ for(const u of units){const L=ptLayout(u.W,u.H,paper,PT.copies);
+  if(L.page){/* footer goes where the design leaves room: under it, else over it, else nowhere (and the export says so) */
+   const c=u.content||{x:PT_M,y:PT_M,w:L.pw-2*PT_M,h:L.ph-2*PT_M},below=(L.ph-PT_M)-(c.y+c.h),above=c.y-PT_M;
+   out.push({pw:L.pw,ph:L.ph,body:ptPlace(u,0,0),letter,copies:1,unit:u.name,foot:below>=PT_FOOT?'bottom':above>=PT_FOOT?'top':below>=PT_FOOT1?'bottom1':above>=PT_FOOT1?'top1':'none',room:{below,above}});continue}
+  if(!L.tile){const bw=L.nx*u.W,bh=L.ny*u.H,x0=(L.pw-bw)/2,y0=PT_M+(L.ah-bh)/2;let b='';
+   for(let j=0;j<L.ny;j++)for(let i=0;i<L.nx;i++)b+=ptPlace(u,x0+i*u.W,y0+j*u.H);
+   const xs=[...Array(L.nx+1)].map((_,i)=>x0+i*u.W),ys=[...Array(L.ny+1)].map((_,j)=>y0+j*u.H);
+   b+=ptCutGuides(xs,ys,L.pw,L.ph,y0,y0+bh);out.push({pw:L.pw,ph:L.ph,body:b,letter,copies:L.n,unit:u.name})}
+  else{const sx=L.aw-PT_OV,sy=L.ah-PT_OV;for(let j=0;j<L.cy;j++)for(let i=0;i<L.cx;i++){const vx=i*sx,vy=j*sy,vw=Math.min(L.aw,u.W-vx),vh=Math.min(L.ah,u.H-vy),x0=PT_M,y0=PT_M;
+    let b=ptPlace(u,x0,y0,vx,vy,vw,vh);const tag=`tile ${String.fromCharCode(65+j)}${i+1} of ${L.cy}\u00d7${L.cx}`;
+    /* this tile's right and bottom strips are covered by the next tile: a cut line where the next tile starts, crosses to align */
+    if(i<L.cx-1){const cxl=x0+sx;b+=`<path d="M${r2(cxl)} ${r2(y0)}V${r2(y0+vh)}" stroke="${PT_INK}" stroke-width=".25" stroke-dasharray="2 1.5" fill="none"/>`+ptCross(cxl,y0+6)+ptCross(cxl,y0+vh-6)}
+    if(j<L.cy-1){const cyl=y0+sy;b+=`<path d="M${r2(x0)} ${r2(cyl)}H${r2(x0+vw)}" stroke="${PT_INK}" stroke-width=".25" stroke-dasharray="2 1.5" fill="none"/>`+ptCross(x0+6,cyl)+ptCross(x0+vw-6,cyl)}
+    if(i>0)b+=ptCross(x0+6,y0+6)+ptCross(x0+6,y0+vh-6);if(j>0)b+=ptCross(x0+6,y0+6)+ptCross(x0+vw-6,y0+6);
+    out.push({pw:L.pw,ph:L.ph,body:b,letter,tile:tag,unit:u.name})}}}
+ return out}
+
+/* two pages for a duplex test: crosses on the front, the same crosses on the back mirrored for a long-edge flip, with mm scales */
+function ptDuplex(paper){const pw=paper.w,ph=paper.h,pts=[[30,40],[pw-30,40],[pw/2,ph/2],[30,ph-55],[pw-30,ph-55]];
+ const front=pts.map(([x,y])=>ptCross(x,y,5)).join('')+`<text x="${r2(pw/2)}" y="${r2(ph/2-22)}" font-size="4" ${PT_FONT} font-weight="700" fill="${PT_INK}" text-anchor="middle">Duplex test, front</text><text x="${r2(pw/2)}" y="${r2(ph/2-15)}" font-size="2.8" ${PT_FONT} fill="${PT_INK}" text-anchor="middle">Print this page and the next on one sheet, flipping on the long edge.</text><text x="${r2(pw/2)}" y="${r2(ph/2-10.5)}" font-size="2.8" ${PT_FONT} fill="${PT_INK}" text-anchor="middle">Hold it up to a light: each cross should sit on its twin. Read any offset on the back\u2019s scales.</text>`;
+ const scale=(x,y)=>{let s=ptCross(x,y,5);for(let k=-5;k<=5;k++){s+=`<path d="M${r2(x+k)} ${r2(y+7)}V${r2(y+(k%5?8:9))}M${r2(x+7)} ${r2(y+k)}H${r2(x+(k%5?8:9))}" stroke="${PT_INK}" stroke-width=".15" fill="none"/>`}return s};
+ const back=pts.map(([x,y])=>scale(pw-x,y)).join('')+`<text x="${r2(pw/2)}" y="${r2(ph/2-22)}" font-size="4" ${PT_FONT} font-weight="700" fill="${PT_INK}" text-anchor="middle">Duplex test, back</text><text x="${r2(pw/2)}" y="${r2(ph/2-15)}" font-size="2.8" ${PT_FONT} fill="${PT_INK}" text-anchor="middle">Scales are in millimetres: the offset you read is how far backs will sit from fronts.</text>`;
+ return[{pw,ph,body:front,duplex:'front'},{pw,ph,body:back,duplex:'back'}]}
+
+/* feedback page for testers: feel, then use, by blind letter */
+function ptFeedback(paper,letters,o){const pw=paper.w,ph=paper.h,x=PT_M+6,w=pw-2*x;let y=PT_M+12,s='';const T=(t,sz=3,wt=400,dy=6)=>{s+=`<text x="${r2(x)}" y="${r2(y)}" font-size="${sz}" ${PT_FONT} font-weight="${wt}" fill="${PT_INK}">${ptEsc(t)}</text>`;y+=dy};
+ const line=()=>{s+=`<path d="M${r2(x)} ${r2(y)}H${r2(x+w)}" stroke="${PT_GUIDE}" stroke-width=".2" fill="none"/>`;y+=8};
+ const choices=()=>{letters.forEach((L,i)=>{const cx=x+4+i*22;s+=`<circle cx="${r2(cx)}" cy="${r2(y-1.2)}" r="3.2" stroke="${PT_INK}" stroke-width=".3" fill="none"/><text x="${r2(cx)}" y="${r2(y)}" font-size="3" ${PT_FONT} font-weight="700" fill="${PT_INK}" text-anchor="middle">${L}</text>`});y+=9};
+ T(`Playtest feedback \u00b7 draft v${o.v} \u00b7 ${o.date}`,5,700,9);T('Several versions of the same sheet, marked '+letters.join(', ')+'. There are no right answers: tell us what you noticed.',2.9,400,11);
+ T('1. Which version felt most like this game should feel? Circle one.',3.2,700,8);choices();T('Why?',2.9,400,7);line();line();
+ T('2. Which felt least right? Circle one.',3.2,700,8);choices();T('Why?',2.9,400,7);line();line();
+ T('3. Using it. Observer: make a tick each time you see this happen, per version.',3.2,700,9);
+ const cols=['Looked for something','Misread something','Marked the wrong place','Asked what it means'],cw=(w-18)/cols.length;
+ cols.forEach((c,i)=>{s+=`<text x="${r2(x+18+i*cw+cw/2)}" y="${r2(y)}" font-size="2.6" ${PT_FONT} font-weight="700" fill="${PT_INK}" text-anchor="middle">${c}</text>`});y+=3;
+ letters.forEach(L=>{s+=`<rect x="${r2(x)}" y="${r2(y)}" width="${r2(w)}" height="14" fill="none" stroke="${PT_INK}" stroke-width=".25"/><text x="${r2(x+9)}" y="${r2(y+9)}" font-size="4" ${PT_FONT} font-weight="700" fill="${PT_INK}" text-anchor="middle">${L}</text>`;
+  cols.forEach((_,i)=>{s+=`<path d="M${r2(x+18+i*cw)} ${r2(y)}V${r2(y+14)}" stroke="${PT_INK}" stroke-width=".25" fill="none"/>`});y+=14});
+ y+=10;T('4. Anything else?',3.2,700,8);line();line();line();
+ return{pw,ph,body:s,feedback:true}}
+
+/* low ink: the same style on white paper, without textures, with light fills (the engine still picks text colours for each ground) */
+const PT_LOW=st=>({...st,paper:'#ffffff',page:'plain',texture:'none',wash:'none',crackle:'none',relief:'none',brush:'none',shadow:'none',tint:Math.min(+st.tint||14,10),container:st.container==='band'?'frame':st.container,badgeFill:['accent','ink'].includes(st.badgeFill)?'outline':st.badgeFill});
+/* run fn with the project's theme (and every element's own style) swapped, then put them back */
+async function ptWithTheme(theme,low,fn){const saved={theme:D().theme,st:new Map()},walk=L=>L.forEach(e=>{if(e.style)saved.st.set(e,e.style);if(e.children)walk(e.children)});walk(D().els);
+ try{D().theme=low?PT_LOW(theme):theme;if(low)saved.st.forEach((s,e)=>{e.style=Object.fromEntries(Object.entries(PT_LOW({...D().theme,...s})).filter(([k])=>k in s))});return await fn()}
+ finally{D().theme=saved.theme;saved.st.forEach((s,e)=>{e.style=s})}}
+/* ink coverage of a page: mean darkness of a coarse raster */
+async function ptCoverage(p){const im=await visRaster(p.svg,p.W,p.H,2);if(!im)return null;let t=0;const D=im.data;for(let i=0;i<D.length;i+=4){const a=D[i+3]/255;t+=a*(1-(.2126*D[i]+.7152*D[i+1]+.0722*D[i+2])/255)}return t/(D.length/4)}
+
+/* build the whole print: returns {main:[pages], key:[pages]|null, info} */
+async function buildPlaytest(){const paper=PT_PAPER[PT.paper]||PT_PAPER.letter,v=((D().playtest&&D().playtest.v)||0)+1,date=ptDate();
+ const names=[null,...PT.compare.filter(n=>RW.STYLES.some(s=>s.name===n))].slice(0,4),cmp=names.length>1;
+ const order=names.map((n,i)=>i);if(cmp)for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+ const sets=[],key=[];for(let li=0;li<names.length;li++){const n=names[order[li]],letter=cmp?PT_LETTERS[li]:null,theme=n?{...RW.STYLE_DEF,...RW.STYLES.find(s=>s.name===n).style}:D().theme;
+  const units=await ptWithTheme(theme,PT.lowInk,async()=>ptUnits());sets.push(...ptPagesFor(units,paper,letter));if(cmp)key.push([letter,n||curStyleName()])}
+ let pages=sets;if(cmp)pages=pages.concat([ptFeedback(paper,key.map(k=>k[0]),{v,date})]);
+ if(PT.duplex){if(pages.length%2)pages=pages.concat([{pw:paper.w,ph:paper.h,body:'',blank:true}]);pages=pages.concat(ptDuplex(paper))}
+ const N=pages.length,main=pages.map((p,i)=>ptPage(p.pw,p.ph,p.body+(p.blank?'':ptFooter(p.pw,p.ph,{stamp:PT.stamp,v,date,project:D().name,letter:p.letter,tile:p.tile,page:i+1,pages:N,foot:p.foot}))));
+ let keyPages=null;if(cmp){const pw=paper.w,ph=paper.h;let s=`<text x="${PT_M+6}" y="${PT_M+14}" font-size="5" ${PT_FONT} font-weight="700" fill="${PT_INK}">Key for playtest draft v${v} (${date})</text><text x="${PT_M+6}" y="${PT_M+22}" font-size="2.9" ${PT_FONT} fill="${PT_INK}">For the designer. Keep this away from testers until they have answered.</text>`;
+  key.forEach(([L,n],i)=>{s+=`<text x="${PT_M+6}" y="${PT_M+36+i*10}" font-size="4" ${PT_FONT} fill="${PT_INK}"><tspan font-weight="700">Version ${L}</tspan>  ${ptEsc(n)}${PT.lowInk?' (low ink)':''}</text>`});
+  keyPages=[ptPage(pw,ph,s+ptFooter(pw,ph,{stamp:PT.stamp,v,date,project:D().name,page:1,pages:1}))]}
+ return{main,key:keyPages,v,date,map:key,paper,sheets:sets.length,copies:sets[0]&&sets[0].copies,tiles:sets.filter(p=>p.tile).length,nofoot:sets.filter(p=>p.foot==='none').length}}
+const curStyleName=()=>(D().styleName||'Project style')+(D().styleEdited?' (edited)':'');
+
+async function exportPlaytest(){const r=await buildPlaytest(),base=(EX.name||slug(D().name))+`-playtest-v${r.v}`;let file,data,note='';
+ if(PT.lowInk){const full=await ptWithTheme(D().theme,false,async()=>ptPagesFor(ptUnits(),r.paper,null)),c0=full[0]&&await ptCoverage(ptPage(full[0].pw,full[0].ph,full[0].body)),c1=await ptCoverage(r.main[0]);
+  if(c0&&c1!=null)note=` Low ink: about ${Math.max(0,Math.round(100*(1-c1/c0)))}% less ink on page 1 (measured).`}
+ const pdf=await toPDF(r.main);
+ if(r.key){await loadJS('vendor/jszip.min.js');const z=new window.JSZip();z.file(base+'.pdf',pdf);z.file(base+'-key.pdf',await toPDF(r.key));data=await z.generateAsync({type:'blob'});file=base+'.zip'}else{data=pdf;file=base+'.pdf'}
+ D().playtest={v:r.v,log:[...((D().playtest&&D().playtest.log)||[]),{v:r.v,date:r.date,paper:PT.paper,lowInk:PT.lowInk,versions:r.map.length?Object.fromEntries(r.map):null}].slice(-50)};saveSoon();
+ return{file,data,note:`${r.main.length} page${r.main.length>1?'s':''} on ${r.paper.name}${r.tiles?`, ${r.tiles} tile${r.tiles>1?'s':''}`:''}${r.copies>1?`, ${r.copies} copies a page`:''}.${r.nofoot?` ${r.nofoot} page${r.nofoot>1?'s fill':' fills'} the paper, so ${r.nofoot>1?'they have':'it has'} no stamp or scale bar.`:''}${note}${r.key?' The key is a separate file.':''}`,r}}
+
+function playtestOptions(){const styles=RW.STYLES.map(s=>s.name).filter(n=>n!==D().styleName),v=((D().playtest&&D().playtest.v)||0)+1;
+ const chk=(id,on,t,s)=>`<label style="display:flex;gap:6px;align-items:flex-start"><input type="checkbox" id="${id}"${on?' checked':''}><span><b>${t}</b><br><small style="color:var(--mut)">${s}</small></span></label>`;
+ return`<div class="row2" style="grid-template-columns:1fr 1fr;align-items:end"><div><div class="lbl">Paper</div><div class="ctl"><select id="pt-paper"><option value="letter"${PT.paper==='letter'?' selected':''}>US Letter (8.5 \u00d7 11 in)</option><option value="a4"${PT.paper==='a4'?' selected':''}>A4 (210 \u00d7 297 mm)</option></select></div></div>
+ <div><div class="lbl">Copies per page</div><div class="ctl"><select id="pt-copies"><option value="fit"${PT.copies==='fit'?' selected':''}>As many as fit</option><option value="one"${PT.copies==='one'?' selected':''}>One</option></select></div></div></div>
+ <p class="hint" style="margin:6px 0 8px">Prints ${ptWhat()} at 100% on ${PT_PAPER[PT.paper].name}: ${ptPlan()}. Pieces sit inside 1/4 in margins. Larger pieces are tiled with a 10 mm overlap. Every page gets a 50 mm scale bar to check it printed at Actual size.</p>
+ <div class="acts" style="flex-direction:column;align-items:stretch;gap:8px">${chk('pt-stamp',PT.stamp,`Draft stamp (this will be v${v})`,'Version, date and project in the footer, with a notes line')}${chk('pt-low',PT.lowInk,'Low ink','White paper, no textures, light fills; text colours are re-picked for each ground')}${chk('pt-duplex',PT.duplex,'Duplex test pages','Two pages to check how well backs line up on your printer')}</div>
+ <div class="lbl" style="margin-top:10px">Compare styles (up to 3 more)</div><div class="ctl"><select id="pt-compare" multiple size="5" style="height:auto">${styles.map(n=>`<option${PT.compare.includes(n)?' selected':''}>${ptEsc(n)}</option>`).join('')}</select></div>
+ <p class="hint" style="margin:6px 0 0">${PT.compare.length?`${PT.compare.length+1} versions under shuffled letters A\u2013${PT_LETTERS[PT.compare.length]}, a feedback page, and a separate key file saying which letter is which style.`:'Pick styles to print the same pages in each, under blind letters, with a feedback page.'}</p>`}
+function playtestChange(t){if(t.id==='pt-paper')PT.paper=t.value;else if(t.id==='pt-copies')PT.copies=t.value;else if(t.id==='pt-stamp')PT.stamp=t.checked;else if(t.id==='pt-low')PT.lowInk=t.checked;else if(t.id==='pt-duplex')PT.duplex=t.checked;
+ else if(t.id==='pt-compare'){PT.compare=[...t.selectedOptions].map(o=>o.value).slice(0,3)}else return false;ptSave();return true}
+return{playtestOptions,playtestChange,exportPlaytest,buildPlaytest,ptLayout,PT_PAPER,PT_LOW,settings:()=>PT,set:o=>{Object.assign(PT,o)},ptCoverage,ptPage}
+
+};

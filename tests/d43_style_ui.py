@@ -62,15 +62,16 @@ with sync_playwright() as p:
     def probe():
         pg.click('#stylepane [data-sa=probe]'); pg.wait_for_function("()=>{const b=document.querySelector('#stylepane [data-sa=probe]');return b&&!b.disabled}", timeout=60000); pg.wait_for_timeout(300)
         return pg.inner_text('#st-check-b')
-    pick('Zellige'); t = probe()
-    ok('all of which the starting style has too' in t and 'Inherited' in t, f'Zellige as is: its known findings show as inherited: {t[-300:]!r}')
-    inp = pg.locator('#stylepane input[data-src=th][data-k=paper]').first; inp.fill('#fffff0'); inp.dispatch_event('input'); pg.wait_for_timeout(500)
-    ok('Inherited' not in pg.inner_text('#st-check-b'), 'an edit clears stale element-type results')
     pick('Clean Euro')
     for k, v in (('stroke', '3'), ('outer', '4')):
         inp = pg.locator(f'#stylepane input[data-src=th][data-k={k}]').first; inp.fill(v); inp.dispatch_event('input'); pg.wait_for_timeout(300)
     t = probe()
     ok(re.search(r'\d+ of them (are|is) new', t) and 'Inherited' not in t, f'3 pt lines: new findings, none inherited: {t[-400:]!r}')
+    pg.click('#stylepane [data-sa=savenew]'); pg.wait_for_timeout(500)
+    t = probe()
+    ok('all of which the starting style has too' in t and 'Inherited' in t, f'saved and checked again: the findings now come with the starting style: {t[-300:]!r}')
+    inp = pg.locator('#stylepane input[data-src=th][data-k=paper]').first; inp.fill('#fffff0'); inp.dispatch_event('input'); pg.wait_for_timeout(500)
+    ok('Inherited' not in pg.inner_text('#st-check-b'), 'an edit clears stale element-type results')
     # vision panel palette after the refactor
     pg.click('#t-vis'); pg.click('#vis-check'); pg.wait_for_function("()=>document.getElementById('vis-rep').dataset.done==='1'", timeout=30000)
     ok('Palette colours as small marks' in pg.inner_text('#vis-rep'), 'vision panel palette check still renders')

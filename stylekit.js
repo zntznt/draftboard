@@ -60,7 +60,7 @@ function styleFindings(theme){const st={...RW.STYLE_DEF,...theme},F=[];
  return F}
 /* the on-demand check: build one of each common element type at its defaults, in this style and in the style it started
    from, and run the sheet checks on both. A finding the starting style also has is marked as such, so what the edits
-   brought in stands out. (Most built-in styles give none here; a few have known ones, which then show as inherited.) */
+   brought in stands out. (No built-in style gives any here: tests/d44 holds them to that.) */
 const PROBE=['box','track','grid','checklist','table','dial','ladder','field','summary','hex','counter','card','banner','panel','legend','tokens'];
 const fkey=x=>x.check+'|'+x.model;
 async function probe(theme,onStep,baseTheme){const out=[],run=async(type,th)=>{try{return await api.checkProbe({id:'probe-'+type,type,p:{}},{...RW.STYLE_DEF,...th})}catch(e){return[]}};

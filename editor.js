@@ -1166,6 +1166,16 @@ async function labelScan(leaves,K,mapCol){const out=[],host=document.createEleme
    let mv=null;cnt.forEach(v=>{if(!mv||v[0]>mv[0])mv=v});if(!mv)continue;const bg=rgbHex(mv[1]/mv[0],mv[2]/mv[0],mv[3]/mv[0]);
    const cap=+t.getAttribute('data-cap'),wt=+t.getAttribute('font-weight')||400;out.push({el,s,cap,wt,t,col,bg,v:RW.vision.crViews(col,bg),nd:RW.vision.needFor(cap,wt)})}}}
  finally{host.remove()}return out}
+/* clutter, on demand with the sheet check: edge density of each sheet (checks.js), with its densest and emptiest 20 mm squares */
+async function clutterScan(){const DC=window.DBChecks;if(!DC||!DC.edgeDensity)return[];const out=[],K=4,css=await bundledFontCSS(doc.theme).catch(()=>'');
+ for(const q of allSheets()){const sc=sceneSVG(doc.els.filter(e=>!e.hidden),{sheet:q,paper:true,margin:0});const svg=sc.svg.replace('<defs>','<defs><style>'+css+'</style>');
+  const img=await visRaster(svg,sc.W,sc.H,K);if(!img)continue;const r=DC.edgeDensity(img,K,20);const T=r.tiles,cells=T?T.v.map((v,i)=>({v,x:q.x+(i%T.tw)*20,y:q.y+Math.floor(i/T.tw)*20})):[];
+  const hits=c=>doc.els.filter(e=>{if(e.hidden)return false;const a=aabb(e);return a.x<c.x+20&&a.x+a.w>c.x&&a.y<c.y+20&&a.y+a.h>c.y}).map(e=>e.name||e.type);
+  const dense=[...cells].sort((a,b)=>b.v-a.v).slice(0,3).map(c=>({...c,els:hits(c)})),empty=cells.filter(c=>c.v<.002).length/Math.max(1,cells.length);
+  out.push({sheet:q.name,density:r.density,dense,empty})}return out}
+async function clutterReport(){let C=[];try{C=await clutterScan()}catch(e){return''}if(!C.length)return'';const R=window.DBChecks.CLUTTER_REF,pct=v=>Math.round(100*window.DBChecks.refPct(v,R.density));
+ return`<h4>Clutter</h4><p class="hint">Edge density: the share of the sheet a Canny edge detector marks (Mack &amp; Oliva 2004; Rosenholtz et al. 2007). There is no agreed limit, so each sheet is placed among Draftboard’s ${R.n} sample sheets (${(R.density[0]*100).toFixed(1)}–${(R.density[6]*100).toFixed(1)}%).</p>`+C.map(c=>{const p=pct(c.density),pe=Math.round(100*window.DBChecks.refPct(c.empty,R.empty)),tag=p>=95?'denser than almost all of them':p<=5?'sparser than almost all of them':p>=75?'on the dense side':p<=25?'on the sparse side':'in the middle';
+  return`<div class="vi"><b>${esc(c.sheet)}</b><span>${(c.density*100).toFixed(1)}%</span><small>${tag} (${p}th percentile). ${Math.round(c.empty*100)}% of it is empty 20 mm squares${pe>=95?', more than almost any sample sheet':''}.${c.dense[0]&&c.dense[0].els.length?` Busiest: ${esc([...new Set(c.dense.flatMap(d=>d.els))].slice(0,3).join(', '))}.`:''}</small></div>`}).join('')}
 async function visCheck(){const rep=$('#vis-rep');rep.innerHTML='<p>Checking…</p>';const K=8;
  const leaves=[];const walk=(list)=>list.forEach(e=>{if(e.hidden)return;if(e.type==='group')walk(e.children);else leaves.push(e)});walk(doc.els);
  const Xs=VSN.a>20?VSN.a:40,need=Math.ceil(capNeed(Xs,vDist())*10)/10,fore=vFore();
@@ -1178,6 +1188,7 @@ async function visCheck(){const rep=$('#vis-rep');rep.innerHTML='<p>Checking…<
  const minCap=out.length?Math.min(...out.map(o=>o.cap)):0,lim=minCap?Math.floor(20*minCap*fore/(vDist()*Math.tan(5/60*Math.PI/180)*1.3)):0;
  let h=`<p>${out.length} labels and numbers checked on ${leaves.length} elements. Size target: a 20/${Xs} reader ${seatOf()?`seated, reading ${seatOf().label} (${Math.round(vDist()/10)} cm away, seen at ${Math.round(vElev()*180/Math.PI)}\u00b0, so heights read at ${Math.round(fore*100)}%)`:`at ${VSN.d/10} cm`}, which needs capitals of ${need.toFixed(1)} mm${VSN.a>20?'':' (20/40 is the usual line between typical and impaired sight)'}. Smallest text is ${minCap.toFixed(1)} mm, readable to about 20/${lim} at that distance.</p>`;
  h+=bad.length?`<h4>${byEl.size} element${byEl.size>1?'s':''} with text that fails</h4>`+[...byEl.values()].map(L=>{const o=L[0],ex=L.slice(0,3).map(x=>`“${esc(x.s.slice(0,18))}”`).join(', ');return`<div class="vi" data-vid="${o.el.id}"><b>${esc(o.el.name||o.el.type)}</b><span>${L.length}</span><small>${ex}: ${esc(o.probs.join('; '))}</small></div>`}).join(''):`<p class="ok">Every label and number passes for this reader.</p>`;
+ h+=await clutterReport();
  h+=`<div id="vis-print">${printReport()}</div>`+visPalette();rep.innerHTML=h;rep.dataset.done='1';
  rep.onclick=e=>{const fb=e.target.closest('[data-fix]');if(fb){previewFix(fb.dataset.fid,fb.dataset.fix);return}const fg=e.target.closest('[data-fixgo]');if(fg){fg.dataset.fixgo==='apply'?applyFix():cancelFix();return}const d=e.target.closest('[data-vid]');if(d)select([d.dataset.vid])}}
 
@@ -1288,5 +1299,5 @@ refreshAll();requestAnimationFrame(()=>fit());
 const PTX=window.DBPlaytest?window.DBPlaytest({sceneSVG,allSheets,toPDF,visRaster,saveSoon,slug,r2,RW,KEY,loadJS,EX,aabb,doc:()=>doc}):null;
 const playtestOptions=()=>PTX.playtestOptions(),playtestChange=t=>PTX?PTX.playtestChange(t):false,exportPlaytest=()=>PTX.exportPlaytest();
 window.__playtest=PTX;
-window.__forge={checkEl,runChecks,runBlur,labelScan,blurFindings:()=>BLUR,built,inkBoxes,bundledFontCSS,blAct,blRef,previewFix,applyFix,cancelFix,preview:()=>PREVIEW,history:()=>H,findings:()=>FIND,ensureFonts,setExRun:o=>{EXRUN={...EXRUN,...o}},fmtOf,foldLines,openLibrary,openKeys,addPage,draw,switchProject,cur:()=>curId,doc:()=>doc,coreBox,aabb,tidy,select,add,sceneSVG,symbolSheet,toPDF,toPNG,bundledFont,ORIGINAL_TTF,PDF_FONTS,loadJS,align,group,ungroup,undo,redo,fit,V};
+window.__forge={checkEl,runChecks,runBlur,labelScan,clutterScan,blurFindings:()=>BLUR,built,inkBoxes,bundledFontCSS,blAct,blRef,previewFix,applyFix,cancelFix,preview:()=>PREVIEW,history:()=>H,findings:()=>FIND,ensureFonts,setExRun:o=>{EXRUN={...EXRUN,...o}},fmtOf,foldLines,openLibrary,openKeys,addPage,draw,switchProject,cur:()=>curId,doc:()=>doc,coreBox,aabb,tidy,select,add,sceneSVG,symbolSheet,toPDF,toPNG,bundledFont,ORIGINAL_TTF,PDF_FONTS,loadJS,align,group,ungroup,undo,redo,fit,V};
 })();

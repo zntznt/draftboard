@@ -102,5 +102,29 @@ function duplexChecks(pcs,gap){const out=[];if(!pcs.length)return out;
   msg:[close?`${close} of ${pcs.length} backs have text within ${DUPLEX.toFixed(1)} mm of the cut`:'',differ?`pieces with different backs ${gap>0?`are ${gap} mm apart`:'touch'}, so a shifted back shows a sliver of its neighbour`:''].filter(Boolean).join('; '),
   fix:'print the duplex test page (Playtest print) to measure your printer; if it is off by more than the room you have, print fronts and backs as separate sheets and align them by hand',at:null});
  return out}
-window.DBChecks={markChecks,lineChecks,pieceChecks,collisionChecks,cueChecks,toneGroups,duplexChecks,NOWRITE,constants:{DUPLEX,CUE_CR,LINE_MIN,BLEED,SAFE,PENCIL_Y,MARK_CR,BOX_MIN}};
+/* Clutter, measured as edge density: the share of pixels a Canny edge detector marks (Mack & Oliva 2004; one of the three
+   measures in Rosenholtz, Li & Nakano 2007, "Measuring visual clutter", J. Vis. 7(2):17, where it tracked people's clutter
+   rankings about as well as Feature Congestion, r = .83 on indoor scenes). Their settings: Gaussian sigma 1, hysteresis
+   thresholds 0.11 and 0.27 of the strongest gradient. Measured on the sheet rasterised at K px/mm. It is a relative measure
+   with no agreed limit, so it is reported against Draftboard's own sample sheets, never as pass or fail. */
+/* reference: Draftboard's three sample projects (roll-and-write, components, kit) in all 38 built-in styles, 266 sheets at
+   4 px/mm (tests/gen_clutter_ref.py, 2026-12-19). Quantiles 0, 5, 25, 50, 75, 95, 100%. */
+const CLUTTER_REF={n:266,K:4,q:[0,.05,.25,.5,.75,.95,1],density:[.0209,.0253,.0305,.0456,.0618,.0788,.1042],empty:[0,0,.05,.25,.45,.63,.65]};
+const refPct=(v,arr)=>{const Q=CLUTTER_REF.q;if(v<=arr[0])return 0;for(let i=1;i<arr.length;i++)if(v<=arr[i])return Q[i-1]+(Q[i]-Q[i-1])*(v-arr[i-1])/Math.max(1e-9,arr[i]-arr[i-1]);return 1};
+function edgeDensity(img,K,tile){const W=img.width,H=img.height,D=img.data,N=W*H,g=new Float32Array(N);
+ for(let i=0;i<N;i++){const a=D[i*4+3]/255;g[i]=(.2126*D[i*4]+.7152*D[i*4+1]+.0722*D[i*4+2])/255*a+(1-a)}
+ /* Gaussian, sigma 1 px, separable */const k=[.0545,.2442,.4026,.2442,.0545],t=new Float32Array(N),b=new Float32Array(N);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let s=0;for(let j=-2;j<=2;j++){const xx=Math.min(W-1,Math.max(0,x+j));s+=k[j+2]*g[y*W+xx]}t[y*W+x]=s}
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let s=0;for(let j=-2;j<=2;j++){const yy=Math.min(H-1,Math.max(0,y+j));s+=k[j+2]*t[yy*W+x]}b[y*W+x]=s}
+ const mag=new Float32Array(N),dir=new Uint8Array(N);let mx=0;
+ for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x,gx=b[i-W+1]+2*b[i+1]+b[i+W+1]-b[i-W-1]-2*b[i-1]-b[i+W-1],gy=b[i+W-1]+2*b[i+W]+b[i+W+1]-b[i-W-1]-2*b[i-W]-b[i-W+1],m=Math.hypot(gx,gy);mag[i]=m;if(m>mx)mx=m;
+  let an=Math.atan2(gy,gx)*180/Math.PI;if(an<0)an+=180;dir[i]=an<22.5||an>=157.5?0:an<67.5?1:an<112.5?2:3}
+ const out=new Uint8Array(N);if(!(mx>0)){const tp=tile?Math.max(1,Math.round(tile*K)):1,tw=Math.ceil(W/tp),th=Math.ceil(H/tp);return{density:0,tiles:tile?{tw,th,mm:tile,v:new Array(tw*th).fill(0)}:null}}const lo=.11*mx,hi=.27*mx,st=[];
+ for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x,m=mag[i];if(m<lo)continue;const d=dir[i],[p,q]=d===0?[i-1,i+1]:d===1?[i-W+1,i+W-1]:d===2?[i-W,i+W]:[i-W-1,i+W+1];if(m<mag[p]||m<mag[q])continue;out[i]=m>=hi?2:1;if(m>=hi)st.push(i)}
+ while(st.length){const i=st.pop();for(const o of [-W-1,-W,-W+1,-1,1,W-1,W,W+1]){const j=i+o;if(out[j]===1){out[j]=2;st.push(j)}}}
+ let e=0;for(let i=0;i<N;i++)if(out[i]===2)e++;
+ let tiles=null;if(tile){const tp=Math.max(1,Math.round(tile*K)),tw=Math.ceil(W/tp),th=Math.ceil(H/tp),v=new Float32Array(tw*th),c=new Float32Array(tw*th);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const ti=Math.floor(y/tp)*tw+Math.floor(x/tp);c[ti]++;if(out[y*W+x]===2)v[ti]++}for(let i=0;i<v.length;i++)v[i]=c[i]?v[i]/c[i]:0;tiles={tw,th,mm:tile,v:[...v]}}
+ return{density:e/N,tiles}}
+window.DBChecks={edgeDensity,CLUTTER_REF,refPct,markChecks,lineChecks,pieceChecks,collisionChecks,cueChecks,toneGroups,duplexChecks,NOWRITE,constants:{DUPLEX,CUE_CR,LINE_MIN,BLEED,SAFE,PENCIL_Y,MARK_CR,BOX_MIN}};
 })();

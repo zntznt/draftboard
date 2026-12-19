@@ -7,10 +7,10 @@ const str=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
 /* ---------- provenance ---------- */
 function cleanProv(p,keepEmpty){p=p&&typeof p==='object'?p:{};const refs=(Array.isArray(p.references)?p.references:[]).slice(0,40).map(r=>r&&typeof r==='object'?{title:str(r.title,200),url:str(r.url,500),note:str(r.note,500)}:null).filter(r=>r&&(keepEmpty||r.title||r.url));
  refs.forEach(r=>{if(r.url&&!/^https?:\/\//i.test(r.url))r.url='';if(!r.title&&!keepEmpty)r.title=r.url});
- const o={derivedFrom:str(p.derivedFrom,80),author:str(p.author,120),blurb:str(p.blurb,300),references:refs,notes:str(p.notes,2000)};return o}
+ const MW=['human','llm-assisted','llm-generated'],o={madeWith:MW.includes(p.madeWith)?p.madeWith:'',derivedFrom:str(p.derivedFrom,80),author:str(p.author,120),blurb:str(p.blurb,300),references:refs,notes:str(p.notes,2000)};return o}
 /* ---------- files ---------- */
 function fileFor(name,style,prov,icons){const P=cleanProv(prov),out={draftboardStyle:V,name:str(name,80)||'Untitled style'};if(P.blurb)out.blurb=P.blurb;
- const pv={};if(P.derivedFrom&&P.derivedFrom!==out.name)pv.derivedFrom=P.derivedFrom;if(P.author)pv.author=P.author;if(P.references.length)pv.references=P.references.map(r=>{const x={title:r.title};if(r.url)x.url=r.url;if(r.note)x.note=r.note;return x});if(P.notes)pv.notes=P.notes;
+ const pv={};if(P.madeWith)pv.madeWith=P.madeWith;if(P.derivedFrom&&P.derivedFrom!==out.name)pv.derivedFrom=P.derivedFrom;if(P.author)pv.author=P.author;if(P.references.length)pv.references=P.references.map(r=>{const x={title:r.title};if(r.url)x.url=r.url;if(r.note)x.note=r.note;return x});if(P.notes)pv.notes=P.notes;
  if(Object.keys(pv).length)out.provenance=pv;out.style=RW.normStyle(style).style;if(icons&&Object.keys(icons).length)out.icons=icons;return out}
 /* reads a Draftboard style file, a file from before the rename (forgeStyle), or a bare style object. Never throws on bad
    values: they are reported in notes. Throws only when there is nothing that looks like a style. */
@@ -86,7 +86,7 @@ Draftboard (https://zntznt.com/draftboard/) lays out print-and-play board game s
 ## Rules for the answer
 - Reply with one JSON object that follows the schema below, starting from the current style and changing what the look needs.
 - Use only fields in the schema, and values inside its ranges and options. Fields you leave out keep their defaults.
-- Set "draftboardStyle" to ${V}, give a short "name" and a one-line "blurb".
+- Set "draftboardStyle" to ${V}, give a short "name" and a one-line "blurb", and set provenance.madeWith to "llm-generated".
 
 Draftboard reads the file with Import style: it drops unknown fields, clamps values that are out of range, and checks contrast, pencil marks, colour-blind safety and line weight, so the designer will see anything that needs another pass.
 
@@ -106,6 +106,7 @@ function aboutHTML(name,prov,base){const P=cleanProv(prov,true),from=P.derivedFr
  return`<p class="hint" style="margin:0 0 8px">Where this style comes from. It travels with the style file, so whoever opens it can see what the look draws on.</p>
  ${from?`<p class="hint" style="margin:0 0 8px">Started from <b>${esc(from)}</b>.</p>`:''}
  <div class="f"><label for="pv-blurb">Description</label><div class="ctl" style="width:auto;flex:1"><input id="pv-blurb" data-pv="blurb" value="${esc(P.blurb)}" placeholder="What it looks like and what it draws on"></div></div>
+ <div class="f"><label for="pv-mw">Made</label><div class="ctl" style="width:auto;flex:1"><select id="pv-mw" data-pv="madeWith">${[['','by a person'],['llm-assisted','with an AI assistant'],['llm-generated','by an AI assistant']].map(([v,l])=>`<option value="${v}"${(P.madeWith==='human'?'':P.madeWith)===v?' selected':''}>${l}</option>`).join('')}</select></div></div>
  <div class="f"><label for="pv-author">Made by</label><div class="ctl" style="width:auto;flex:1"><input id="pv-author" data-pv="author" value="${esc(P.author)}"></div></div>
  <div class="lbl" style="margin:8px 0 4px">Sources</div><div class="prefs">${P.references.map(ref).join('')||'<p class="hint">No sources yet.</p>'}</div>
  <div class="acts"><button class="btn sm" data-sa="pvadd">Add source</button></div>

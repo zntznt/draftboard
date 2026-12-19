@@ -72,6 +72,8 @@ It also reads files saved before the rename (`forgeStyle`) and bare style object
 
 *Copy brief* (Style tab, *About this style*) copies a brief to give to any AI assistant. It holds the method above, your current style as the starting point and the full schema. Describe the look you want, then import the JSON it returns. The reply goes through the same checks as any style file, so a wrong value is clamped and listed, not silently kept.
 
+The brief asks the assistant to mark the style as made by an AI assistant (`provenance.madeWith`). Once you've reworked it yourself, change *Made* in *About this style* to *with an AI assistant*, so anyone who opens the style knows how it was made.
+
 The brief asks the assistant to name real sources and not invent them. Check them anyway: an assistant can cite a work that doesn't exist or attach the wrong link. The sources are what make a style more than a guess, so they need to be right.
 
 ## References

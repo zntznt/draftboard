@@ -157,7 +157,7 @@ const SF_DOC={
  paper:'The sheet itself: the ground under cells, text and textures.',
  accent:'The main highlight: label tabs, badges, numeral shadows and other emphasis.',
  accent2:'A second highlight for things the accent does not cover.',
- a1:'Palette colour 1. Areas 1–6 are the colours a sheet uses to tell things apart: zones, player colours, tones, terrain under palette map inks. Keep them distinct for colour-blind readers and on a black-and-white copy.',
+ a1:'Palette colour 1. Areas 1–6 are the colours a sheet uses to tell things apart: zones, player colours, tones, terrain under palette map inks. Keep them distinct for colour-blind readers.',
  a2:'Palette colour 2.',a3:'Palette colour 3.',a4:'Palette colour 4.',a5:'Palette colour 5.',a6:'Palette colour 6.',
  font:'Numerals role: the numbers players read and write against.',numSmall:'Numerals smaller than 14 pt switch to this face; leave empty to keep the numeral face.',
  labelFont:'Labels role: short names on rows, tabs and fields.',titleFont:'Titles role: sheet and panel titles; leave empty to use the label face.',
@@ -177,14 +177,14 @@ function styleSchema(){const props={};
   else if(f.kind==='n'){p={type:'number',minimum:f.dom[0],maximum:f.dom[1]};if(EMPTY_OK(f.key))p={anyOf:[p,{const:''}]}}
   else if(f.kind==='s'){const num=f.dom.every(v=>v===''||/^\d+$/.test(String(v)));p=num?{anyOf:[{enum:f.dom.filter(v=>v!=='').map(Number)},{enum:f.dom.map(String)}]}:{enum:f.dom.map(String)}}
   else p={type:'string',examples:f.dom.filter(Boolean),description:''};
-  p.description=d+(f.kind==='dl'?' Any font family name; bundled families are listed in examples, others need uploading or adding from Google Fonts.':'')+(f.unit?` Unit: ${f.unit}.`:'');
+  p.description=d+(f.kind==='dl'?' Any font family name; bundled families are listed in examples, others need uploading or adding from Google Fonts.':'')+(f.unit?`${f.doc||f.kind==='dl'?'':'.'} Unit: ${f.unit}.`:'');
   p.default=STYLE_DEF[f.key];if(f.axis)p['x-axis']=f.axis;props[f.key]=p});
  const ref={type:'object',additionalProperties:false,required:['title'],properties:{title:{type:'string',maxLength:200},url:{type:'string',maxLength:500},note:{type:'string',maxLength:500,description:'What this style takes from the source: a palette, a line treatment, a letterform.'}}};
  return{$schema:'https://json-schema.org/draft/2020-12/schema',$id:`https://zntznt.com/draftboard/schema/style.v${STYLE_SCHEMA_V}.json`,title:'Draftboard style',
   description:'A game style for Draftboard. Fields left out take the default. Values outside the ranges are clamped and unknown fields dropped on import.',
   type:'object',required:['draftboardStyle','style'],properties:{
    draftboardStyle:{const:STYLE_SCHEMA_V,description:'Schema version.'},name:{type:'string',maxLength:80},blurb:{type:'string',maxLength:300,description:'One line: what the style looks like and what it draws on.'},
-   provenance:{type:'object',additionalProperties:false,properties:{derivedFrom:{type:'string',maxLength:80,description:'The starting style this one was made from.'},author:{type:'string',maxLength:120},references:{type:'array',maxItems:40,items:ref},notes:{type:'string',maxLength:2000}}},
+   provenance:{type:'object',additionalProperties:false,properties:{madeWith:{enum:['human','llm-assisted','llm-generated'],description:'Who made the values: a person, a person with an AI assistant, or an AI assistant.'},derivedFrom:{type:'string',maxLength:80,description:'The starting style this one was made from.'},author:{type:'string',maxLength:120},references:{type:'array',maxItems:40,items:ref},notes:{type:'string',maxLength:2000}}},
    style:{type:'object',additionalProperties:false,properties:props},icons:{type:'object',description:'Custom icons the style uses, as Draftboard saves them.'}}}}
 /* read any style object into a valid one. Returns {style, notes}: every value that was changed or dropped, in words. */
 function normStyle(raw){const st={...STYLE_DEF},notes=[];if(!raw||typeof raw!=='object'||Array.isArray(raw))return{style:st,notes:['no style fields found; using the defaults']};

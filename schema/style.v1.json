@@ -26,6 +26,14 @@
    "type": "object",
    "additionalProperties": false,
    "properties": {
+    "madeWith": {
+     "enum": [
+      "human",
+      "llm-assisted",
+      "llm-generated"
+     ],
+     "description": "Who made the values: a person, a person with an AI assistant, or an AI assistant."
+    },
     "derivedFrom": {
      "type": "string",
      "maxLength": 80,
@@ -444,7 +452,7 @@
     "a1": {
      "type": "string",
      "pattern": "^#[0-9a-fA-F]{6}$",
-     "description": "Colour / Area 1. Palette colour 1. Areas 1–6 are the colours a sheet uses to tell things apart: zones, player colours, tones, terrain under palette map inks. Keep them distinct for colour-blind readers and on a black-and-white copy.",
+     "description": "Colour / Area 1. Palette colour 1. Areas 1–6 are the colours a sheet uses to tell things apart: zones, player colours, tones, terrain under palette map inks. Keep them distinct for colour-blind readers.",
      "default": "#d9412f"
     },
     "a2": {
@@ -688,7 +696,7 @@
      "type": "number",
      "minimum": -0.05,
      "maximum": 0.4,
-     "description": "Type / Labels / Tracking Unit: em.",
+     "description": "Type / Labels / Tracking. Unit: em.",
      "default": 0.04
     },
     "titleFont": {
@@ -927,7 +935,7 @@
      "type": "number",
      "minimum": 0,
      "maximum": 6,
-     "description": "Line / Corner radius Unit: mm.",
+     "description": "Line / Corner radius. Unit: mm.",
      "default": 0.8
     },
     "border": {
@@ -947,7 +955,7 @@
      "type": "number",
      "minimum": 0.2,
      "maximum": 3,
-     "description": "Line / Double gap Unit: mm.",
+     "description": "Line / Double gap. Unit: mm.",
      "default": 0.7,
      "x-axis": "weight"
     },
@@ -1004,7 +1012,7 @@
      "type": "number",
      "minimum": 0.4,
      "maximum": 5,
-     "description": "Cells / Texture scale Unit: mm.",
+     "description": "Cells / Texture scale. Unit: mm.",
      "default": 1.2
     },
     "shadow": {
@@ -1021,14 +1029,14 @@
      "type": "number",
      "minimum": -3,
      "maximum": 3,
-     "description": "Effects / Shadow x Unit: mm.",
+     "description": "Effects / Shadow x. Unit: mm.",
      "default": 0.7
     },
     "sy": {
      "type": "number",
      "minimum": -3,
      "maximum": 3,
-     "description": "Effects / Shadow y Unit: mm.",
+     "description": "Effects / Shadow y. Unit: mm.",
      "default": 0.7
     },
     "wobble": {

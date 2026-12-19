@@ -27,6 +27,8 @@ const newer=K.readFile(JSON.stringify({draftboardStyle:9,name:'N',style:{ink:'#3
 const reply='Here is your style:\n```json\n'+JSON.stringify({draftboardStyle:1,name:'Riso test',blurb:'b',provenance:{derivedFrom:'Riso Pop',references:[{title:'A',url:'javascript:alert(1)',note:'n'},{title:'B',url:'https://example.org/x'},{url:''}]},style:{accent:'#ff48b0'}})+'\n```\nEnjoy.';
 const r=K.readFile(reply);ok(r.name==='Riso test'&&r.style.accent==='#ff48b0','reads JSON out of an assistant reply');
 ok(r.prov.references.length===2&&r.prov.references[0].url===''&&r.prov.references[1].url==='https://example.org/x','only http(s) links kept; empty sources dropped');ok(r.prov.blurb==='b'&&r.prov.derivedFrom==='Riso Pop','blurb and origin read');
+ok(K.readFile(JSON.stringify({style:{ink:'#111111'},provenance:{madeWith:'llm-generated'}})).prov.madeWith==='llm-generated'&&K.readFile(JSON.stringify({style:{ink:'#111111'},provenance:{madeWith:'robot'}})).prov.madeWith==='','records who made it; rejects other values');
+ok(/madeWith to .llm-generated/.test(K.brief('x',RW.STYLE_DEF,{})),'brief asks the assistant to mark its work');
 let threw=false;try{K.readFile('{"hello":1}')}catch(e){threw=/no style fields/.test(e.message)}ok(threw,'refuses JSON with no style in it');
 const f=K.fileFor('Mine',{...RW.STYLE_DEF,stroke:.3},{derivedFrom:'Mine',references:[]});ok(f.draftboardStyle===RW.STYLE_SCHEMA_V&&!f.provenance,'file omits empty provenance and self-origin');
 const b=K.brief('Clean Euro',RW.STYLE_DEF,{});const blocks=[...b.matchAll(/```json\n([\s\S]*?)\n```/g)].map(m=>JSON.parse(m[1]));

@@ -15,7 +15,7 @@ const PENCIL_Y=.064,MARK_CR=3;
 /* ABS forms design standard: tick boxes under 4 mm are hard to use */
 const BOX_MIN=4;
 /* elements nobody writes on: their fills are not writing surfaces */
-const NOWRITE=new Set(['card','icon','banner','panel','counter','tokens','shape','image','merge','hex','divider','text','backdrop','cutmarks','tuckbox','fold','compass','legend','note','slot','volvelle','route','dieFace','dieNet','arrow','path','seasons','steps']);
+const NOWRITE=new Set(['card','counters','icon','banner','panel','counter','tokens','shape','image','merge','hex','divider','text','backdrop','cutmarks','tuckbox','fold','compass','legend','note','slot','volvelle','route','dieFace','dieNet','arrow','path','seasons','steps']);
 const lin=c=>{c/=255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4};
 const lum=h=>{const m=/^#?([0-9a-f]{6})$/i.exec(h||'');if(!m)return null;const n=parseInt(m[1],16);return .2126*lin(n>>16&255)+.7152*lin(n>>8&255)+.0722*lin(n&255)};
 const cr=(a,b)=>(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
@@ -30,13 +30,14 @@ function markChecks(type,body){const out=[];if(NOWRITE.has(type))return out;
   const bad=new Map();els.forEach((c,i)=>{if(!(c.w>=4&&c.h>=4))return;const cx=c.x+c.w/2,cy=c.y+c.h/2;let top=c;for(let j=i+1;j<els.length;j++){const d=els[j];if(d.w>0&&d.h>0&&cx>=d.x&&cx<=d.x+d.w&&cy>=d.y&&cy<=d.y+d.h)top=d}
    const y=lum(top.hex);if(y==null)return;const k=cr(y,PENCIL_Y);if(k<MARK_CR&&!bad.has(top.hex))bad.set(top.hex,{k,at:{x:c.x,y:c.y,w:c.w,h:c.h}})});
   bad.forEach((v,hex)=>out.push({check:'pencil',gate:true,model:'a pencil mark (graphite, about Munsell value 3)',condition:'3:1 contrast with its ground (WCAG 1.4.11)',msg:`a pencil mark on ${hex} reaches ${v.k.toFixed(1)}:1`,fix:'lighten this fill, or make it a frame rather than a fill',at:v.at}))}
- const small=[];for(const e of body.matchAll(/<rect\b[^>]*>/g)){const W=+(e[0].match(/width="([\d.]+)"/)||[])[1],H=+(e[0].match(/height="([\d.]+)"/)||[])[1];if(W>.9&&H>.9&&W<BOX_MIN-.05&&H<BOX_MIN-.05&&Math.abs(W-H)<.3&&/stroke="#/.test(e[0]))small.push(W)}
+ /* tick boxes are the cells players mark: only the writing layer counts (frame and band ornaments, such as tocapu squares, are not boxes) */
+ const small=[];for(const e of (m?m[1]:'').matchAll(/<rect\b[^>]*>/g)){const W=+(e[0].match(/width="([\d.]+)"/)||[])[1],H=+(e[0].match(/height="([\d.]+)"/)||[])[1];if(W>.9&&H>.9&&W<BOX_MIN-.05&&H<BOX_MIN-.05&&Math.abs(W-H)<.3&&/stroke="#/.test(e[0]))small.push(W)}
  if(small.length)out.push({check:'box',gate:false,model:'a tick box',condition:`at least ${BOX_MIN} mm a side (ABS forms design standard)`,msg:`${small.length} box${small.length>1?'es are':' is'} ${Math.min(...small).toFixed(1)} mm`,fix:'make the boxes larger',at:null});
  return out}
 
 /* geometry checks on a mounted SVG (svg: the element's own <svg>, body in user units = mm). */
 function lineChecks(svg){let worst=1e9,n=0,at=null;const root=svg.getCTM();
- for(const el of svg.querySelectorAll('path,line,rect,circle,ellipse,polyline,polygon')){const st=el.getAttribute('stroke');if(!st||st==='none')continue;if(unprinted(el))continue;
+ for(const el of svg.querySelectorAll('path,line,rect,circle,ellipse,polyline,polygon')){const st=el.getAttribute('stroke');if(!st||st==='none')continue;if(unprinted(el))continue;/* surface finishes (data-fin: textures, mosaic cuts, grain) carry no game information; if a hairline in one drops out on press, only the texture thins */if(el.closest('[data-fin]'))continue;
   const op=+(el.getAttribute('stroke-opacity')||1);if(op<.2)continue;const sw=+(el.getAttribute('stroke-width')||1);let M;try{M=root.inverse().multiply(el.getCTM())}catch(e){continue}
   const w=sw*Math.sqrt(Math.abs(M.a*M.d-M.b*M.c));if(!(w>0))continue;if(w<LINE_MIN){n++;if(w<worst){worst=w;try{const b=el.getBBox(),p=[[b.x,b.y],[b.x+b.width,b.y+b.height]].map(([u,v])=>[M.a*u+M.c*v+M.e,M.b*u+M.d*v+M.f]);at={x:Math.min(p[0][0],p[1][0]),y:Math.min(p[0][1],p[1][1]),w:Math.abs(p[1][0]-p[0][0]),h:Math.abs(p[1][1]-p[0][1])}}catch(e){}}}}
  const out=[];

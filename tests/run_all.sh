@@ -31,3 +31,4 @@ timeout 900 python3 /home/claude/rw-forge-tests/d40_blur_ocr.py | tail -1
 timeout 600 python3 /home/claude/rw-forge-tests/d41_playtest.py | tail -1
 node /home/claude/rw-forge-tests/d42_style_schema.js | tail -1
 timeout 300 python3 /home/claude/rw-forge-tests/d43_style_ui.py | tail -1
+timeout 900 python3 /home/claude/rw-forge-tests/d44_style_survival.py | tail -1

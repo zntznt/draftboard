@@ -21,4 +21,6 @@ cp "$ROOT/vendor/svg2pdf.umd.min.js" /tmp/libs/svg2pdf.js-2.9.0/package/dist/
 cp "$ROOT/vendor/jszip.min.js" /tmp/libs/jszip/package/dist/
 cp "$ROOT/vendor/jspdf.umd.min.js" "$ROOT/vendor/svg2pdf.umd.min.js" "$ROOT/vendor/jszip.min.js" /tmp/libs/
 cp "$ROOT/tests/support/allpacks.js" "$ROOT/tests/support/blank.html" /tmp/
+# a JSON Schema validator for d42 (optional: d42 skips that part without it)
+[ -d /tmp/ajv/node_modules/ajv ] || (mkdir -p /tmp/ajv && cd /tmp/ajv && npm init -y >/dev/null && npm i ajv@8 >/dev/null 2>&1) || echo "ajv not installed; d42 will skip schema validation"
 echo "paths ready: run tests/run_all.sh"

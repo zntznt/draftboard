@@ -146,6 +146,59 @@ const SF=[['#','Treatments'],['cellSkin','Cell skin','s',CELL_SKINS],['frameSkin
  ['#','Line'],['stroke','Stroke','n',[.1,4,.05],'pt'],['outer','Outer weight ×','n',[.5,5,.1]],['radius','Corner radius','n',[0,6,.1],'mm'],['border','Border','s',['single','double','thick','dashed','dotted','ledger']],['dgap','Double gap','n',[.2,3,.05],'mm'],
  ['#','Cells'],['cellShape','Cell shape','s',SHAPES],['fill','Cell fill','s',['paper','tint','none']],['tint','Tint','n',[2,90,1],'%'],['texture','Texture','s',['none','halftone','hatch','crosshatch','ruled','stipple','dots']],['texScale','Texture scale','n',[.4,5,.1],'mm'],
  ['#','Effects'],['shadow','Shadow','s',['none','accent','ink','long']],['sx','Shadow x','n',[-3,3,.05],'mm'],['sy','Shadow y','n',[-3,3,.05],'mm'],['wobble','Hand-inked wobble','n',[0,2,.05]]];
+/* ---------- Style schema ----------
+   A style file is data: every field comes from SF above (plus whatever bundled packs add), so the schema is generated from
+   that table, never written by hand. STYLE_SCHEMA_V goes up when a field changes meaning or is removed; adding a field or an
+   option does not need a new version, because a style that leaves a field out gets the default. */
+const STYLE_SCHEMA_V=1;
+/* what each colour, type and line field is for, so a person (or an assistant drafting a style) picks values by role */
+const SF_DOC={
+ ink:'Lines and text printed on the paper. Pencil marks must still show against everything ink sits on.',
+ paper:'The sheet itself: the ground under cells, text and textures.',
+ accent:'The main highlight: label tabs, badges, numeral shadows and other emphasis.',
+ accent2:'A second highlight for things the accent does not cover.',
+ a1:'Palette colour 1. Areas 1–6 are the colours a sheet uses to tell things apart: zones, player colours, tones, terrain under palette map inks. Keep them distinct for colour-blind readers and on a black-and-white copy.',
+ a2:'Palette colour 2.',a3:'Palette colour 3.',a4:'Palette colour 4.',a5:'Palette colour 5.',a6:'Palette colour 6.',
+ font:'Numerals role: the numbers players read and write against.',numSmall:'Numerals smaller than 14 pt switch to this face; leave empty to keep the numeral face.',
+ labelFont:'Labels role: short names on rows, tabs and fields.',titleFont:'Titles role: sheet and panel titles; leave empty to use the label face.',
+ bodyFont:'Body role: rules text and instructions.',
+ titleWeight:'Empty uses the label weight.',titleStyle:'Empty uses the label style.',titleCase:'Empty uses the label case.',titleTracking:'Empty uses the label tracking.',
+ stroke:'Base line weight. Below 0.25 pt a line is thinner than print houses hold.',outer:'Outer frames are drawn at stroke × this.',
+ tint:'How much of the accent a tinted cell takes, over paper.',wobble:'Hand-inked wobble on lines; 0 is ruled.',tooth:'Paper tooth: grain over the whole sheet; 0 is smooth.'};
+/* axes cut across the groups: the fields that change a style's sense of weight. Space and scale are not style fields yet
+   (sizes are per project), so there is no axis for them here. */
+const SF_AXIS={stroke:'weight',outer:'weight',border:'weight',dgap:'weight',weight:'weight',labelWeight:'weight',titleWeight:'weight',bodyWeight:'weight'};
+function sfFields(){const out=[];let g='',sub='';SF.forEach(f=>{if(f[0]==='#'){if(['Numerals','Labels','Titles','Body'].includes(f[1]))sub=f[1];else{g=f[1];sub=''}return}
+ out.push({key:f[0],label:f[1],kind:f[2],dom:f[3],unit:f[4]||'',group:g,role:g==='Type'&&sub?sub:'',axis:SF_AXIS[f[0]]||'',doc:SF_DOC[f[0]]||''})});return out}
+const EMPTY_OK=k=>/^title(Font|Weight|Style|Case|Tracking)$/.test(k)||k==='numSmall';
+function styleSchema(){const props={};
+ sfFields().forEach(f=>{const d=[f.group,f.role,f.label].filter(Boolean).join(' / ')+(f.doc?'. '+f.doc:'');let p;
+  if(f.kind==='col')p={type:'string',pattern:'^#[0-9a-fA-F]{6}$'};
+  else if(f.kind==='n'){p={type:'number',minimum:f.dom[0],maximum:f.dom[1]};if(EMPTY_OK(f.key))p={anyOf:[p,{const:''}]}}
+  else if(f.kind==='s'){const num=f.dom.every(v=>v===''||/^\d+$/.test(String(v)));p=num?{anyOf:[{enum:f.dom.filter(v=>v!=='').map(Number)},{enum:f.dom.map(String)}]}:{enum:f.dom.map(String)}}
+  else p={type:'string',examples:f.dom.filter(Boolean),description:''};
+  p.description=d+(f.kind==='dl'?' Any font family name; bundled families are listed in examples, others need uploading or adding from Google Fonts.':'')+(f.unit?` Unit: ${f.unit}.`:'');
+  p.default=STYLE_DEF[f.key];if(f.axis)p['x-axis']=f.axis;props[f.key]=p});
+ const ref={type:'object',additionalProperties:false,required:['title'],properties:{title:{type:'string',maxLength:200},url:{type:'string',maxLength:500},note:{type:'string',maxLength:500,description:'What this style takes from the source: a palette, a line treatment, a letterform.'}}};
+ return{$schema:'https://json-schema.org/draft/2020-12/schema',$id:`https://zntznt.com/draftboard/schema/style.v${STYLE_SCHEMA_V}.json`,title:'Draftboard style',
+  description:'A game style for Draftboard. Fields left out take the default. Values outside the ranges are clamped and unknown fields dropped on import.',
+  type:'object',required:['draftboardStyle','style'],properties:{
+   draftboardStyle:{const:STYLE_SCHEMA_V,description:'Schema version.'},name:{type:'string',maxLength:80},blurb:{type:'string',maxLength:300,description:'One line: what the style looks like and what it draws on.'},
+   provenance:{type:'object',additionalProperties:false,properties:{derivedFrom:{type:'string',maxLength:80,description:'The starting style this one was made from.'},author:{type:'string',maxLength:120},references:{type:'array',maxItems:40,items:ref},notes:{type:'string',maxLength:2000}}},
+   style:{type:'object',additionalProperties:false,properties:props},icons:{type:'object',description:'Custom icons the style uses, as Draftboard saves them.'}}}}
+/* read any style object into a valid one. Returns {style, notes}: every value that was changed or dropped, in words. */
+function normStyle(raw){const st={...STYLE_DEF},notes=[];if(!raw||typeof raw!=='object'||Array.isArray(raw))return{style:st,notes:['no style fields found; using the defaults']};
+ const F=new Map(sfFields().map(f=>[f.key,f]));
+ for(const [k,v] of Object.entries(raw)){const f=F.get(k);if(!f){notes.push(`dropped “${String(k).slice(0,40)}”: not a style field`);continue}
+  if(v===''&&EMPTY_OK(k)){st[k]='';continue}
+  if(f.kind==='col'){let s=String(v).trim().toLowerCase();const m3=/^#?([0-9a-f])([0-9a-f])([0-9a-f])$/.exec(s);if(m3)s='#'+m3[1]+m3[1]+m3[2]+m3[2]+m3[3]+m3[3];else if(/^[0-9a-f]{6}$/.test(s))s='#'+s;
+   if(/^#[0-9a-f]{6}$/.test(s)){st[k]=s}else notes.push(`${f.label}: “${String(v).slice(0,20)}” is not a #rrggbb colour; kept ${st[k]}`);continue}
+  if(f.kind==='n'){const n=typeof v==='number'?v:parseFloat(v);if(!isFinite(n)){notes.push(`${f.label}: “${String(v).slice(0,20)}” is not a number; kept ${st[k]}`);continue}
+   const [lo,hi]=f.dom,c=Math.min(hi,Math.max(lo,n)),q=+c.toFixed(4);if(c!==n)notes.push(`${f.label}: ${n} is outside ${lo}–${hi}${f.unit?' '+f.unit:''}; set to ${q}`);st[k]=q;continue}
+  if(f.kind==='s'){const i=f.dom.map(String).indexOf(String(v));if(i<0){notes.push(`${f.label}: “${String(v).slice(0,30)}” is not an option; kept ${st[k]===''?'the default':st[k]}`);continue}
+   const o=f.dom[i];st[k]=/^\d+$/.test(String(o))&&(typeof STYLE_DEF[k]==='number'||/[wW]eight$/.test(k))?+o:o;continue}
+  if(typeof v!=='string'||!v.trim()||v.length>80){notes.push(`${f.label}: not a font name; kept ${st[k]||'the default'}`);continue}st[k]=v.trim()}
+ return{style:st,notes}}
 let S,BB,CB,DEFS={};
 /* Extension registry: style packs in ext/*.js add treatments here (see ext/README.md). */
 const EXT={cell:{},frame:{},divider:{},page:{},tab:{}};
@@ -2120,7 +2173,7 @@ const EXT_API={
  /* drawing helpers, the same ones the built-in treatments use */
  h:{r2,esc,geo:(...a)=>geo(...a),pts:(...a)=>pts(...a),wob:(...a)=>wob(...a),rough:(...a)=>rough(...a),scaledO,mix:(...a)=>mix(...a),lcg:(...a)=>lcg(...a),seedOf:(...a)=>seedOf(...a),bb:(...a)=>bb(...a),cb:(...a)=>cb(...a),
   rrOf:(...a)=>rrOf(...a),shp:(...a)=>shp(...a),txt:(...a)=>txt(...a),onColor:(...a)=>onColor(...a),shCol:()=>shCol(),longRect:(...a)=>longRect(...a),RECTS,get S(){return S},get DEFS(){return DEFS},def(id,svg){if(!DEFS[id])DEFS[id]=svg;return id}}};
-window.RW={FIT_FLOOR,pieceCut:(t,p,dx,dy)=>PIECE_CUT[t]?PIECE_CUT[t]({...T[t].def,...p},dx,dy):null,fitLog:on=>{const l=FITLOG;FITLOG=on?[]:null;return l},ext:EXT_API,setIcons:m=>{CUST=m&&typeof m==='object'?m:{};iconV++},get iconV(){return iconV},get CUST(){return CUST},allIconNames,isIcon,measureFace,fontReady,MET,get metV(){return metV},panelBox:(p,style)=>{build('panel',{...T.panel.def,...p},style);takeDefs();return panelInset({...T.panel.def,...p})},compose,specimen,SHOW,OLDSTYLE,SIZES,sizeList,sizeOf,setUserSizes:o=>{USER_SIZES=o&&typeof o==='object'?o:{}},clearWidths:()=>WC.clear(),CELL_SKINS,FRAME_SKINS,DIVIDERS,PAGES,TABS,STYLES,FONT_META,SHAPES,TONES,T,CATS,build,takeDefs,peekDefs,STYLE_DEF,STYLE_PRE,SF,FONTS,ICONS,get ICON_NAMES(){return allIconNames()},icon:(name,size,color)=>{S=resolve({});BB={x0:0,y0:0,x1:0,y1:0};const L=lay();icon(L,name,size/2,size/2,size,{color});return L.marks.join('')},esc,r2};
+window.RW={FIT_FLOOR,pieceCut:(t,p,dx,dy)=>PIECE_CUT[t]?PIECE_CUT[t]({...T[t].def,...p},dx,dy):null,fitLog:on=>{const l=FITLOG;FITLOG=on?[]:null;return l},ext:EXT_API,setIcons:m=>{CUST=m&&typeof m==='object'?m:{};iconV++},get iconV(){return iconV},get CUST(){return CUST},allIconNames,isIcon,measureFace,fontReady,MET,get metV(){return metV},panelBox:(p,style)=>{build('panel',{...T.panel.def,...p},style);takeDefs();return panelInset({...T.panel.def,...p})},compose,specimen,SHOW,OLDSTYLE,SIZES,sizeList,sizeOf,setUserSizes:o=>{USER_SIZES=o&&typeof o==='object'?o:{}},clearWidths:()=>WC.clear(),CELL_SKINS,FRAME_SKINS,DIVIDERS,PAGES,TABS,STYLES,FONT_META,SHAPES,TONES,T,CATS,build,takeDefs,peekDefs,STYLE_DEF,STYLE_PRE,SF,STYLE_SCHEMA_V,styleSchema,normStyle,sfFields,FONTS,ICONS,get ICON_NAMES(){return allIconNames()},icon:(name,size,color)=>{S=resolve({});BB={x0:0,y0:0,x1:0,y1:0};const L=lay();icon(L,name,size/2,size/2,size,{color});return L.marks.join('')},esc,r2};
 window.RW.vision={CVD,crViews,legScore,needFor,toLab,fromLab,legible};
 Object.assign(window.RW,{setImages,setData,addVariant:(k,h)=>{IMG_VAR[k]=h;IMGV++},resolveImg,MERGE_TYPES,HEX_SIDES,TERRAINS});
 /* live counters: getters, so the editor's build cache sees new images, treatments and data */

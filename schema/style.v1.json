@@ -1,0 +1,1048 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://zntznt.com/draftboard/schema/style.v1.json",
+ "title": "Draftboard style",
+ "description": "A game style for Draftboard. Fields left out take the default. Values outside the ranges are clamped and unknown fields dropped on import.",
+ "type": "object",
+ "required": [
+  "draftboardStyle",
+  "style"
+ ],
+ "properties": {
+  "draftboardStyle": {
+   "const": 1,
+   "description": "Schema version."
+  },
+  "name": {
+   "type": "string",
+   "maxLength": 80
+  },
+  "blurb": {
+   "type": "string",
+   "maxLength": 300,
+   "description": "One line: what the style looks like and what it draws on."
+  },
+  "provenance": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "derivedFrom": {
+     "type": "string",
+     "maxLength": 80,
+     "description": "The starting style this one was made from."
+    },
+    "author": {
+     "type": "string",
+     "maxLength": 120
+    },
+    "references": {
+     "type": "array",
+     "maxItems": 40,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "title"
+      ],
+      "properties": {
+       "title": {
+        "type": "string",
+        "maxLength": 200
+       },
+       "url": {
+        "type": "string",
+        "maxLength": 500
+       },
+       "note": {
+        "type": "string",
+        "maxLength": 500,
+        "description": "What this style takes from the source: a palette, a line treatment, a letterform."
+       }
+      }
+     }
+    },
+    "notes": {
+     "type": "string",
+     "maxLength": 2000
+    }
+   }
+  },
+  "style": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "cellSkin": {
+     "enum": [
+      "plain",
+      "sketch",
+      "stamp",
+      "inset",
+      "brackets",
+      "header",
+      "engraved",
+      "ticket",
+      "pixel",
+      "glaze",
+      "leaded",
+      "enamel",
+      "runstitch",
+      "lattice",
+      "starcut",
+      "cusped",
+      "pinked",
+      "block",
+      "weft",
+      "tocapu",
+      "fretcorner",
+      "gridsquare",
+      "slab"
+     ],
+     "description": "Treatments / Cell skin",
+     "default": "plain"
+    },
+    "frameSkin": {
+     "enum": [
+      "plain",
+      "thickthin",
+      "ornate",
+      "deco",
+      "registration",
+      "stitched",
+      "torn",
+      "riveted",
+      "hazard",
+      "brush",
+      "pixel",
+      "bracket",
+      "survey",
+      "tile",
+      "loteria",
+      "perforated",
+      "leaded",
+      "plaque",
+      "sashiko",
+      "kumiko",
+      "strapwork",
+      "cartouche",
+      "papercut",
+      "blockborder",
+      "strips",
+      "tocapu",
+      "fret",
+      "checkerband",
+      "agitprop",
+      "none"
+     ],
+     "description": "Treatments / Frame skin",
+     "default": "plain"
+    },
+    "numStyle": {
+     "enum": [
+      "plain",
+      "outline",
+      "shadow",
+      "circled",
+      "underline",
+      "knockout",
+      "split"
+     ],
+     "description": "Treatments / Numerals",
+     "default": "plain"
+    },
+    "numSmall": {
+     "type": "string",
+     "examples": [
+      "Comic Neue",
+      "Archivo",
+      "IBM Plex Mono",
+      "Roboto Slab",
+      "IBM Plex Serif",
+      "Space Mono",
+      "Space Grotesk",
+      "Bebas Neue",
+      "Oswald",
+      "IM Fell English",
+      "IM Fell English SC",
+      "Inter Tight",
+      "Baloo 2",
+      "Limelight",
+      "Poiret One",
+      "Josefin Sans",
+      "Alegreya",
+      "Alegreya SC",
+      "Fraunces",
+      "Nunito",
+      "Chakra Petch",
+      "Barlow",
+      "Barlow Condensed",
+      "Zen Kaku Gothic New",
+      "Shippori Mincho",
+      "Press Start 2P",
+      "Silkscreen",
+      "VT323",
+      "Rye",
+      "Special Elite",
+      "Bangers",
+      "Caveat",
+      "Patrick Hand",
+      "Cinzel",
+      "Pirata One",
+      "Stardos Stencil",
+      "Righteous",
+      "Bungee",
+      "Young Serif",
+      "Alfa Slab One",
+      "DotGothic16",
+      "Uncial Antiqua",
+      "Overpass",
+      "Fira Sans Condensed",
+      "Helvetica Neue",
+      "Futura PT",
+      "Minion Pro"
+     ],
+     "description": "Treatments / Numerals under 14 pt. Numerals smaller than 14 pt switch to this face; leave empty to keep the numeral face. Any font family name; bundled families are listed in examples, others need uploading or adding from Google Fonts.",
+     "default": ""
+    },
+    "tab": {
+     "enum": [
+      "tab",
+      "pill",
+      "flag",
+      "arrow",
+      "ribbon",
+      "plain",
+      "circle",
+      "boxed",
+      "stamp",
+      "rules",
+      "underline",
+      "enamel",
+      "tag",
+      "cartouche",
+      "layered",
+      "fret",
+      "wedge",
+      "none"
+     ],
+     "description": "Treatments / Label style",
+     "default": "tab"
+    },
+    "panelTitle": {
+     "enum": [
+      "tab",
+      "band",
+      "inline",
+      "rules",
+      "none"
+     ],
+     "description": "Treatments / Panel titles",
+     "default": "tab"
+    },
+    "divider": {
+     "enum": [
+      "rule",
+      "thickthin",
+      "dotted",
+      "dashed",
+      "leader",
+      "wave",
+      "zigzag",
+      "chain",
+      "diamond",
+      "flourish",
+      "stars",
+      "arrow",
+      "pixel",
+      "scallop",
+      "rail",
+      "perforation",
+      "talavera",
+      "papel",
+      "stitchrow",
+      "kumikobar",
+      "interlace",
+      "cloudband",
+      "tasiemka",
+      "butirow",
+      "warp",
+      "tocapurow",
+      "fret",
+      "checkrow",
+      "diagbar"
+     ],
+     "description": "Treatments / Dividers",
+     "default": "rule"
+    },
+    "page": {
+     "enum": [
+      "plain",
+      "grain",
+      "parchment",
+      "blueprint",
+      "ruled",
+      "dotgrid",
+      "riso",
+      "wood",
+      "checker",
+      "stripes",
+      "scanlines",
+      "halftone",
+      "contours",
+      "greenbar",
+      "isometric",
+      "hexgrid",
+      "seigaiha",
+      "asanoha",
+      "shoji",
+      "starcross",
+      "buti",
+      "strips",
+      "stepfret",
+      "windowlattice",
+      "squaregrid",
+      "diagonals"
+     ],
+     "description": "Treatments / Page texture",
+     "default": "plain"
+    },
+    "badge": {
+     "enum": [
+      "circle",
+      "square",
+      "diamond",
+      "hexagon",
+      "octagon",
+      "shield",
+      "star",
+      "burst",
+      "seal",
+      "tab"
+     ],
+     "description": "Treatments / Badge",
+     "default": "circle"
+    },
+    "badgeFill": {
+     "enum": [
+      "accent",
+      "ink",
+      "outline"
+     ],
+     "description": "Treatments / Badge fill",
+     "default": "accent"
+    },
+    "iconStyle": {
+     "enum": [
+      "filled",
+      "outline",
+      "duotone"
+     ],
+     "description": "Treatments / Icons",
+     "default": "filled"
+    },
+    "container": {
+     "enum": [
+      "band",
+      "frame",
+      "none"
+     ],
+     "description": "Treatments / Row container",
+     "default": "band"
+    },
+    "wash": {
+     "enum": [
+      "none",
+      "watercolour"
+     ],
+     "description": "Finish / Wash",
+     "default": "none"
+    },
+    "brush": {
+     "enum": [
+      "none",
+      "dry",
+      "ink"
+     ],
+     "description": "Finish / Brush",
+     "default": "none"
+    },
+    "crackle": {
+     "enum": [
+      "none",
+      "crazing",
+      "craquelure"
+     ],
+     "description": "Finish / Cracks",
+     "default": "none"
+    },
+    "relief": {
+     "enum": [
+      "none",
+      "emboss",
+      "deboss"
+     ],
+     "description": "Finish / Relief",
+     "default": "none"
+    },
+    "tooth": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1,
+     "description": "Finish / Paper tooth. Paper tooth: grain over the whole sheet; 0 is smooth.",
+     "default": 0.5
+    },
+    "mapInks": {
+     "enum": [
+      "cartographic",
+      "palette",
+      "spot"
+     ],
+     "description": "Maps & counters / Map inks",
+     "default": "cartographic"
+    },
+    "terrainMark": {
+     "enum": [
+      "fill+pattern",
+      "fill",
+      "pattern"
+     ],
+     "description": "Maps & counters / Terrain",
+     "default": "fill+pattern"
+    },
+    "unitSymbol": {
+     "enum": [
+      "boxed",
+      "filled",
+      "outline"
+     ],
+     "description": "Maps & counters / Unit symbol",
+     "default": "boxed"
+    },
+    "ink": {
+     "type": "string",
+     "pattern": "^#[0-9a-fA-F]{6}$",
+     "description": "Colour / Ink. Lines and text printed on the paper. Pencil marks must still show against everything ink sits on.",
+     "default": "#1b1b1f"
+    },
+    "paper": {
+     "type": "string",
+     "pattern": "^#[0-9a-fA-F]{6}$",
+     "description": "Colour / Paper. The sheet itself: the ground under cells, text and textures.",
+     "default": "#ffffff"
+    },
+    "accent": {
+     "type": "string",
+     "pattern": "^#[0-9a-fA-F]{6}$",
+     "description": "Colour / Accent. The main highlight: label tabs, badges, numeral shadows and other emphasis.",
+     "default": "#e4572e"
+    },
+    "accent2": {
+     "type": "string",
+     "pattern": "^#[0-9a-fA-F]{6}$",
+     "description": "Colour / Secondary. A second highlight for things the accent does not cover.",
+     "default": "#2b63c6"
+    },
+    "a1": {
+     "type": "string",
+     "pattern": "^#[0-9a-fA-F]{6}$",
+     "description": "Colour / Area 1. Palette colour 1. Areas 1–6 are the colours a sheet uses to tell things apart: zones, player colours, tones, terrain under palette map inks. Keep them distinct for colour-blind readers and on a black-and-white copy.",
+     "default": "#d9412f"
+    },
+    "a2": {
+     "type": "string",
+     "pattern": "^#[0-9a-fA-F]{6}$",
+     "description": "Colour / Area 2. Palette colour 2.",
+     "default": "#e0a000"
+    },
+    "a3": {
+     "type": "string",
+     "pattern": "^#[0-9a-fA-F]{6}$",
+     "description": "Colour / Area 3. Palette colour 3.",
+     "default": "#2f8f4e"
+    },
+    "a4": {
+     "type": "string",
+     "pattern": "^#[0-9a-fA-F]{6}$",
+     "description": "Colour / Area 4. Palette colour 4.",
+     "default": "#2b63c6"
+    },
+    "a5": {
+     "type": "string",
+     "pattern": "^#[0-9a-fA-F]{6}$",
+     "description": "Colour / Area 5. Palette colour 5.",
+     "default": "#7b4bb3"
+    },
+    "a6": {
+     "type": "string",
+     "pattern": "^#[0-9a-fA-F]{6}$",
+     "description": "Colour / Area 6. Palette colour 6.",
+     "default": "#ec7a1c"
+    },
+    "textMode": {
+     "enum": [
+      "live",
+      "vector"
+     ],
+     "description": "Type / Numerals as",
+     "default": "live"
+    },
+    "font": {
+     "type": "string",
+     "examples": [
+      "Comic Neue",
+      "Archivo",
+      "IBM Plex Mono",
+      "Roboto Slab",
+      "IBM Plex Serif",
+      "Space Mono",
+      "Space Grotesk",
+      "Bebas Neue",
+      "Oswald",
+      "IM Fell English",
+      "IM Fell English SC",
+      "Inter Tight",
+      "Baloo 2",
+      "Limelight",
+      "Poiret One",
+      "Josefin Sans",
+      "Alegreya",
+      "Alegreya SC",
+      "Fraunces",
+      "Nunito",
+      "Chakra Petch",
+      "Barlow",
+      "Barlow Condensed",
+      "Zen Kaku Gothic New",
+      "Shippori Mincho",
+      "Press Start 2P",
+      "Silkscreen",
+      "VT323",
+      "Rye",
+      "Special Elite",
+      "Bangers",
+      "Caveat",
+      "Patrick Hand",
+      "Cinzel",
+      "Pirata One",
+      "Stardos Stencil",
+      "Righteous",
+      "Bungee",
+      "Young Serif",
+      "Alfa Slab One",
+      "DotGothic16",
+      "Uncial Antiqua",
+      "Overpass",
+      "Fira Sans Condensed",
+      "Helvetica Neue",
+      "Futura PT",
+      "Minion Pro"
+     ],
+     "description": "Type / Numerals / Font. Numerals role: the numbers players read and write against. Any font family name; bundled families are listed in examples, others need uploading or adding from Google Fonts.",
+     "default": "Archivo"
+    },
+    "weight": {
+     "anyOf": [
+      {
+       "enum": [
+        100,
+        200,
+        300,
+        400,
+        500,
+        600,
+        700,
+        800,
+        900
+       ]
+      },
+      {
+       "enum": [
+        "100",
+        "200",
+        "300",
+        "400",
+        "500",
+        "600",
+        "700",
+        "800",
+        "900"
+       ]
+      }
+     ],
+     "description": "Type / Numerals / Weight",
+     "default": 700,
+     "x-axis": "weight"
+    },
+    "fontStyle": {
+     "enum": [
+      "normal",
+      "italic"
+     ],
+     "description": "Type / Numerals / Style",
+     "default": "normal"
+    },
+    "labelFont": {
+     "type": "string",
+     "examples": [
+      "Comic Neue",
+      "Archivo",
+      "IBM Plex Mono",
+      "Roboto Slab",
+      "IBM Plex Serif",
+      "Space Mono",
+      "Space Grotesk",
+      "Bebas Neue",
+      "Oswald",
+      "IM Fell English",
+      "IM Fell English SC",
+      "Inter Tight",
+      "Baloo 2",
+      "Limelight",
+      "Poiret One",
+      "Josefin Sans",
+      "Alegreya",
+      "Alegreya SC",
+      "Fraunces",
+      "Nunito",
+      "Chakra Petch",
+      "Barlow",
+      "Barlow Condensed",
+      "Zen Kaku Gothic New",
+      "Shippori Mincho",
+      "Press Start 2P",
+      "Silkscreen",
+      "VT323",
+      "Rye",
+      "Special Elite",
+      "Bangers",
+      "Caveat",
+      "Patrick Hand",
+      "Cinzel",
+      "Pirata One",
+      "Stardos Stencil",
+      "Righteous",
+      "Bungee",
+      "Young Serif",
+      "Alfa Slab One",
+      "DotGothic16",
+      "Uncial Antiqua",
+      "Overpass",
+      "Fira Sans Condensed",
+      "Helvetica Neue",
+      "Futura PT",
+      "Minion Pro"
+     ],
+     "description": "Type / Labels / Font. Labels role: short names on rows, tabs and fields. Any font family name; bundled families are listed in examples, others need uploading or adding from Google Fonts.",
+     "default": "Archivo"
+    },
+    "labelWeight": {
+     "anyOf": [
+      {
+       "enum": [
+        100,
+        200,
+        300,
+        400,
+        500,
+        600,
+        700,
+        800,
+        900
+       ]
+      },
+      {
+       "enum": [
+        "100",
+        "200",
+        "300",
+        "400",
+        "500",
+        "600",
+        "700",
+        "800",
+        "900"
+       ]
+      }
+     ],
+     "description": "Type / Labels / Weight",
+     "default": 700,
+     "x-axis": "weight"
+    },
+    "labelStyle": {
+     "enum": [
+      "normal",
+      "italic"
+     ],
+     "description": "Type / Labels / Style",
+     "default": "normal"
+    },
+    "labelCase": {
+     "enum": [
+      "upper",
+      "none",
+      "lower"
+     ],
+     "description": "Type / Labels / Case",
+     "default": "upper"
+    },
+    "labelTracking": {
+     "type": "number",
+     "minimum": -0.05,
+     "maximum": 0.4,
+     "description": "Type / Labels / Tracking Unit: em.",
+     "default": 0.04
+    },
+    "titleFont": {
+     "type": "string",
+     "examples": [
+      "Comic Neue",
+      "Archivo",
+      "IBM Plex Mono",
+      "Roboto Slab",
+      "IBM Plex Serif",
+      "Space Mono",
+      "Space Grotesk",
+      "Bebas Neue",
+      "Oswald",
+      "IM Fell English",
+      "IM Fell English SC",
+      "Inter Tight",
+      "Baloo 2",
+      "Limelight",
+      "Poiret One",
+      "Josefin Sans",
+      "Alegreya",
+      "Alegreya SC",
+      "Fraunces",
+      "Nunito",
+      "Chakra Petch",
+      "Barlow",
+      "Barlow Condensed",
+      "Zen Kaku Gothic New",
+      "Shippori Mincho",
+      "Press Start 2P",
+      "Silkscreen",
+      "VT323",
+      "Rye",
+      "Special Elite",
+      "Bangers",
+      "Caveat",
+      "Patrick Hand",
+      "Cinzel",
+      "Pirata One",
+      "Stardos Stencil",
+      "Righteous",
+      "Bungee",
+      "Young Serif",
+      "Alfa Slab One",
+      "DotGothic16",
+      "Uncial Antiqua",
+      "Overpass",
+      "Fira Sans Condensed",
+      "Helvetica Neue",
+      "Futura PT",
+      "Minion Pro"
+     ],
+     "description": "Type / Titles / Font. Titles role: sheet and panel titles; leave empty to use the label face. Any font family name; bundled families are listed in examples, others need uploading or adding from Google Fonts. Unit: blank = same as labels.",
+     "default": ""
+    },
+    "titleWeight": {
+     "anyOf": [
+      {
+       "enum": [
+        100,
+        200,
+        300,
+        400,
+        500,
+        600,
+        700,
+        800,
+        900
+       ]
+      },
+      {
+       "enum": [
+        "",
+        "100",
+        "200",
+        "300",
+        "400",
+        "500",
+        "600",
+        "700",
+        "800",
+        "900"
+       ]
+      }
+     ],
+     "description": "Type / Titles / Weight. Empty uses the label weight.",
+     "default": "",
+     "x-axis": "weight"
+    },
+    "titleStyle": {
+     "enum": [
+      "",
+      "normal",
+      "italic"
+     ],
+     "description": "Type / Titles / Style. Empty uses the label style.",
+     "default": ""
+    },
+    "titleCase": {
+     "enum": [
+      "",
+      "upper",
+      "none",
+      "lower"
+     ],
+     "description": "Type / Titles / Case. Empty uses the label case.",
+     "default": ""
+    },
+    "titleTracking": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": -0.05,
+       "maximum": 0.4
+      },
+      {
+       "const": ""
+      }
+     ],
+     "description": "Type / Titles / Tracking. Empty uses the label tracking. Unit: em.",
+     "default": ""
+    },
+    "bodyFont": {
+     "type": "string",
+     "examples": [
+      "Comic Neue",
+      "Archivo",
+      "IBM Plex Mono",
+      "Roboto Slab",
+      "IBM Plex Serif",
+      "Space Mono",
+      "Space Grotesk",
+      "Bebas Neue",
+      "Oswald",
+      "IM Fell English",
+      "IM Fell English SC",
+      "Inter Tight",
+      "Baloo 2",
+      "Limelight",
+      "Poiret One",
+      "Josefin Sans",
+      "Alegreya",
+      "Alegreya SC",
+      "Fraunces",
+      "Nunito",
+      "Chakra Petch",
+      "Barlow",
+      "Barlow Condensed",
+      "Zen Kaku Gothic New",
+      "Shippori Mincho",
+      "Press Start 2P",
+      "Silkscreen",
+      "VT323",
+      "Rye",
+      "Special Elite",
+      "Bangers",
+      "Caveat",
+      "Patrick Hand",
+      "Cinzel",
+      "Pirata One",
+      "Stardos Stencil",
+      "Righteous",
+      "Bungee",
+      "Young Serif",
+      "Alfa Slab One",
+      "DotGothic16",
+      "Uncial Antiqua",
+      "Overpass",
+      "Fira Sans Condensed",
+      "Helvetica Neue",
+      "Futura PT",
+      "Minion Pro"
+     ],
+     "description": "Type / Body / Font. Body role: rules text and instructions. Any font family name; bundled families are listed in examples, others need uploading or adding from Google Fonts.",
+     "default": "Archivo"
+    },
+    "bodyWeight": {
+     "anyOf": [
+      {
+       "enum": [
+        100,
+        200,
+        300,
+        400,
+        500,
+        600,
+        700,
+        800,
+        900
+       ]
+      },
+      {
+       "enum": [
+        "100",
+        "200",
+        "300",
+        "400",
+        "500",
+        "600",
+        "700",
+        "800",
+        "900"
+       ]
+      }
+     ],
+     "description": "Type / Body / Weight",
+     "default": 500,
+     "x-axis": "weight"
+    },
+    "bodyStyle": {
+     "enum": [
+      "normal",
+      "italic"
+     ],
+     "description": "Type / Body / Style",
+     "default": "normal"
+    },
+    "stroke": {
+     "type": "number",
+     "minimum": 0.1,
+     "maximum": 4,
+     "description": "Line / Stroke. Base line weight. Below 0.25 pt a line is thinner than print houses hold. Unit: pt.",
+     "default": 0.6,
+     "x-axis": "weight"
+    },
+    "outer": {
+     "type": "number",
+     "minimum": 0.5,
+     "maximum": 5,
+     "description": "Line / Outer weight ×. Outer frames are drawn at stroke × this.",
+     "default": 1.8,
+     "x-axis": "weight"
+    },
+    "radius": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 6,
+     "description": "Line / Corner radius Unit: mm.",
+     "default": 0.8
+    },
+    "border": {
+     "enum": [
+      "single",
+      "double",
+      "thick",
+      "dashed",
+      "dotted",
+      "ledger"
+     ],
+     "description": "Line / Border",
+     "default": "single",
+     "x-axis": "weight"
+    },
+    "dgap": {
+     "type": "number",
+     "minimum": 0.2,
+     "maximum": 3,
+     "description": "Line / Double gap Unit: mm.",
+     "default": 0.7,
+     "x-axis": "weight"
+    },
+    "cellShape": {
+     "enum": [
+      "square",
+      "rounded",
+      "circle",
+      "hexagon",
+      "diamond",
+      "octagon",
+      "pentagon",
+      "triangle",
+      "pill",
+      "shield",
+      "heart",
+      "star",
+      "burst",
+      "seal"
+     ],
+     "description": "Cells / Cell shape",
+     "default": "square"
+    },
+    "fill": {
+     "enum": [
+      "paper",
+      "tint",
+      "none"
+     ],
+     "description": "Cells / Cell fill",
+     "default": "paper"
+    },
+    "tint": {
+     "type": "number",
+     "minimum": 2,
+     "maximum": 90,
+     "description": "Cells / Tint. How much of the accent a tinted cell takes, over paper. Unit: %.",
+     "default": 14
+    },
+    "texture": {
+     "enum": [
+      "none",
+      "halftone",
+      "hatch",
+      "crosshatch",
+      "ruled",
+      "stipple",
+      "dots"
+     ],
+     "description": "Cells / Texture",
+     "default": "none"
+    },
+    "texScale": {
+     "type": "number",
+     "minimum": 0.4,
+     "maximum": 5,
+     "description": "Cells / Texture scale Unit: mm.",
+     "default": 1.2
+    },
+    "shadow": {
+     "enum": [
+      "none",
+      "accent",
+      "ink",
+      "long"
+     ],
+     "description": "Effects / Shadow",
+     "default": "none"
+    },
+    "sx": {
+     "type": "number",
+     "minimum": -3,
+     "maximum": 3,
+     "description": "Effects / Shadow x Unit: mm.",
+     "default": 0.7
+    },
+    "sy": {
+     "type": "number",
+     "minimum": -3,
+     "maximum": 3,
+     "description": "Effects / Shadow y Unit: mm.",
+     "default": 0.7
+    },
+    "wobble": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 2,
+     "description": "Effects / Hand-inked wobble. Hand-inked wobble on lines; 0 is ruled.",
+     "default": 0
+    }
+   }
+  },
+  "icons": {
+   "type": "object",
+   "description": "Custom icons the style uses, as Draftboard saves them."
+  }
+ }
+}

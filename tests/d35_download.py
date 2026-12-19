@@ -48,7 +48,7 @@ with sync_playwright() as p:
     pg.click('[data-tab=style]'); pg.wait_for_timeout(400)
     with pg.expect_download() as d: pg.click('[data-sa=export]')
     st = json.loads(check(d.value, 'json', 'style'))
-    if not st.get('forgeStyle') or not st.get('style'): fails.append('style file has no style')
+    if st.get('draftboardStyle') != 1 or not st.get('style'): fails.append('style file has no style')
     if errs: fails.append('page errors: ' + str(errs))
     b.close()
 srv.shutdown()

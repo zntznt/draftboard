@@ -8,7 +8,7 @@ For playtests, Export → Playtest print lays the sheets out on A4 or US Letter 
 
 ## Running it
 
-It is a static site: open `index.html` from any web server. Everything runs in your browser. Draftboard has no server, stores nothing online and never uploads your files.
+Use it at **https://zntznt.com/draftboard/**, or run your own copy: it is a static site, so open `index.html` from any web server. Everything runs in your browser. Draftboard has no server, stores nothing online and never uploads your files.
 
 ## Layout
 

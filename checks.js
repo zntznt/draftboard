@@ -65,5 +65,21 @@ function collisionChecks(texts,img,vb,K,bounds){const out=[];if(!img)return out;
   if(odd>.04)out.push({check:'collision',gate:false,model:'reading a label',condition:'no more than 4% of its box crossed by other marks',msg:`\u201c${q.s.slice(0,18)}\u201d sits on lines or shapes (${Math.round(odd*100)}% of its box)`,fix:'move the text or the mark, or give the text a halo',at:{x:q.L,y:q.T,w:q.R-q.L,h:q.B-q.T}})}
  return out}
 
-window.DBChecks={markChecks,lineChecks,pieceChecks,collisionChecks,NOWRITE,constants:{LINE_MIN,BLEED,SAFE,PENCIL_Y,MARK_CR,BOX_MIN}};
+/* Colour as the only cue (WCAG 2.1 SC 1.4.1 Use of Color). Two things a player must tell apart need a cue besides hue: a
+   pattern, a symbol, a word, or lightness. Lightness counts when the two colours are 3:1 apart in relative luminance (the
+   note to 1.4.1). A legend does not count: it names the colours but does not put a cue on the thing itself. */
+const CUE_CR=3;
+const nameT=k=>String(k).replace(/^./,c=>c.toUpperCase());
+function cueChecks(report){const out=[];const T=report&&report.terrain;if(!T)return out;
+ const ks=Object.keys(T).filter(k=>T[k].fill),bad=[];for(let i=0;i<ks.length;i++)for(let j=i+1;j<ks.length;j++){const a=T[ks[i]],b=T[ks[j]];if(a.pat!==b.pat)continue;
+  const k=cr(lum(a.fill),lum(b.fill));if(k<CUE_CR)bad.push({a:ks[i],b:ks[j],k})}
+ if(bad.length){bad.sort((x,y)=>x.k-y.k);out.push({check:'cue',gate:true,model:'telling terrain apart without colour (colour-blind players, black-and-white copies)',condition:`a pattern, or ${CUE_CR}:1 lightness between fills (WCAG 1.4.1)`,
+  msg:`${bad.slice(0,3).map(p=>`${p.a} and ${p.b} differ only in colour (${p.k.toFixed(1)}:1)`).join('; ')}${bad.length>3?`; ${bad.length-3} more pairs`:''}`,fix:"set the style's terrain to fill and pattern, or pattern",at:null,pairs:bad})}
+ return out}
+/* the same check across elements: elements of one kind showing the same thing, told apart only by their tone
+   (say four tracks, one per player, with no names). items: [{id, accent, sig}] where sig is what the element prints. */
+function toneGroups(items){const groups=new Map();items.forEach(it=>{if(!it.accent)return;const k=it.sig;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(it)});const out=[];
+ groups.forEach(g=>{const cols=[...new Set(g.map(x=>x.accent.toLowerCase()))];if(cols.length<2)return;const bad=[];for(let i=0;i<cols.length;i++)for(let j=i+1;j<cols.length;j++){const k=cr(lum(cols[i]),lum(cols[j]));if(k<CUE_CR)bad.push([cols[i],cols[j],k])}
+  if(bad.length)out.push({ids:g.filter(x=>bad.some(b=>b[0]===x.accent.toLowerCase()||b[1]===x.accent.toLowerCase())).map(x=>x.id),bad})});return out}
+window.DBChecks={markChecks,lineChecks,pieceChecks,collisionChecks,cueChecks,toneGroups,NOWRITE,constants:{CUE_CR,LINE_MIN,BLEED,SAFE,PENCIL_Y,MARK_CR,BOX_MIN}};
 })();

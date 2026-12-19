@@ -1342,7 +1342,9 @@ function terrainPat(kind,col,s){const id='tp'+kind+col.slice(1)+Math.round(s*100
  DEFS[id]=`<pattern id="${id}" patternUnits="userSpaceOnUse" width="${w}" height="${w}">${g}</pattern>`;return id}
 /* paint one terrain into a closed path (a hex, a swatch); s = pattern cell size */
 function terrainFill(L,kind,d,s,lk){const T_=TERRAIN[kind];const LF=L[lk?.fill||'terrain'],LP=L[lk?.pat||'tpattern'];if(!T_||!T_.p)return;const col=plate(T_.p),m=S.terrainMark,spot=S.mapInks==='spot';
- if(m!=='pattern')LF.push(`<path d="${d}" fill="${mix(col,spot?T_.t*.9:T_.t,S.paper)}"/>`);
+ const fc=mix(col,spot?T_.t*.9:T_.t,S.paper),hasPat=m!=='fill'&&!!T_.pat;if(m!=='pattern')LF.push(`<path d="${d}" fill="${fc}"/>`);
+ /* what tells this terrain apart, for the colour-as-only-cue check: its fill, and its pattern when one is drawn */
+ if(REP)REP.terrain[kind]={fill:m==='pattern'?null:fc,pat:hasPat?T_.pat:null};
  if(m!=='fill'&&T_.pat){const pc=m==='pattern'?col:mix(col,Math.min(1,T_.t+.42),S.paper);LP.push(`<path d="${d}" fill="url(#${terrainPat(T_.pat,pc,s)})"/>`)}}
 /* settlement symbols: towns a filled square of culture ink, cities an outlined built-up block with a ring — a circle marks the major place (Simonsen) */
 function placeMark(L,kind,cx,cy,r,lk){const c=plate('culture'),LM=L[lk||'marks'];if(kind==='town')LM.push(`<rect x="${r2(cx-r*.22)}" y="${r2(cy-r*.22)}" width="${r2(r*.44)}" height="${r2(r*.44)}" fill="${c}"/>`);
@@ -1404,7 +1406,7 @@ B.hexmap=p=>{const L=lay(),C=Math.max(1,Math.min(60,p.cols|0)),R=Math.max(1,Math
    InDesign users are told to keep merge images), or a URL the editor has already fetched. Anything unresolved draws
    a visible placeholder and is reported, never silently skipped. */
 let IMG={},IMGL={},IMGV=0;const IMG_VAR={};let REP=null;
-const repNew=()=>({missing:[],used:[],warn:[],req:[]});
+const repNew=()=>({missing:[],used:[],warn:[],req:[],terrain:{},accent:null});
 function setImages(m){IMG=m&&typeof m==='object'?m:{};IMGL={};Object.keys(IMG).forEach(k=>IMGL[k.toLowerCase()]=k);IMGV++}
 let DATA={},DATAV=0;function setData(m){DATA=m&&typeof m==='object'?m:{};DATAV++}
 function resolveImg(ref){let s=String(ref??'').trim();if(!s||s==='none')return null;
@@ -2087,7 +2089,7 @@ const printableLines=b=>b.replace(/(<g data-fin="1"[\s\S]*?<\/g>)|(<g transform=
 /* cut pieces placed by a merged sheet, in sheet coordinates: {type,x,y,w,h,bleed}, for the print checks */
 let PIECES=[];
 function build(type,p,style,opt={}){PIECES=[];S=resolve(style);REP=repNew();BB={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};CB={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};const P={...T[type].def,...p};
- const tn=P.tone;if(tn==='accent2')S.accent=S.accent2;else if(tn==='ink')S.accent=S.ink;else if(/^[1-6]$/.test(tn))S.accent=S.palette[+tn-1];
+ const tn=P.tone;if(tn==='accent2')S.accent=S.accent2;else if(tn==='ink')S.accent=S.ink;else if(/^[1-6]$/.test(tn))S.accent=S.palette[+tn-1];REP.accent=S.accent;
  /* 'auto' shapes follow the cell shape — except a banner's, which follows the style's label treatment */
  ['shape','node','endShape','specialShape'].forEach(k=>{if(P[k]==='auto'&&!(type==='banner'&&k==='shape'))P[k]=S.cellShape});
  const L=runB(type,P);koApply(L);if(BB.x0>BB.x1)BB={x0:0,y0:0,x1:1,y1:1};

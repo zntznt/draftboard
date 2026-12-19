@@ -1803,6 +1803,38 @@ B.compass=p=>{const L=lay(),n=[4,6,8].includes(+p.points)?+p.points:8,R=+p.size/
  L.marks.push(`<circle cx="${r2(cx)}" cy="${r2(cy)}" r="${r2(R*.07)}" fill="${S.paper}" stroke="${S.ink}" stroke-width="${r2(S.sw*.8)}"/>`);bb(cx-R,cy-R,2*R,2*R);cb(cx-R,cy-R,2*R,2*R);return L};
 
 /* Map path: rivers, roads, rails, borders, trails and areas (islands, lakes, districts) drawn through points, optionally smoothed. */
+/* ---------- Course: spaces along a path ----------
+   Spaces laid end to end along a loop or a drawn path, split across their width into lanes. After protograf's Track
+   (shapes at positions along a circle, polygon or polyline, numbered in sequence) and racing boards such as Flamme Rouge,
+   whose squares run along the track and are split lengthwise into two lanes, a thick line between squares and a thin
+   one between lanes. Spaces are measured along the centre line, so they keep equal length round the bends. */
+function courseLine(p){const tw=+p.width,sh=p.shape;let P=[],closed=true;
+ if(sh==='points'){const raw=String(p.points||'').trim().split(/\s+/).map(t=>t.split(',').map(Number)).filter(q=>q.length===2&&q.every(isFinite)).slice(0,200);closed=!!p.closed&&raw.length>2;if(raw.length<2)return{P:[[0,0],[40,0]],closed:false};
+  if(p.smooth&&raw.length>2){const n=raw.length,g=i=>closed?raw[(i+n)%n]:raw[Math.max(0,Math.min(n-1,i))],seg=closed?n:n-1;for(let i=0;i<seg;i++){const p0=g(i-1),p1=g(i),p2=g(i+1),p3=g(i+2);for(let t=0;t<1;t+=1/24){const t2=t*t,t3=t2*t,f=k=>.5*(2*p1[k]+(-p0[k]+p2[k])*t+(2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*t2+(-p0[k]+3*p1[k]-3*p2[k]+p3[k])*t3);P.push([f(0),f(1)])}}if(!closed)P.push(raw[n-1])}else P=raw.slice()}
+ else{/* the centre line sits half a track width inside the outline, and bends never get tighter than the track is wide */const W=Math.max(+p.w-tw,tw*2.2),H=Math.max(+p.h-tw,tw*2.2),cx=+p.w/2,cy=+p.h/2;
+  if(sh==='circle'){const r=Math.min(W,H)/2;for(let i=0;i<360;i++){const a=-Math.PI/2+i*Math.PI/180;P.push([cx+r*Math.cos(a),cy+r*Math.sin(a)])}}
+  else{const r=sh==='oval'?Math.min(W,H)/2:Math.max(tw*1.1,Math.min(W,H)*.22),x0=cx-W/2+r,x1=cx+W/2-r,y0=cy-H/2+r,y1=cy+H/2-r,arc=(ax,ay,a0)=>{for(let i=0;i<=24;i++){const a=a0+i*Math.PI/48;P.push([ax+r*Math.cos(a),ay+r*Math.sin(a)])}};
+   /* clockwise from the start of the top straight */P.push([x0,cy-H/2]);P.push([x1,cy-H/2]);arc(x1,y0,-Math.PI/2);P.push([cx+W/2,y1]);arc(x1,y1,0);P.push([x0,cy+H/2]);arc(x0,y1,Math.PI/2);P.push([cx-W/2,y0]);arc(x0,y0,Math.PI)}}
+ if(p.reverse)P.reverse();return{P,closed}}
+B.course=p=>{const L=lay(),{P,closed}=courseLine(p),tw=+p.width,lanes=Math.max(1,Math.min(6,p.lanes|0)),n=Math.max(2,Math.min(200,p.count|0)),gap=Math.max(0,+p.gap||0);
+ const Q=(closed?P.concat([P[0]]):P).filter((q,i,A)=>!i||Math.hypot(q[0]-A[i-1][0],q[1]-A[i-1][1])>1e-6),cum=[0];for(let i=1;i<Q.length;i++)cum.push(cum[i-1]+Math.hypot(Q[i][0]-Q[i-1][0],Q[i][1]-Q[i-1][1]));const LEN=cum[cum.length-1];
+ const at=s=>{s=Math.max(0,Math.min(LEN,s));let lo=0,hi=cum.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(cum[m]<=s)lo=m;else hi=m}const d=cum[hi]-cum[lo]||1e-9,t=(s-cum[lo])/d,a=Q[lo],b=Q[hi],tx=(b[0]-a[0])/d,ty=(b[1]-a[1])/d;return{x:a[0]+(b[0]-a[0])*t,y:a[1]+(b[1]-a[1])*t,tx,ty,nx:-ty,ny:tx}};
+ const off=(q,o)=>[q.x+q.nx*o,q.y+q.ny*o],step=LEN/n,V=list(p.values).filter(v=>v!==''),MK=parseMap(p.marks),ts=+p.textSize,every=p.numbers==='each'?1:p.numbers==='every5'?5:p.numbers==='every10'?10:0;
+ let xs=[],ys=[];const keep=q=>{xs.push(q[0]);ys.push(q[1])};
+ for(let i=0;i<n;i++){const s0=i*step+gap/2,s1=(i+1)*step-gap/2,m=Math.max(2,Math.ceil((s1-s0)/1.2)),out=[],inn=[];for(let k=0;k<=m;k++){const q=at(s0+(s1-s0)*k/m);out.push(off(q,tw/2));inn.push(off(q,-tw/2))}
+  const poly=out.concat(inn.reverse());poly.forEach(keep);const d='M'+poly.map(q=>r2(q[0])+' '+r2(q[1])).join('L')+'Z',num=V.length?V[i%V.length]:(every&&((i+(+p.start||0))%every===0||every===1))?String(i+(+p.start||0)):'';
+  L.cells.push(`<path d="${d}" fill="${surfaceFill()==='none'?'none':S.paper}" stroke="${S.ink}" stroke-width="${r2(S.sw*1.2)}" stroke-linejoin="round"/>`);
+  for(let j=1;j<lanes;j++){const o=-tw/2+j*tw/lanes,ln_=[];for(let k=0;k<=m;k++)ln_.push(off(at(s0+(s1-s0)*k/m),o));L.lines.push(`<path d="M${ln_.map(q=>r2(q[0])+' '+r2(q[1])).join('L')}" fill="none" stroke="${S.ink}" stroke-width="${r2(Math.max(LINE_MIN,S.sw*.45))}"/>`)}
+  /* the number sits in the outer lane, clear of the lane lines; marks in the next lane in */
+  const mid=at((s0+s1)/2),lw=tw/lanes,oNum=lanes>1?tw/2-lw/2:0,oMk=lanes>2?tw/2-lw*1.5:lanes===2?-tw/2+lw/2:0,rot=p.upright?0:Math.atan2(mid.ty,mid.tx)*180/Math.PI,room=Math.min(lw,s1-s0)*.8;
+  const mk=MK[i],hasMk=mk!=null&&mk!=='';
+  if(num){const [x,y]=off(mid,hasMk&&lanes===1?tw*.22:oNum),cap=Math.min(ts,lw*.5,(s1-s0)*.5);if(rot)L.text.push(`<g transform="rotate(${r2(rot)} ${r2(x)} ${r2(y)})">`);txt(L,num,x,y,cap,{maxW:room,bg:S.paper});if(rot)L.text.push('</g>')}
+  if(hasMk){const [x,y]=off(mid,num&&lanes===1?-tw*.22:oMk),ms=Math.min(lw,s1-s0)*(num&&lanes===1?.36:.62);if(/^[+\-−×x]?\d+$/.test(mk))badgeMark(L,'auto',x,y,ms,mk);else if(isIcon(mk.replace(/^[ia]:/,'')))icon(L,mk.replace(/^[ia]:/,''),x,y,ms*.9,{color:/^i:/.test(mk)?S.ink:S.accent});else txt(L,mk,x,y,ms*.45,{color:S.accent,weight:800})}}
+ if(p.startLine){const q=at(0),a=off(q,tw/2+.8),b=off(q,-tw/2-.8),c=off({...q,x:q.x+q.tx*.9,y:q.y+q.ty*.9},tw/2+.8),e=off({...q,x:q.x+q.tx*.9,y:q.y+q.ty*.9},-tw/2-.8);L.marks.push(`<path d="M${r2(a[0])} ${r2(a[1])}L${r2(b[0])} ${r2(b[1])}M${r2(c[0])} ${r2(c[1])}L${r2(e[0])} ${r2(e[1])}" stroke="${S.accent}" stroke-width="${r2(Math.max(.35,S.sw*1.4))}" fill="none"/>`);[a,b].forEach(keep);
+  if(!closed){const z=at(LEN),f1=off(z,tw/2+.8),f2=off(z,-tw/2-.8);L.marks.push(`<path d="M${r2(f1[0])} ${r2(f1[1])}L${r2(f2[0])} ${r2(f2[1])}" stroke="${S.accent}" stroke-width="${r2(Math.max(.5,S.sw*2))}" fill="none"/>`)}}
+ if(p.arrow){const q=at(Math.min(LEN,step*1.5)),[x,y]=off(q,tw/2+2.6),u=1.6;const tip=[x+q.tx*u,y+q.ty*u],l=[x-q.tx*u+q.nx*u*.8,y-q.ty*u+q.ny*u*.8],r=[x-q.tx*u-q.nx*u*.8,y-q.ty*u-q.ny*u*.8];L.marks.push(`<path d="M${r2(l[0])} ${r2(l[1])}L${r2(tip[0])} ${r2(tip[1])}L${r2(r[0])} ${r2(r[1])}" fill="none" stroke="${S.accent}" stroke-width="${r2(Math.max(.3,S.sw*1.2))}" stroke-linecap="round" stroke-linejoin="round"/>`);keep(off(q,tw/2+4.4))}
+ const x0=Math.min(...xs),y0=Math.min(...ys),x1=Math.max(...xs),y1=Math.max(...ys);bb(x0,y0,x1-x0,y1-y0);cb(x0,y0,x1-x0,y1-y0);return L};
+
 B.path=p=>{const L=lay(),raw=String(p.points||'').trim().split(/\s+/).map(t=>t.split(',').map(Number)).filter(q=>q.length===2&&q.every(isFinite)).slice(0,200),w=+p.width,st=p.style,closed=!!p.closed&&raw.length>2;
  if(raw.length<2){bb(0,0,10,10);return L}
  let P=raw;if(p.smooth&&raw.length>2){P=[];const n=raw.length,g=i=>closed?raw[(i+n)%n]:raw[Math.max(0,Math.min(n-1,i))],seg=closed?n:n-1;for(let i=0;i<seg;i++){const p0=g(i-1),p1=g(i),p2=g(i+1),p3=g(i+2);for(let t=0;t<1;t+=1/12){const t2=t*t,t3=t2*t;P.push([.5*(2*p1[0]+(-p0[0]+p2[0])*t+(2*p0[0]-5*p1[0]+4*p2[0]-p3[0])*t2+(-p0[0]+3*p1[0]-3*p2[0]+p3[0])*t3),.5*(2*p1[1]+(-p0[1]+p2[1])*t+(2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*t2+(-p0[1]+3*p1[1]-3*p2[1]+p3[1])*t3)])}}if(!closed)P.push(raw[n-1])}
@@ -2035,6 +2067,12 @@ compass:{name:'Compass key',cat:'Graphics',ui:'<path d="M12 2l2.5 7.5L22 12l-7.5
  def:{points:8,size:22,labels:'d:1,,d:2,,d:3,,d:4,',tokenSize:5,tokenFrame:'box',ring:true},
  f:[['points','Directions','s',['4','6','8']],['size','Rose size','n',[8,120,1],'mm'],['labels','Labels','t',null,'clockwise from north; cell syntax (d:1, N, i:wave) — leave blanks to skip'],['tokenSize','Label size','n',[2,20,.5],'mm'],['tokenFrame','Label frame','s',['box','circle','none']],['ring','Inner ring','c']],
  pre:[['Die → direction (8)',{}],['Six directions (d6)',{points:6,labels:'d:1,d:2,d:3,d:4,d:5,d:6'}],['Cardinal N E S W',{points:4,labels:'N,E,S,W',tokenFrame:'none',size:18}]]},
+course:{name:'Course (spaces along a path)',cat:'Maps',ui:'<rect x="3" y="5" width="18" height="14" rx="7"/><rect x="7" y="9" width="10" height="6" rx="3"/><path d="M12 5v4M3 12h4M17 12h4M12 15v4"/>',
+ def:{shape:'oval',w:180,h:110,points:'10,70 50,20 110,10 160,40 150,90 90,105 40,95',smooth:true,closed:false,count:40,width:14,lanes:2,gap:0,numbers:'every5',start:1,values:'',marks:'',textSize:2.6,upright:true,startLine:true,arrow:true,reverse:false},
+ f:[['#','Course'],['shape','Shape','s',[['oval','Oval (stadium)'],['circle','Circle'],['rect','Rounded rectangle'],['points','Drawn path']]],['w','Width','n',[30,600,1],'mm'],['h','Height','n',[20,600,1],'mm'],['points','Path points','ta',null,'x,y pairs in mm, for a drawn path'],['smooth','Smooth the path','c'],['closed','Close the path into a loop','c'],['reverse','Run the other way','c'],
+  ['#','Spaces'],['count','Spaces','n',[2,200,1]],['width','Track width','n',[4,60,.5],'mm'],['lanes','Lanes','n',[1,6,1]],['gap','Gap between spaces','n',[0,5,.1],'mm'],
+  ['#','Content'],['numbers','Numbers','s',[['each','Every space'],['every5','Every 5th'],['every10','Every 10th'],['none','None']]],['start','First number','n',[0,999,1]],['values','Values','t',null,'comma list, repeated round the course; replaces numbers'],['marks','Marks','t',null,'space:mark, e.g. 5:star, 12:+2, 20:i:flag'],['textSize','Number size','n',[1,10,.1],'mm'],['upright','Keep numbers upright','c'],['startLine','Start line (finish line on an open path)','c'],['arrow','Direction arrow','c']],
+ pre:[['Two-lane loop',{shape:'oval',lanes:2,count:40,numbers:'none',width:14}],['Three-lane oval, numbered',{shape:'oval',lanes:3,count:36,numbers:'every5',width:18,w:220,h:130}],['Single-lane ring',{shape:'circle',w:140,h:140,lanes:1,count:24,numbers:'each',width:12}],['Rounded score loop',{shape:'rect',w:190,h:130,lanes:1,count:50,numbers:'every5',width:10}],['Winding path',{shape:'points',lanes:1,count:24,numbers:'each',width:10,marks:'8:star,16:+2,24:i:flag'}],['Two-lane road',{shape:'points',lanes:2,count:30,numbers:'none',width:12,closed:false}]]},
 path:{name:'Map path',cat:'Graphics',ui:'<path d="M3 18c4-1 4-8 9-8s5 6 9 5"/>',
  def:{points:'0,20 18,12 34,22 52,10 70,16',tone:'auto',style:'river',width:3,smooth:true,closed:false,ends:false,tint:15},
  f:[['points','Points','ta',null,'x,y pairs in mm, separated by spaces'],['style','Style','s',['river','road','rail','trail','border','wall','line','area','island','lake']],['width','Width','n',[.3,20,.1],'mm'],['smooth','Smooth','c'],['closed','Closed shape','c'],['ends','End dots','c'],['tint','Area tint','n',[0,80,1],'%'],['tone','Water colour','s',['auto','accent','1','2','3','4','5','6']]],
@@ -2180,6 +2218,7 @@ const SHOW={
  field:{combs:['lineStyle',v=>v==='box']},
  text:{pad:['frame',v=>v!=='none']},
  column:{rowGap:['perRow',v=>+v>0]},
+ course:{w:['shape',v=>v!=='points'],h:['shape',v=>v!=='points'],points:['shape',v=>v==='points'],smooth:['shape',v=>v==='points'],closed:['shape',v=>v==='points'],start:['numbers',v=>v!=='none']},
  grid:Object.fromEntries(['coordsAt','numCols','numRows','numColStart','numRowStart','numZeros','numColDesc','numRowDesc','numOrder','numSep'].map(k=>[k,['coords',v=>!!v]])),
  hexmap:Object.fromEntries(['numCols','numRows','numColStart','numRowStart','numZeros','numColDesc','numRowDesc','numOrder','numSep','numOddHigher'].map(k=>[k,['numbers',v=>v==='custom']]))};
 for(const k in SHOW)if(T[k]){const f=new Set(T[k].f.map(x=>x[0]));T[k].show=Object.fromEntries(Object.entries(SHOW[k]).filter(([q])=>f.has(q)))}

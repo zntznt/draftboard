@@ -51,6 +51,15 @@ function pieceChecks(type,trim,bleed,printerDie,texts,img,vb,K,paper){const out=
   const D=img.data,IW=img.width,px=(x,y)=>{const X=Math.round((x-vb.x)*K),Y=Math.round((y-vb.y)*K);if(X<0||Y<0||X>=IW||Y>=img.height)return null;const i=(Y*IW+X)*4;return D[i+3]<128?null:[D[i],D[i+1],D[i+2]]};
   const P=lum(paper)??1,band=.3;let ink=0,tot=0;for(let t=0;t<=1;t+=.02)for(const [x,y] of [[trim.x+trim.w*t,trim.y+band],[trim.x+trim.w*t,trim.y+trim.h-band],[trim.x+band,trim.y+trim.h*t],[trim.x+trim.w-band,trim.y+trim.h*t]]){const c=px(x,y);tot++;if(!c)continue;const y2=.2126*lin(c[0])+.7152*lin(c[1])+.0722*lin(c[2]);if(cr(y2,P)>1.25)ink++}
   if(ink/tot>.25)out.push({check:'bleed',gate:true,model:'a printer\u2019s die (The Game Crafter)',condition:`${(BLEED).toFixed(1)} mm (1/8 in) of bleed past the cut`,msg:`art reaches the cut on ${Math.round(100*ink/tot)}% of the edge with no bleed`,fix:'set bleed to 3.2 mm (1/8 in)',at:trim})}
+ /* trim drift: a cutter moves up to 1/16 in (1.6 mm) either way (PSPrint, SAIC Service Bureau), and The Game Crafter shows
+    0.5 mm of drift as plainly visible on a 1.5 mm border. A printed border closer to the cut than that can be cut off on one
+    side and doubled on the other. Found on the raster: walking in from the cut along the middle of each side, the first
+    change of ink past any cut guide (0.2 mm); a border is a change at the same depth on all four sides. */
+ if(img){const D=img.data,IW=img.width,px=(x,y)=>{const X=Math.round((x-vb.x)*K),Y=Math.round((y-vb.y)*K);if(X<0||Y<0||X>=IW||Y>=img.height)return null;const i=(Y*IW+X)*4;return D[i+3]<128?null:.2126*lin(D[i])+.7152*lin(D[i+1])+.0722*lin(D[i+2])};
+  const P0=lum(paper)??1,side=(f)=>{const ds=[];for(let t=.2;t<=.8;t+=.05){const c0=px(...f(t,.2))??P0;let d=null;for(let s=.25;s<=2.2;s+=.05){const c=px(...f(t,s))??P0;if(cr(c,c0)>1.6){d=s;break}}if(d!=null)ds.push(d)}
+   if(ds.length<10)return null;ds.sort((a,b)=>a-b);const m=ds[ds.length>>1];return ds.filter(d=>Math.abs(d-m)<=.3).length>=ds.length*.7?m:null};
+  const S4=[side((t,s)=>[trim.x+trim.w*t,trim.y+s]),side((t,s)=>[trim.x+trim.w*t,trim.y+trim.h-s]),side((t,s)=>[trim.x+s,trim.y+trim.h*t]),side((t,s)=>[trim.x+trim.w-s,trim.y+trim.h*t])];
+  if(S4.every(d=>d!=null&&d>=.25&&d<1.6)&&Math.max(...S4)-Math.min(...S4)<.6){const d=S4.reduce((a,b)=>a+b)/4;out.push({check:'drift',gate:false,model:'trimming (a cutter moves up to 1/16 in, 1.6 mm, either way)',condition:'a printed border at least 1.6 mm inside the cut, or none',msg:`a border ${d.toFixed(1)} mm inside the cut can be trimmed off on one side and doubled on the other`,fix:'move the border in past 1.6 mm (3 mm hides drift better), or drop it',at:trim})}}
  const close=texts.filter(q=>q.L<trim.x+SAFE||q.R>trim.x+trim.w-SAFE||q.T<trim.y+SAFE||q.B>trim.y+trim.h-SAFE);
  if(close.length&&type==='card')out.push({check:'safe',gate:false,model:'a printer\u2019s cut (The Game Crafter)',condition:'text 3.2 mm (1/8 in) inside the cut line',msg:`${close.length} text${close.length>1?'s':''} inside the drift zone: \u201c${close[0].s.slice(0,18)}\u201d`,fix:'raise the card\u2019s inset, or move the text in',at:{x:close[0].L,y:close[0].T,w:close[0].R-close[0].L,h:close[0].B-close[0].T}});
  const cut=texts.filter(q=>q.L<trim.x-.15||q.R>trim.x+trim.w+.15||q.T<trim.y-.15||q.B>trim.y+trim.h+.15);
@@ -81,5 +90,17 @@ function cueChecks(report){const out=[];const T=report&&report.terrain;if(!T)ret
 function toneGroups(items){const groups=new Map();items.forEach(it=>{if(!it.accent)return;const k=it.sig;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(it)});const out=[];
  groups.forEach(g=>{const cols=[...new Set(g.map(x=>x.accent.toLowerCase()))];if(cols.length<2)return;const bad=[];for(let i=0;i<cols.length;i++)for(let j=i+1;j<cols.length;j++){const k=cr(lum(cols[i]),lum(cols[j]));if(k<CUE_CR)bad.push([cols[i],cols[j],k])}
   if(bad.length)out.push({ids:g.filter(x=>bad.some(b=>b[0]===x.accent.toLowerCase()||b[1]===x.accent.toLowerCase())).map(x=>x.id),bad})});return out}
-window.DBChecks={markChecks,lineChecks,pieceChecks,collisionChecks,cueChecks,toneGroups,NOWRITE,constants:{CUE_CR,LINE_MIN,BLEED,SAFE,PENCIL_Y,MARK_CR,BOX_MIN}};
+/* Duplex at home: the back side lands off the front by about 1/16 to 1/8 in (1.6 to 3.2 mm) on home printers, as users
+   report on HP's support forum, and Canon notes its own adjustment can't correct offsets under 1 mm. So on a sheet printed
+   fronts-and-backs: back text needs DUPLEX mm of room inside each cut, and pieces with different backs need a gap at least
+   that wide (with bleed) or a shifted back shows a sliver of its neighbour's. pcs: back pieces {x,y,w,h,texts,col}. */
+const DUPLEX=3.175;
+function duplexChecks(pcs,gap){const out=[];if(!pcs.length)return out;
+ const close=pcs.filter(p=>p.texts.some(q=>q.L<p.x+DUPLEX||q.R>p.x+p.w-DUPLEX||q.T<p.y+DUPLEX||q.B>p.y+p.h-DUPLEX)).length;
+ const cols=new Set(pcs.map(p=>p.col).filter(Boolean)),differ=cols.size>1&&gap<DUPLEX;
+ if(close||differ)out.push({check:'duplex',gate:false,model:'home duplex printing (backs land 1/16 to 1/8 in off the fronts)',condition:`back text ${DUPLEX.toFixed(1)} mm inside each cut${cols.size>1?`, and a ${DUPLEX.toFixed(1)} mm gap between pieces whose backs differ`:''}`,
+  msg:[close?`${close} of ${pcs.length} backs have text within ${DUPLEX.toFixed(1)} mm of the cut`:'',differ?`pieces with different backs ${gap>0?`are ${gap} mm apart`:'touch'}, so a shifted back shows a sliver of its neighbour`:''].filter(Boolean).join('; '),
+  fix:'print the duplex test page (Playtest print) to measure your printer; if it is off by more than the room you have, print fronts and backs as separate sheets and align them by hand',at:null});
+ return out}
+window.DBChecks={markChecks,lineChecks,pieceChecks,collisionChecks,cueChecks,toneGroups,duplexChecks,NOWRITE,constants:{DUPLEX,CUE_CR,LINE_MIN,BLEED,SAFE,PENCIL_Y,MARK_CR,BOX_MIN}};
 })();

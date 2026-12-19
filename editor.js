@@ -1198,7 +1198,9 @@ async function checkEl(el){const c=built(el);if(CHK.has(c))return CHK.get(c);con
    const merged=el.type==='merge',pcs=(el.type==='card'||el.type==='counter')&&b.core?[{type:el.type,...b.core,bleed:+el.p.bleed||0}]:(b.pieces||[]),die=merged?el.p.dieLines&&el.p.dieColor==='magenta'&&+el.p.gap>0:el.p.dieColor==='magenta',paper=hexOk(st.paper)?st.paper:'#ffffff',agg=new Map();
    pcs.forEach(pc=>{const tr={x:pc.x,y:pc.y,w:pc.w,h:pc.h},mine=merged?texts.filter(q=>{const cx=(q.L+q.R)/2,cy=(q.T+q.B)/2;return cx>tr.x-1&&cx<tr.x+tr.w+1&&cy>tr.y-1&&cy<tr.y+tr.h+1}):texts;
     DC.pieceChecks(pc.type,tr,pc.bleed,die,mine,img,vb,K,paper).forEach(f=>{const a=agg.get(f.check);if(a)a.n++;else agg.set(f.check,{f,n:1})})});
-   agg.forEach(({f,n})=>F.push(merged&&pcs.length>1?{...f,msg:`${f.msg} (on ${n} of ${pcs.length} pieces)`}:f))}
+   agg.forEach(({f,n})=>F.push(merged&&pcs.length>1?{...f,msg:`${f.msg} (on ${n} of ${pcs.length} pieces)`}:f))
+   if(merged&&el.p.faces==='duplex'&&DC.duplexChecks){const backs=pcs.filter(pc=>pc.side==='back').map(pc=>{const cx=pc.x+pc.w/2,cy=pc.y+pc.h/2,X=Math.round((cx-vb.x)*K),Y=Math.round((pc.y+pc.h*.12-vb.y)*K);let col=null;if(img&&X>=0&&Y>=0&&X<img.width&&Y<img.height){const i=(Y*img.width+X)*4;col=img.data[i+3]<128?null:((img.data[i]>>4)+','+(img.data[i+1]>>4)+','+(img.data[i+2]>>4))}
+     return{...pc,col,texts:texts.filter(q=>{const qx=(q.L+q.R)/2,qy=(q.T+q.B)/2;return qx>pc.x&&qx<pc.x+pc.w&&qy>pc.y&&qy<pc.y+pc.h})}});F.push(...DC.duplexChecks(backs,+el.p.gap||0))}}
   finally{host.remove()}}
  F.sort((a,b)=>b.gate-a.gate);CHK.set(c,F);return F}
 

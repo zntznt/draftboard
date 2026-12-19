@@ -35,7 +35,7 @@ function save(g,name,exposed){const kids=g.children.map(c=>({...clone(c),id:c.id
  const vals={};fields.forEach(f=>{const c=kids.find(x=>x.id===f.ci);vals[f.id]=clone(c.p[f.k])});const keep=g.tplEdit;
  g.tpl={id:tp.id,rev:tp.rev,vals:keep&&keep.vals?{...vals,...Object.fromEntries(Object.entries(keep.vals).filter(([k])=>fields.some(f=>f.id===k)))}:vals,rep:keep&&keep.rep?keep.rep:{...REP0}};delete g.tplEdit;g.name=tp.name;
  materialize(g);instances(tp.id).forEach(e=>{if(e!==g)materialize(e)});return tp}
-function insert(id,at){const tp=byId(id);if(!tp)return null;const vals={};tp.fields.forEach(f=>{const c=tp.group.children.find(x=>x.id===f.ci);if(c)vals[f.id]=clone(c.p[f.k])});
+function insert(id,at){const tp=adopt(id);if(!tp)return null;const vals={};tp.fields.forEach(f=>{const c=tp.group.children.find(x=>x.id===f.ci);if(c)vals[f.id]=clone(c.p[f.k])});
  const g={id:nid(),type:'group',name:tp.name,x:Math.round(at.x),y:Math.round(at.y),rot:0,op:1,hidden:false,locked:false,children:[],tpl:{id:tp.id,rev:tp.rev,vals,rep:{...REP0}}};materialize(g);return g}
 function setVal(g,fid,v){if(!g.tpl)return;g.tpl.vals={...(g.tpl.vals||{}),[fid]:v};materialize(g)}
 function setRep(g,k,v){if(!g.tpl)return;g.tpl.rep={...REP0,...(g.tpl.rep||{}),[k]:v};materialize(g)}
@@ -45,6 +45,11 @@ function detach(g){delete g.tpl;delete g.tplEdit;g.children.forEach((c,i)=>{c.id
 function edit(g){const tp=byId(g.tpl&&g.tpl.id);if(!tp)return;g.tplEdit={id:tp.id,vals:clone(g.tpl.vals||{}),rep:clone({...REP0,...(g.tpl.rep||{})})};
  /* the design as saved: the template's own values, {n} as written, one copy */
  g.children=clone(tp.group.children);delete g.tpl}
+/* the library: templates shared by every project in this browser (kept beside the preset library; not synced to an account) */
+const LIBK='__templates',libList=()=>{const o=api.libGet()[LIBK];return Array.isArray(o)?o:[]};
+function publish(id){const tp=byId(id);if(!tp)return;const all=api.libGet(),L=Array.isArray(all[LIBK])?all[LIBK]:(all[LIBK]=[]);const i=L.findIndex(x=>x.id===tp.id);const c=clone(tp);if(i>=0)L[i]=c;else L.push(c);api.libSet(all)}
+function adopt(id){let tp=byId(id);if(tp)return tp;const L=libList().find(x=>x.id===id);if(!L)return null;tp=clone(L);list().push(tp);return tp}
+function libRemove(id){const all=api.libGet();if(Array.isArray(all[LIBK])){all[LIBK]=all[LIBK].filter(x=>x.id!==id);if(!all[LIBK].length)delete all[LIBK];api.libSet(all)}}
 function remove(id){instances(id).forEach(detach);const d=D();d.templates=list().filter(t=>t.id!==id)}
 /* ---------- inspector ---------- */
 function exposedNow(g){const tp=g.tplEdit&&byId(g.tplEdit.id);return new Set(tp?tp.fields.map(f=>f.ci+':'+f.k):[])}
@@ -60,5 +65,5 @@ function instanceHTML(g){const tp=byId(g.tpl.id);if(!tp)return`<p class="hint">I
  <div class="lbl" style="margin:10px 0 4px">Repeat</div>
  ${api.ctl(['n','Copies','n',[1,60,1]],R.n,'tr')}${api.ctl(['dir','Direction','s',[['down','Down the sheet'],['right','Across the sheet']]],R.dir,'tr')}${api.ctl(['gap','Gap','n',[0,40,.5],'mm'],R.gap,'tr')}${api.ctl(['start','First {n}','n',[0,999,1]],R.start,'tr')}
  <div class="acts"><button class="btn sm" data-act="tpledit">Edit template</button><button class="btn sm ghost" data-act="tpldetach">Make it a plain group</button></div>`}
-function projectHTML(){const L=list();if(!L.length)return'';return`<div class="lbl" style="margin-top:12px">Templates</div><p class="hint" style="margin:2px 0 6px">Groups saved with chosen fields exposed. Insert them from the Insert tab.</p><div class="plist">${L.map(t=>`<div class="prst"><div><b>${esc(t.name)}</b><small>${t.group.children.length} element${t.group.children.length>1?'s':''} \u00b7 ${t.fields.length} field${t.fields.length===1?'':'s'} \u00b7 ${instances(t.id).length} in use</small></div><div class="pacts"><button class="ib" data-tpldel="${t.id}" title="Delete the template (its copies become plain groups)" aria-label="Delete template ${esc(t.name)}">\u00d7</button></div></div>`).join('')}</div>`}
-return{list,byId,save,insert,materialize,setVal,setRep,detach,edit,remove,instances,saveHTML,instanceHTML,projectHTML,REP0}};
+function projectHTML(){const L=list();if(!L.length)return'';return`<div class="lbl" style="margin-top:12px">Templates</div><p class="hint" style="margin:2px 0 6px">Groups saved with chosen fields exposed. Insert them from the Insert tab.</p><div class="plist">${L.map(t=>`<div class="prst"><div><b>${esc(t.name)}</b><small>${t.group.children.length} element${t.group.children.length>1?'s':''} \u00b7 ${t.fields.length} field${t.fields.length===1?'':'s'} \u00b7 ${instances(t.id).length} in use</small></div><div class="pacts">${libList().some(x=>x.id===t.id&&(x.rev||0)>=(t.rev||0))?'<span class="pst ok">library</span>':`<button class="btn sm ghost" data-tplpub="${t.id}">${libList().some(x=>x.id===t.id)?'Update library':'Add to library'}</button>`}<button class="ib" data-tpldel="${t.id}" title="Delete the template (its copies become plain groups)" aria-label="Delete template ${esc(t.name)}">\u00d7</button></div></div>`).join('')}</div>`}
+return{libList,publish,adopt,libRemove,list,byId,save,insert,materialize,setVal,setRep,detach,edit,remove,instances,saveHTML,instanceHTML,projectHTML,REP0}};

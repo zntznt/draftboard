@@ -1151,24 +1151,29 @@ $('#vis-check').addEventListener('click',()=>visCheck());
 const hexOk=c=>/^#[0-9a-f]{6}$/i.test(c||'');
 const rgbHex=(r,g,b)=>'#'+[r,g,b].map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
 function visRaster(svg,w,h,K){return new Promise(ok=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(w*K));c.height=Math.max(1,Math.ceil(h*K));const g=c.getContext('2d');g.drawImage(im,0,0,c.width,c.height);try{ok(g.getImageData(0,0,c.width,c.height))}catch(e){ok(null)}URL.revokeObjectURL(im.src)};im.onerror=()=>ok(null);im.src=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))})}
-async function visCheck(){const rep=$('#vis-rep');rep.innerHTML='<p>Checking…</p>';const K=8,out=[],host=document.createElement('div');host.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden';document.body.appendChild(host);
- const leaves=[];const walk=(list)=>list.forEach(e=>{if(e.hidden)return;if(e.type==='group')walk(e.children);else leaves.push(e)});walk(doc.els);
- const Xs=VSN.a>20?VSN.a:40,need=Math.ceil(capNeed(Xs,vDist())*10)/10,fore=vFore();
- for(const el of leaves){const st={...RW.STYLE_DEF,...eff(el)};const c=built(el),b=c.b;const vb=`${b.x-1} ${b.y-1} ${b.w+2} ${b.h+2}`;
+/* every label on the given elements, measured against the drawing under it as rasterised. mapCol, if given, maps every
+   printed colour before measuring (a modelled print); paper and text go through it too. */
+const mapSvgCols=(str,f)=>f?str.replace(/#[0-9a-f]{6}\b/gi,m=>f(m)):str;
+async function labelScan(leaves,K,mapCol){const out=[],host=document.createElement('div');host.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden';document.body.appendChild(host);
+ try{for(const el of leaves){const st={...RW.STYLE_DEF,...eff(el)};const c=built(el),b=c.b;const vb=`${b.x-1} ${b.y-1} ${b.w+2} ${b.h+2}`;
   host.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${b.w+2}" height="${b.h+2}"><defs>${c.defs}</defs>${b.body}</svg>`;const sv=host.firstChild;const T=[...sv.querySelectorAll('text[data-cap]:not([data-deco])')];if(!T.length)continue;
   const boxes=T.map(t=>{const r=t.getBBox(),m=sv.getCTM().inverse().multiply(t.getCTM()),p=(x,y)=>({x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f}),q=[p(r.x,r.y),p(r.x+r.width,r.y+r.height)];return{t,x0:Math.min(q[0].x,q[1].x),x1:Math.max(q[0].x,q[1].x),y0:Math.min(q[0].y,q[1].y),y1:Math.max(q[0].y,q[1].y)}});
-  const img=await visRaster(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${b.w+2}mm" height="${b.h+2}mm"><defs>${c.defs}</defs>${b.body.replace(/<text[\s\S]*?<\/text>/g,'')}</svg>`,b.w+2,b.h+2,K);if(!img)continue;
-  const P=hexOk(st.paper)?st.paper:'#ffffff',pr=parseInt(P.slice(1,3),16),pg=parseInt(P.slice(3,5),16),pb=parseInt(P.slice(5,7),16);
-  for(const q of boxes){const t=q.t,s=t.textContent.trim();if(!s)continue;const fill=t.getAttribute('fill'),col=hexOk(fill)?fill:hexOk(t.getAttribute('stroke'))?t.getAttribute('stroke'):null;if(!col)continue;
+  const img=await visRaster(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${b.w+2}mm" height="${b.h+2}mm"><defs>${mapSvgCols(c.defs,mapCol)}</defs>${mapSvgCols(b.body.replace(/<text[\s\S]*?<\/text>/g,''),mapCol)}</svg>`,b.w+2,b.h+2,K);if(!img)continue;
+  const P0=hexOk(st.paper)?st.paper:'#ffffff',P=mapCol?mapCol(P0):P0,pr=parseInt(P.slice(1,3),16),pg=parseInt(P.slice(3,5),16),pb=parseInt(P.slice(5,7),16);
+  for(const q of boxes){const t=q.t,s=t.textContent.trim();if(!s)continue;const fill=t.getAttribute('fill'),c0=hexOk(fill)?fill:hexOk(t.getAttribute('stroke'))?t.getAttribute('stroke'):null;if(!c0)continue;const col=mapCol?mapCol(c0):c0;
    const X0=Math.max(0,Math.floor((q.x0-b.x+1)*K)),X1=Math.min(img.width-1,Math.ceil((q.x1-b.x+1)*K)),Y0=Math.max(0,Math.floor((q.y0-b.y+1)*K)),Y1=Math.min(img.height-1,Math.ceil((q.y1-b.y+1)*K));if(X1<=X0||Y1<=Y0)continue;
    const cnt=new Map();for(let y=Y0;y<=Y1;y+=2)for(let x=X0;x<=X1;x+=2){const i=(y*img.width+x)*4,a=img.data[i+3]/255,r=img.data[i]*a+pr*(1-a),g=img.data[i+1]*a+pg*(1-a),bl=img.data[i+2]*a+pb*(1-a),k=(r>>4)+','+(g>>4)+','+(bl>>4);const v=cnt.get(k)||[0,0,0,0];v[0]++;v[1]+=r;v[2]+=g;v[3]+=bl;cnt.set(k,v)}
    let mv=null;cnt.forEach(v=>{if(!mv||v[0]>mv[0])mv=v});if(!mv)continue;const bg=rgbHex(mv[1]/mv[0],mv[2]/mv[0],mv[3]/mv[0]);
-   const cap=+t.getAttribute('data-cap'),wt=+t.getAttribute('font-weight')||400,nd=RW.vision.needFor(cap,wt),v=RW.vision.crViews(col,bg),cvd=Math.min(v[1],v[2],v[3]);
+   const cap=+t.getAttribute('data-cap'),wt=+t.getAttribute('font-weight')||400;out.push({el,s,cap,wt,t,col,bg,v:RW.vision.crViews(col,bg),nd:RW.vision.needFor(cap,wt)})}}}
+ finally{host.remove()}return out}
+async function visCheck(){const rep=$('#vis-rep');rep.innerHTML='<p>Checking…</p>';const K=8;
+ const leaves=[];const walk=(list)=>list.forEach(e=>{if(e.hidden)return;if(e.type==='group')walk(e.children);else leaves.push(e)});walk(doc.els);
+ const Xs=VSN.a>20?VSN.a:40,need=Math.ceil(capNeed(Xs,vDist())*10)/10,fore=vFore();
+ const out=(await labelScan(leaves,K)).map(o=>{const {t,cap,v,nd}=o,cvd=Math.min(v[1],v[2],v[3]);
    const probs=[];if(v[0]<nd)probs.push(`contrast ${v[0].toFixed(1)}:1, needs ${nd}:1`);else if(cvd<Math.min(nd,3))probs.push(`drops to ${cvd.toFixed(1)}:1 for ${['','protan','deutan','tritan'][v.indexOf(cvd)]} readers`);
    if(t.getAttribute('data-over'))probs.push(`too long for its space even at the smallest size (${RW.FIT_FLOOR} mm or 15% under the set size); abbreviate it or give it more room`);
    if(Math.round(cap*fore*10)/10<need)probs.push(`${cap.toFixed(1)} mm capitals${fore<.995?` (read as ${(cap*fore).toFixed(1)} mm tall from this seat)`:''}; 20/${Xs} at ${Math.round(vDist()/10)} cm needs ${need.toFixed(1)} mm`);
-   out.push({el,s,cap,v,bg,col,probs})}}
- host.remove();
+   return{...o,probs}});
  const bad=out.filter(o=>o.probs.length),byEl=new Map();bad.forEach(o=>{if(!byEl.has(o.el.id))byEl.set(o.el.id,[]);byEl.get(o.el.id).push(o)});
  const minCap=out.length?Math.min(...out.map(o=>o.cap)):0,lim=minCap?Math.floor(20*minCap*fore/(vDist()*Math.tan(5/60*Math.PI/180)*1.3)):0;
  let h=`<p>${out.length} labels and numbers checked on ${leaves.length} elements. Size target: a 20/${Xs} reader ${seatOf()?`seated, reading ${seatOf().label} (${Math.round(vDist()/10)} cm away, seen at ${Math.round(vElev()*180/Math.PI)}\u00b0, so heights read at ${Math.round(fore*100)}%)`:`at ${VSN.d/10} cm`}, which needs capitals of ${need.toFixed(1)} mm${VSN.a>20?'':' (20/40 is the usual line between typical and impaired sight)'}. Smallest text is ${minCap.toFixed(1)} mm, readable to about 20/${lim} at that distance.</p>`;
@@ -1283,5 +1288,5 @@ refreshAll();requestAnimationFrame(()=>fit());
 const PTX=window.DBPlaytest?window.DBPlaytest({sceneSVG,allSheets,toPDF,visRaster,saveSoon,slug,r2,RW,KEY,loadJS,EX,aabb,doc:()=>doc}):null;
 const playtestOptions=()=>PTX.playtestOptions(),playtestChange=t=>PTX?PTX.playtestChange(t):false,exportPlaytest=()=>PTX.exportPlaytest();
 window.__playtest=PTX;
-window.__forge={checkEl,runChecks,runBlur,blurFindings:()=>BLUR,built,inkBoxes,bundledFontCSS,blAct,blRef,previewFix,applyFix,cancelFix,preview:()=>PREVIEW,history:()=>H,findings:()=>FIND,ensureFonts,setExRun:o=>{EXRUN={...EXRUN,...o}},fmtOf,foldLines,openLibrary,openKeys,addPage,draw,switchProject,cur:()=>curId,doc:()=>doc,coreBox,aabb,tidy,select,add,sceneSVG,symbolSheet,toPDF,toPNG,bundledFont,ORIGINAL_TTF,PDF_FONTS,loadJS,align,group,ungroup,undo,redo,fit,V};
+window.__forge={checkEl,runChecks,runBlur,labelScan,blurFindings:()=>BLUR,built,inkBoxes,bundledFontCSS,blAct,blRef,previewFix,applyFix,cancelFix,preview:()=>PREVIEW,history:()=>H,findings:()=>FIND,ensureFonts,setExRun:o=>{EXRUN={...EXRUN,...o}},fmtOf,foldLines,openLibrary,openKeys,addPage,draw,switchProject,cur:()=>curId,doc:()=>doc,coreBox,aabb,tidy,select,add,sceneSVG,symbolSheet,toPDF,toPNG,bundledFont,ORIGINAL_TTF,PDF_FONTS,loadJS,align,group,ungroup,undo,redo,fit,V};
 })();

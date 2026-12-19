@@ -17,7 +17,7 @@ const PT_PAPER={letter:{w:215.9,h:279.4,name:'US Letter'},a4:{w:210,h:297,name:'
 const PT_LETTERS='ABCD';
 /* countries that use US Letter (most of the Americas and the Philippines); everyone else A4. A starting guess only. */
 const PT_LETTER_REGIONS=new Set(['US','CA','MX','PH','CL','CO','VE','PR','GT','CR','PA','DO','SV','NI','HN','BO']);
-let PT={paper:PT_LETTER_REGIONS.has(((navigator.language||'').split('-')[1]||'').toUpperCase())?'letter':'a4',copies:'fit',stamp:true,compare:[],duplex:false,lowInk:false};
+let PT={paper:PT_LETTER_REGIONS.has(((navigator.language||'').split('-')[1]||'').toUpperCase())?'letter':'a4',copies:'fit',stamp:true,compare:[],duplex:false,lowInk:false,testPage:false};
 try{Object.assign(PT,JSON.parse(localStorage.getItem(KEY+'-pt')||'{}'))}catch(e){}
 const ptSave=()=>{try{localStorage.setItem(KEY+'-pt',JSON.stringify(PT))}catch(e){}};
 const ptDate=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`};
@@ -100,6 +100,36 @@ function ptDuplex(paper){const pw=paper.w,ph=paper.h,pts=[[30,40],[pw-30,40],[pw
  const back=pts.map(([x,y])=>scale(pw-x,y)).join('')+`<text x="${r2(pw/2)}" y="${r2(ph/2-22)}" font-size="4" ${PT_FONT} font-weight="700" fill="${PT_INK}" text-anchor="middle">Duplex test, back</text><text x="${r2(pw/2)}" y="${r2(ph/2-15)}" font-size="2.8" ${PT_FONT} fill="${PT_INK}" text-anchor="middle">Scales are in millimetres: the offset you read is how far backs will sit from fronts.</text>`;
  return[{pw,ph,body:front,duplex:'front'},{pw,ph,body:back,duplex:'back'}]}
 
+/* print test page: what the checks model, put on the printer and paper that will actually be used. A real print is the
+   only test of degraded output (toner saving, a tired cartridge, a copier, cheap stock): the screen can't predict it, so
+   this page asks the designer to look and mark instead. Type in each role at 1.6 to 3.2 mm capitals, line weights from
+   0.25 pt, the fills players write on (with room for a pencil mark), and the six palette colours to show a colour-blind
+   tester and to photocopy in black and white. */
+const lerpHex=(a,t,b)=>{const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const A=p(a),B=p(b);return'#'+A.map((v,i)=>Math.round(B[i]+(v-B[i])*t).toString(16).padStart(2,'0')).join('')};
+function ptStyleTest(paper,theme,o){const st={...RW.STYLE_DEF,...theme},pw=paper.w,ph=paper.h,x0=PT_M+4,w=pw-2*x0;let y=PT_M+10,s='',defs='';const hx=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#ffffff';
+ const T=(t,x,yy,sz=2.8,wt=400,anchor='start')=>{s+=`<text x="${r2(x)}" y="${r2(yy)}" font-size="${sz}" ${PT_FONT} font-weight="${wt}" fill="${PT_INK}" text-anchor="${anchor}">${ptEsc(t)}</text>`};
+ const box=(x,yy,sz=3.2)=>{s+=`<rect x="${r2(x)}" y="${r2(yy)}" width="${sz}" height="${sz}" fill="#ffffff" stroke="${PT_INK}" stroke-width=".25"/>`};
+ const P=hx(st.paper);T(`Print test${o.letter?` \u00b7 version ${o.letter}`:` \u00b7 ${o.name}`}`,x0,y,5,700);y+=6;
+ T('Print at Actual size on the paper and printer you will playtest with, at the quality you will use. Look at it from 40 cm (a forearm away).',x0,y,2.6);y+=4.2;
+ T('Tick what reads, circle what does not. The screen can\u2019t predict toner saving, a worn cartridge, a copier or cheap paper: this page can.',x0,y,2.6);y+=9;
+ /* 1. type: every role at four sizes, on the style's paper */
+ T('1. Type',x0,y,3.4,700);y+=3;const sizes=[1.6,2,2.5,3.2],roles=[['Numerals','numeral','0123456789'],['Labels','label','Score round'],['Titles','title','Final tally'],['Body','body','Cross off a box']],lw=24,cw=(w-lw)/sizes.length,rh=9;
+ s+=`<rect x="${r2(x0+lw)}" y="${r2(y)}" width="${r2(w-lw)}" height="${r2(rh*roles.length+6)}" fill="${P}"/>`;sizes.forEach((c,i)=>T(`${c} mm caps`,x0+lw+i*cw+1.5,y+4,2.2,700));y+=6;
+ roles.forEach(([nm,role,txt])=>{T(nm,x0,y+rh*.62,2.6,700);sizes.forEach((c,i)=>{const b=RW.build('text',{text:txt,font:role,size:c,width:0},st);defs+=RW.takeDefs?RW.takeDefs():'';const k=Math.min(1,(cw-8)/Math.max(1,b.w));
+   s+=`<g transform="translate(${r2(x0+lw+i*cw+1.5)} ${r2(y+rh/2-b.h/2-b.y)})${k<1?` scale(${r2(k)})`:''}">${b.body}</g>`;box(x0+lw+(i+1)*cw-4.6,y+rh/2-1.6)});y+=rh});y+=7;
+ /* 2. lines */
+ T('2. Lines',x0,y,3.4,700);y+=6;const MM=25.4/72;[['0.25 pt (the thinnest print houses hold)',.25*MM],['0.5 pt',.5*MM],[`this style\u2019s stroke (${st.stroke} pt)`,(+st.stroke||.6)*MM],[`its outer frames (${r2((+st.stroke||.6)*(+st.outer||1.4))} pt)`,(+st.stroke||.6)*(+st.outer||1.4)*MM]].forEach(([l,sw])=>{
+  s+=`<rect x="${r2(x0)}" y="${r2(y-3)}" width="64" height="5" fill="${P}"/><path d="M${r2(x0+2)} ${r2(y-.5)}H${r2(x0+62)}" stroke="${hx(st.ink)}" stroke-width="${r2(Math.max(.01,sw))}" fill="none"/>`;T(l,x0+68,y+.4,2.5);box(x0+w-3.2,y-2.2);y+=7});y+=4;
+ /* 3. pencil on every ground players write on or near */
+ T('3. Pencil',x0,y,3.4,700);T('Make a pencil mark in each square. Circle any you can\u2019t see from 40 cm.',x0+22,y,2.6);y+=4;
+ const tint=lerpHex(hx(st.accent),Math.max(0,Math.min(1,(+st.tint||14)/100)),P),grounds=[['Paper',P],['Tinted cell',tint],['Accent',hx(st.accent)],['Secondary',hx(st.accent2)],...[1,2,3,4,5,6].map(i=>[`Area ${i}`,hx(st['a'+i])])],gw=w/grounds.length;
+ grounds.forEach(([l,c],i)=>{const gx=x0+i*gw;s+=`<rect x="${r2(gx+1)}" y="${r2(y)}" width="${r2(gw-2)}" height="${r2(gw-2)}" fill="${c}" stroke="${PT_GUIDE}" stroke-width=".15"/>`;T(l,gx+gw/2,y+gw+1.6,2.1,400,'middle')});y+=gw+9;
+ /* 4. palette */
+ T('4. Colours',x0,y,3.4,700);T('Ask a colour-blind tester which squares they can tell apart, and photocopy this page in black and white: which pairs merge?',x0+22,y,2.6);y+=4;
+ const pw6=w/6;[1,2,3,4,5,6].forEach(i=>{const gx=x0+(i-1)*pw6;s+=`<rect x="${r2(gx+1)}" y="${r2(y)}" width="${r2(pw6-2)}" height="14" fill="${hx(st['a'+i])}"/>`;T(String(i),gx+pw6/2,y+18,2.6,700,'middle')});y+=24;
+ T('Notes',x0,y,3.4,700);y+=8;for(let k=0;k<3&&y<ph-PT_M-PT_FOOT-4;k++){s+=`<path d="M${r2(x0)} ${r2(y)}H${r2(x0+w)}" stroke="${PT_GUIDE}" stroke-width=".2" fill="none"/>`;y+=8}
+ return{pw,ph,body:(defs?`<defs>${defs}</defs>`:'')+s,letter:o.letter,test:true}}
+
 /* feedback page for testers: feel, then use, by blind letter */
 function ptFeedback(paper,letters,o){const pw=paper.w,ph=paper.h,x=PT_M+6,w=pw-2*x;let y=PT_M+12,s='';const T=(t,sz=3,wt=400,dy=6)=>{s+=`<text x="${r2(x)}" y="${r2(y)}" font-size="${sz}" ${PT_FONT} font-weight="${wt}" fill="${PT_INK}">${ptEsc(t)}</text>`;y+=dy};
  const line=()=>{s+=`<path d="M${r2(x)} ${r2(y)}H${r2(x+w)}" stroke="${PT_GUIDE}" stroke-width=".2" fill="none"/>`;y+=8};
@@ -129,7 +159,7 @@ async function buildPlaytest(){const paper=PT_PAPER[PT.paper]||PT_PAPER.letter,v
  const names=[null,...PT.compare.filter(n=>RW.STYLES.some(s=>s.name===n))].slice(0,4),cmp=names.length>1;
  const order=names.map((n,i)=>i);if(cmp)for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
  const sets=[],key=[];for(let li=0;li<names.length;li++){const n=names[order[li]],letter=cmp?PT_LETTERS[li]:null,theme=n?{...RW.STYLE_DEF,...RW.STYLES.find(s=>s.name===n).style}:D().theme;
-  const units=await ptWithTheme(theme,PT.lowInk,async()=>ptUnits());sets.push(...ptPagesFor(units,paper,letter));if(cmp)key.push([letter,n||curStyleName()])}
+  const units=await ptWithTheme(theme,PT.lowInk,async()=>ptUnits());sets.push(...ptPagesFor(units,paper,letter));if(PT.testPage)sets.push(ptStyleTest(paper,PT.lowInk?PT_LOW(theme):theme,{letter,name:n||curStyleName()}));if(cmp)key.push([letter,n||curStyleName()])}
  let pages=sets;if(cmp)pages=pages.concat([ptFeedback(paper,key.map(k=>k[0]),{v,date})]);
  if(PT.duplex){if(pages.length%2)pages=pages.concat([{pw:paper.w,ph:paper.h,body:'',blank:true}]);pages=pages.concat(ptDuplex(paper))}
  const N=pages.length,main=pages.map((p,i)=>ptPage(p.pw,p.ph,p.body+(p.blank?'':ptFooter(p.pw,p.ph,{stamp:PT.stamp,v,date,project:D().name,letter:p.letter,tile:p.tile,page:i+1,pages:N,foot:p.foot}))));
@@ -152,11 +182,11 @@ function playtestOptions(){const styles=RW.STYLES.map(s=>s.name).filter(n=>n!==D
  return`<div class="row2" style="grid-template-columns:1fr 1fr;align-items:end"><div><div class="lbl">Paper</div><div class="ctl"><select id="pt-paper"><option value="letter"${PT.paper==='letter'?' selected':''}>US Letter (8.5 \u00d7 11 in)</option><option value="a4"${PT.paper==='a4'?' selected':''}>A4 (210 \u00d7 297 mm)</option></select></div></div>
  <div><div class="lbl">Copies per page</div><div class="ctl"><select id="pt-copies"><option value="fit"${PT.copies==='fit'?' selected':''}>As many as fit</option><option value="one"${PT.copies==='one'?' selected':''}>One</option></select></div></div></div>
  <p class="hint" style="margin:6px 0 8px">Prints ${ptWhat()} at 100% on ${PT_PAPER[PT.paper].name}: ${ptPlan()}. Pieces sit inside 1/4 in margins. Larger pieces are tiled with a 10 mm overlap. Every page gets a 50 mm scale bar to check it printed at Actual size.</p>
- <div class="acts" style="flex-direction:column;align-items:stretch;gap:8px">${chk('pt-stamp',PT.stamp,`Draft stamp (this will be v${v})`,'Version, date and project in the footer, with a notes line')}${chk('pt-low',PT.lowInk,'Low ink','White paper, no textures, light fills; text colours are re-picked for each ground')}${chk('pt-duplex',PT.duplex,'Duplex test pages','Two pages to check how well backs line up on your printer')}</div>
+ <div class="acts" style="flex-direction:column;align-items:stretch;gap:8px">${chk('pt-stamp',PT.stamp,`Draft stamp (this will be v${v})`,'Version, date and project in the footer, with a notes line')}${chk('pt-low',PT.lowInk,'Low ink','White paper, no textures, light fills; text colours are re-picked for each ground')}${chk('pt-duplex',PT.duplex,'Duplex test pages','Two pages to check how well backs line up on your printer')}${chk('pt-test',PT.testPage,'Print test page','Type at 1.6 to 3.2 mm, line weights, pencil on each fill and the palette, to mark up on your own printer and paper')}</div>
  <div class="lbl" style="margin-top:10px">Compare styles (up to 3 more)</div><div class="ctl"><select id="pt-compare" multiple size="5" style="height:auto">${styles.map(n=>`<option${PT.compare.includes(n)?' selected':''}>${ptEsc(n)}</option>`).join('')}</select></div>
  <p class="hint" style="margin:6px 0 0">${PT.compare.length?`${PT.compare.length+1} versions under shuffled letters A\u2013${PT_LETTERS[PT.compare.length]}, a feedback page, and a separate key file saying which letter is which style.`:'Pick styles to print the same pages in each, under blind letters, with a feedback page.'}</p>`}
-function playtestChange(t){if(t.id==='pt-paper')PT.paper=t.value;else if(t.id==='pt-copies')PT.copies=t.value;else if(t.id==='pt-stamp')PT.stamp=t.checked;else if(t.id==='pt-low')PT.lowInk=t.checked;else if(t.id==='pt-duplex')PT.duplex=t.checked;
+function playtestChange(t){if(t.id==='pt-paper')PT.paper=t.value;else if(t.id==='pt-copies')PT.copies=t.value;else if(t.id==='pt-stamp')PT.stamp=t.checked;else if(t.id==='pt-low')PT.lowInk=t.checked;else if(t.id==='pt-duplex')PT.duplex=t.checked;else if(t.id==='pt-test')PT.testPage=t.checked;
  else if(t.id==='pt-compare'){PT.compare=[...t.selectedOptions].map(o=>o.value).slice(0,3)}else return false;ptSave();return true}
-return{playtestOptions,playtestChange,exportPlaytest,buildPlaytest,ptLayout,PT_PAPER,PT_LOW,settings:()=>PT,set:o=>{Object.assign(PT,o)},ptCoverage,ptPage}
+return{playtestOptions,playtestChange,exportPlaytest,buildPlaytest,ptStyleTest,ptLayout,PT_PAPER,PT_LOW,settings:()=>PT,set:o=>{Object.assign(PT,o)},ptCoverage,ptPage}
 
 };

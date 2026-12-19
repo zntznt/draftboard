@@ -39,3 +39,4 @@ timeout 300 python3 /home/claude/rw-forge-tests/d48_clutter.py | tail -1
 node /home/claude/rw-forge-tests/d49_contract.js | tail -1
 node /home/claude/rw-forge-tests/d50_numbering.js | tail -1
 node /home/claude/rw-forge-tests/d51_course.js | tail -1
+timeout 300 python3 /home/claude/rw-forge-tests/d52_templates.py | tail -1

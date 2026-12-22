@@ -23,21 +23,22 @@ python3 /home/claude/rw-forge-tests/d32_die.py
 node /home/claude/rw-forge-tests/d33_track.js
 timeout 300 python3 /home/claude/rw-forge-tests/d34_origfonts.py
 timeout 400 python3 /home/claude/rw-forge-tests/d35_download.py
-node /home/claude/rw-forge-tests/d36_fit.js | tail -1
-node /home/claude/rw-forge-tests/d37_shapedcut.js | tail -1
-timeout 300 python3 /home/claude/rw-forge-tests/d38_checks.py | tail -1
-timeout 300 python3 /home/claude/rw-forge-tests/d39_playerview.py | tail -1
-timeout 900 python3 /home/claude/rw-forge-tests/d40_blur_ocr.py | tail -1
-timeout 600 python3 /home/claude/rw-forge-tests/d41_playtest.py | tail -1
-node /home/claude/rw-forge-tests/d42_style_schema.js | tail -1
-timeout 300 python3 /home/claude/rw-forge-tests/d43_style_ui.py | tail -1
-timeout 900 python3 /home/claude/rw-forge-tests/d44_style_survival.py | tail -1
-timeout 300 python3 /home/claude/rw-forge-tests/d45_colour_cue.py | tail -1
-timeout 300 python3 /home/claude/rw-forge-tests/d46_print_tolerance.py | tail -1
-timeout 300 python3 /home/claude/rw-forge-tests/d47_test_page.py | tail -1
-timeout 300 python3 /home/claude/rw-forge-tests/d48_clutter.py | tail -1
-node /home/claude/rw-forge-tests/d49_contract.js | tail -1
-node /home/claude/rw-forge-tests/d50_numbering.js | tail -1
-node /home/claude/rw-forge-tests/d51_course.js | tail -1
-timeout 300 python3 /home/claude/rw-forge-tests/d52_templates.py | tail -1
-timeout 300 python3 /home/claude/rw-forge-tests/d53_export_ids.py | tail -1
+node /home/claude/rw-forge-tests/d36_fit.js | tail -8
+node /home/claude/rw-forge-tests/d37_shapedcut.js | tail -8
+timeout 300 python3 /home/claude/rw-forge-tests/d38_checks.py | tail -8
+timeout 300 python3 /home/claude/rw-forge-tests/d39_playerview.py | tail -8
+timeout 900 python3 /home/claude/rw-forge-tests/d40_blur_ocr.py | tail -8
+timeout 600 python3 /home/claude/rw-forge-tests/d41_playtest.py | tail -8
+node /home/claude/rw-forge-tests/d42_style_schema.js | tail -8
+timeout 300 python3 /home/claude/rw-forge-tests/d43_style_ui.py | tail -8
+timeout 900 python3 /home/claude/rw-forge-tests/d44_style_survival.py | tail -8
+timeout 300 python3 /home/claude/rw-forge-tests/d45_colour_cue.py | tail -8
+timeout 300 python3 /home/claude/rw-forge-tests/d46_print_tolerance.py | tail -8
+timeout 300 python3 /home/claude/rw-forge-tests/d47_test_page.py | tail -8
+timeout 300 python3 /home/claude/rw-forge-tests/d48_clutter.py | tail -8
+node /home/claude/rw-forge-tests/d49_contract.js | tail -8
+node /home/claude/rw-forge-tests/d50_numbering.js | tail -8
+node /home/claude/rw-forge-tests/d51_course.js | tail -8
+timeout 300 python3 /home/claude/rw-forge-tests/d52_templates.py | tail -8
+timeout 300 python3 /home/claude/rw-forge-tests/d53_export_ids.py | tail -8
+timeout 300 python3 /home/claude/rw-forge-tests/d54_offline_fonts.py | tail -8

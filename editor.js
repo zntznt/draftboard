@@ -142,8 +142,16 @@ function onMetrics(){clearTimeout(metT);metT=setTimeout(()=>{cache.clear();specC
 /* families whose default digits are old-style: the page asks for lining figures, which canvas measurement cannot; register the lining-mapped face the PDF embeds so widths match what is drawn */
 const lnDone=new Map();function lnFace(f,wt){if(!RW.OLDSTYLE.includes(f)||!PDF_FONTS[f])return Promise.resolve();const w=nearW(PDF_FONTS[f],wt),k=f+'|'+w;if(lnDone.has(k))return lnDone.get(k);
  const pr=bundledFont(f,w).then(b=>{if(!b)return;const ff=new FontFace('LN '+f,Uint8Array.from(atob(b),c=>c.charCodeAt(0)).buffer,{weight:String(w)});return ff.load().then(x=>{document.fonts.add(x);RW.clearWidths()})}).catch(()=>{});lnDone.set(k,pr);return pr}
+/* Bundled families draw and measure from the same files the exports embed, so the screen matches them and works offline.
+   The reserved-name .ttf originals load by URL, which also works when index.html is opened from a folder. */
+const blDone=new Map();
+function loadBundled(f){if(!PDF_FONTS[f]||isCustom(f))return Promise.resolve(false);
+ if(!blDone.has(f))blDone.set(f,Promise.all(PDF_FONTS[f].map(w=>(ORIGINAL_TTF.has(f)?Promise.resolve(`url(fonts/${f.replace(/ /g,'_')}-${w}.ttf)`):bundledFont(f,w).then(b=>b&&Uint8Array.from(atob(b),c=>c.charCodeAt(0)).buffer))
+  .then(src=>{if(!src)return false;return new FontFace(f,src,{weight:String(w)}).load().then(x=>{document.fonts.add(x);return true})}).catch(()=>false))).then(r=>{RW.clearWidths();return r.every(Boolean)}));
+ return blDone.get(f)}
 function ensureFace(f,ital,wt){if(!f)return;const key=f+'|'+(ital?'i':'n')+'|'+wt;if(measured.has(key)||measuring.has(key))return;
- const pr=(isCustom(f)?Promise.resolve(true):loadGoogle(f)).then(()=>lnFace(f,wt)).then(()=>RW.measureFace(f,ital,[wt,400,700])).then(ok=>{measuring.delete(key);if(ok){measured.add(key);onMetrics()}}).catch(()=>measuring.delete(key));measuring.set(key,pr)}
+ /* deferred one tick: the bundle's tables are declared further down this file. Google serves only what the bundle lacks: other families, and true italics. */
+ const pr=(isCustom(f)?Promise.resolve(true):Promise.resolve().then(()=>loadBundled(f)).then(ok=>ok&&!ital?true:loadGoogle(f))).then(()=>lnFace(f,wt)).then(()=>RW.measureFace(f,ital,[wt,400,700])).then(ok=>{measuring.delete(key);if(ok){measured.add(key);onMetrics()}}).catch(()=>measuring.delete(key));measuring.set(key,pr)}
 const roleFaces=st=>{const lw=st.labelWeight,ls=st.labelStyle;return[[st.font,st.fontStyle,st.weight],[st.labelFont,ls,lw],[st.titleFont||st.labelFont,st.titleStyle||ls,st.titleWeight||lw],[st.bodyFont,st.bodyStyle,st.bodyWeight||500],...(st.numSmall?[[st.numSmall,'normal',700]]:[])]};
 function ensureFont(f){if(!f)return;ensureFace(f,false,700)}
 const ensureFonts=st=>roleFaces({...RW.STYLE_DEF,...st}).forEach(([f,it,w])=>ensureFace(f,it==='italic',Math.round((+w||400)/100)*100));

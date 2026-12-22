@@ -25,10 +25,11 @@ with sync_playwright() as p:
      const img=g.getImageData(0,0,500,500),vb={x:0,y:0};r.hit=C.collisionChecks([{s:'over a line',L:5,R:20,T:9,B:12}],img,vb,10).length;r.clear=C.collisionChecks([{s:'clear',L:5,R:20,T:20,B:23}],img,vb,10).length;
      r.pencil=C.markChecks('box','<g id="box-cells"><rect x="0" y="0" width="8" height="8" fill="#222222"/></g><g id="box-lines"></g>').filter(x=>x.gate).length;
      r.pale=C.markChecks('box','<g id="box-cells"><rect x="0" y="0" width="8" height="8" fill="#f4f4f4"/></g><g id="box-lines"></g>').length;
-     r.tick=C.markChecks('box','<rect x="0" y="0" width="3" height="3" fill="none" stroke="#000000"/>').filter(x=>x.check==='box').length;
+     r.tick=C.markChecks('box','<g id="box-cells"><rect x="0" y="0" width="3" height="3" fill="none" stroke="#000000"/></g><g id="box-lines"></g>').filter(x=>x.check==='box').length;
+     r.ornament=C.markChecks('box','<g id="box-cells"></g><g id="box-lines"><rect x="0" y="0" width="3" height="3" fill="none" stroke="#000000"/></g>').filter(x=>x.check==='box').length;
      r.cardOnly=C.markChecks('card','<g id="card-cells"><rect x="0" y="0" width="8" height="8" fill="#222222"/></g>').length;
      host.remove();return r}""")
-    want = {'thin': 1, 'ok': 0, 'scaled': 1, 'guide': 0, 'magenta': 0, 'hit': 1, 'clear': 0, 'pencil': 1, 'pale': 0, 'tick': 1, 'cardOnly': 0}
+    want = {'thin': 1, 'ok': 0, 'scaled': 1, 'guide': 0, 'magenta': 0, 'hit': 1, 'clear': 0, 'pencil': 1, 'pale': 0, 'tick': 1, 'ornament': 0, 'cardOnly': 0}
     for k, v in want.items():
         if u.get(k) != v: fails.append(f'unit {k}: got {u.get(k)}, want {v}')
     # 2. real elements: a printer-cut counter with no bleed, a card with an over-long title, a hex name too long to fit

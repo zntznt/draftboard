@@ -101,11 +101,11 @@ function size(el){if(el.type==='group'){let x1=0,y1=0;el.children.forEach(c=>{co
 function aabb(el){const {w,h}=size(el);if(!el.rot)return{x:el.x,y:el.y,w,h};const a=el.rot*Math.PI/180,c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a)),W=w*c+h*s,H=w*s+h*c;return{x:el.x+w/2-W/2,y:el.y+h/2-H/2,w:W,h:H}}
 function corners(el){const {w,h}=size(el),cx=el.x+w/2,cy=el.y+h/2,a=(el.rot||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a);return[[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]].map(([u,v])=>[cx+u*c-v*s,cy+u*s+v*c])}
 function elSVG(el,opt={}){const defs=opt.defs;
- if(el.type==='group'){const {w,h}=size(el);const inner=el.children.filter(c=>!c.hidden).map((c,i)=>elSVG(c,{defs,noData:true,exp:opt.exp?opt.exp+'-'+slug(c.name)+'-'+(i+1):undefined,noGuides:opt.noGuides,pdf:opt.pdf})).join('');
-  return`<g${opt.noData||opt.exp?'':` data-id="${el.id}"`}${opt.exp?` id="${opt.exp}"`:''} transform="${el.rot?`rotate(${r2(el.rot)} ${r2(el.x+w/2)} ${r2(el.y+h/2)}) `:''}translate(${r2(el.x)} ${r2(el.y)})"${el.op<1?` opacity="${el.op}"`:''}>${opt.noData||opt.exp?'':`<rect class="hit" width="${r2(w)}" height="${r2(h)}" fill="transparent"/>`}${inner}</g>`}
+ if(el.type==='group'){const {w,h}=size(el);const inner=el.children.filter(c=>!c.hidden).map((c,i)=>elSVG(c,{defs,noData:true,exp:opt.exp?elId(c):undefined,noGuides:opt.noGuides,pdf:opt.pdf})).join('');
+  return`<g${opt.noData||opt.exp?'':` data-id="${el.id}"`}${opt.exp?` id="${opt.exp}" data-name="${esc(el.name)}"`:''} transform="${el.rot?`rotate(${r2(el.rot)} ${r2(el.x+w/2)} ${r2(el.y+h/2)}) `:''}translate(${r2(el.x)} ${r2(el.y)})"${el.op<1?` opacity="${el.op}"`:''}>${opt.noData||opt.exp?'':`<rect class="hit" width="${r2(w)}" height="${r2(h)}" fill="transparent"/>`}${inner}</g>`}
  let b,body;if(opt.exp){const st=eff(el);b=RW.build(el.type,el.p,st,{prefix:opt.exp,noGuides:opt.noGuides,die:EXRUN.die==='none'?'none':undefined});defs&&defs.push(RW.takeDefs());body=b.body.replace(/ data-(?:cap|deco)="[^"]*"/g,'')}else{const c=built(el);b=c.b;defs&&defs.push(c.defs);body=b.body}
  const tr=`${el.rot?`rotate(${r2(el.rot)} ${r2(el.x+b.w/2)} ${r2(el.y+b.h/2)}) `:''}translate(${r2(el.x-b.x)} ${r2(el.y-b.y)})`;
- return`<g${opt.noData||opt.exp?'':` data-id="${el.id}"`}${opt.exp?` id="${opt.exp}"`:''} transform="${tr}"${el.op<1?` opacity="${el.op}"`:''}${el.locked&&!opt.exp?' pointer-events="none"':''}>${opt.noData||opt.exp?'':`<rect class="hit" x="${r2(b.x)}" y="${r2(b.y)}" width="${r2(b.w)}" height="${r2(b.h)}" fill="transparent"/>`}${body}</g>`}
+ return`<g${opt.noData||opt.exp?'':` data-id="${el.id}"`}${opt.exp?` id="${opt.exp}" data-name="${esc(el.name)}"`:''} transform="${tr}"${el.op<1?` opacity="${el.op}"`:''}${el.locked&&!opt.exp?' pointer-events="none"':''}>${opt.noData||opt.exp?'':`<rect class="hit" x="${r2(b.x)}" y="${r2(b.y)}" width="${r2(b.w)}" height="${r2(b.h)}" fill="transparent"/>`}${body}</g>`}
 const byId=id=>doc.els.find(e=>e.id===id);
 const selEls=()=>doc.els.filter(e=>sel.has(e.id));
 let alignBy='edges';try{alignBy=localStorage.getItem('rwforge-alignby')||'edges'}catch(e){}
@@ -619,7 +619,9 @@ const BROWSER_DL={kind:'browser',save:async({filename,data})=>{const ext=(filena
  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=filename;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return{status:'saved'}}};
 let DL=BROWSER_DL;(async()=>{try{if(window.claude&&window.claude.use){const h=await window.claude.use('downloads');if(h)DL=h}}catch(e){}})();
 const slug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'element';
-function sceneSVG(list,o={}){const m=+(o.margin??2),defs=[];let box;const used={};if(o.sheet){list=list.filter(e=>{const a=aabb(e),q=o.sheet;return a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y});o={...o,board:true}}const ids=list.map(e=>{let s=slug(e.name);used[s]=(used[s]||0)+1;return used[s]>1?s+'-'+used[s]:s});
+/* Export ids come from each element's own id, so they stay put when it is renamed, moved in the stack or has siblings added; the name is kept in data-name. */
+const elId=e=>'el-'+(e.id||'x');
+function sceneSVG(list,o={}){const m=+(o.margin??2),defs=[];let box;const used={};if(o.sheet){list=list.filter(e=>{const a=aabb(e),q=o.sheet;return a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y});o={...o,board:true}}const ids=list.map(e=>{let s=elId(e);used[s]=(used[s]||0)+1;return used[s]>1?s+'-'+used[s]:s});
  const pg=o.sheet||(o.board?allSheets().find(q=>q.main)||{x:0,y:0,w:doc.board.w,h:doc.board.h}:null),PF=pg?fmtOf(pg):null;
  if(o.sheet){box={x:o.sheet.x,y:o.sheet.y,w:o.sheet.w,h:o.sheet.h}}else if(o.board){box={x:0,y:0,w:doc.board.w,h:doc.board.h}}else box=union(list)||{x:0,y:0,w:1,h:1};
  if(PF&&PF.bleed)box={x:box.x-PF.bleed,y:box.y-PF.bleed,w:box.w+2*PF.bleed,h:box.h+2*PF.bleed};
@@ -641,9 +643,9 @@ function nickSVG(p){if(!EXRUN.nicks||!/data-die="cut"/.test(p.svg))return p;cons
     runs.forEach(([s0,e0])=>{if(e0-s0<=.01)return;const steps=Math.max(1,Math.ceil((e0-s0)/.25));let seg='';for(let j=0;j<=steps;j++){const q=tp.getPointAtLength(((s0+(e0-s0)*j/steps)%len+len)%len);seg+=(j?'L':'M')+r2(q.x)+' '+r2(q.y)}out+=seg})});
    return `<path d="${out}"${rest}data-die="${kind}"`});return{...p,svg}}finally{host.remove()}}
 function symbolSheet(list,o){const cols=Math.ceil(Math.sqrt(list.length)),gap=8,lab=4;let x=0,y=0,rowH=0,uses='',syms='';const defs=[];const used={};
- list.forEach((e,i)=>{let s=slug(e.name);used[s]=(used[s]||0)+1;if(used[s]>1)s+='-'+used[s];const a=aabb(e);
+ list.forEach((e,i)=>{let s=elId(e);used[s]=(used[s]||0)+1;if(used[s]>1)s+='-'+used[s];const a=aabb(e);
   syms+=`<symbol id="${s}" viewBox="${r2(a.x-1)} ${r2(a.y-1)} ${r2(a.w+2)} ${r2(a.h+2)}">${elSVG(e,{defs,exp:s+'-art',noGuides:!o.guides})}</symbol>`;
-  if(i&&i%cols===0){x=0;y+=rowH+gap+lab;rowH=0}uses+=`<use href="#${s}" x="${r2(x)}" y="${r2(y)}" width="${r2(a.w+2)}" height="${r2(a.h+2)}"/>`+(o.labels?`<text x="${r2(x)}" y="${r2(y+a.h+2+3.2)}" font-family="Geist, Arial, sans-serif" font-size="2.8" fill="#71717a">${esc(s)}</text>`:'');x+=a.w+2+gap;rowH=Math.max(rowH,a.h+2)});
+  if(i&&i%cols===0){x=0;y+=rowH+gap+lab;rowH=0}uses+=`<use href="#${s}" x="${r2(x)}" y="${r2(y)}" width="${r2(a.w+2)}" height="${r2(a.h+2)}"/>`+(o.labels?`<text x="${r2(x)}" y="${r2(y+a.h+2+3.2)}" font-family="Geist, Arial, sans-serif" font-size="2.8" fill="#71717a">${esc(slug(e.name))}</text>`:'');x+=a.w+2+gap;rowH=Math.max(rowH,a.h+2)});
  const d=defsOf(defs);const W=r2(Math.max(...(()=>{let xx=0,mx=0;list.forEach((e,i)=>{if(i&&i%cols===0)xx=0;const a=aabb(e);xx+=a.w+2+gap;mx=Math.max(mx,xx-gap)});return[mx]})())+2),Hh=r2(y+rowH+lab+2);
  return{W,H:Hh,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${Hh}mm" viewBox="-1 -1 ${W} ${Hh}"><defs>${d}${syms}</defs>${uses}</svg>`}}
 const loadJS=src=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('could not load a library from '+new URL(src).host));document.head.appendChild(s)});

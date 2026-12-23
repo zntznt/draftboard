@@ -3,7 +3,7 @@
    PICTURE: the live sheet on the artboard, centred, with selection handles and guides
    COLOUR+TYPE: zinc greys, white artboard, orange #ff4f00 for primary actions, blue #0d99ff for selection; Geist
    LAYOUT: top bar · left insert/layers · canvas with rulers · right inspector; stacks below 900px */
-:root{color-scheme:light dark;--bg:light-dark(#f4f4f5,#0e0e10);--panel:light-dark(#ffffff,#17171a);--panel2:light-dark(#fafafa,#1d1d21);--ink:light-dark(#18181b,#f4f4f5);--mut:light-dark(#71717a,#a1a1aa);--line:light-dark(#e4e4e7,#2a2a2f);--hover:light-dark(#f4f4f5,#232328);--board:light-dark(#e4e4e7,#09090b);--acc:#ff4f00;--sel:#0d99ff;--r:8px}
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f5,#0e0e10);--panel:light-dark(#ffffff,#17171a);--panel2:light-dark(#fafafa,#1d1d21);--ink:light-dark(#18181b,#f4f4f5);--mut:light-dark(#67676f,#a1a1aa);--line:light-dark(#e4e4e7,#2a2a2f);--hover:light-dark(#f4f4f5,#232328);--board:light-dark(#e4e4e7,#09090b);--acc:#ff4f00;--sel:#0d99ff;--r:8px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -32,7 +32,7 @@ kbd{font:500 11.5px "Geist Mono",ui-monospace,monospace;border:1px solid var(--l
 .btn{height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:500;white-space:nowrap}
 .btn:hover{background:var(--hover)}.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.btn.pri:hover{filter:brightness(1.06)}
 .btn.ghost{border-color:transparent}.btn.sm{height:28px;padding:0 10px;font-size:12.5px}.btn.full{width:100%}
-.btn.danger{color:#e5484d}
+.btn.danger{color:light-dark(#cd2b31,#ff6369)}
 
 /* layout */
 .app{display:grid;grid-template-columns:248px minmax(0,1fr) 300px;height:calc(100vh - 52px)}
@@ -325,3 +325,25 @@ kbd{font:500 11.5px "Geist Mono",ui-monospace,monospace;border:1px solid var(--l
 .tplx summary{cursor:pointer;font-size:12.5px;font-weight:600}
 .tplx summary small{font-weight:400;color:var(--mut);margin-left:4px}
 .tplf{display:flex;gap:6px;align-items:center;font-size:12px;padding:2px 0}
+
+/* room for words: names and labels wrap instead of being cut, and controls keep their size when a row is tight */
+.f>label{white-space:normal;overflow:visible;line-height:1.25;overflow-wrap:break-word}
+.tile span{white-space:normal;line-height:1.25}
+.tabs button{flex:1 1 auto;padding:0 4px;white-space:nowrap}
+.btn{flex-shrink:0}
+.sheet .ft,.vispop .vfoot{flex-wrap:wrap}
+.tidy{flex-wrap:wrap}
+label>input[type=checkbox]{flex:none}
+.opt label,.scard{align-content:start}
+/* the command list scrolls at full row height */
+#cmd-list{display:block}
+.cmd input{flex:none}
+.ci{height:auto;min-height:36px;padding:4px 10px}.ci small{flex:none}
+/* fields outside .ctl look like the rest */
+.shr>input:not([type=number]),#sh-new,.libbar input{height:30px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);padding:0 8px;font-size:13px}
+#lib-lic{margin-left:0}#lib-lic a{color:inherit}
+@media(max-width:1180px){#stylepane .f{grid-template-columns:minmax(0,76px) minmax(0,1fr)}#stylepane .ctl input:not([type=checkbox]){padding:0 6px;font-size:12px}}
+@media(max-width:600px){.dock .sep:has(+.coords){display:none}}
+.vchip span{font-size:10px;line-height:1.15;padding:0 1px;white-space:normal;overflow-wrap:anywhere;text-align:center}
+.hint{overflow-wrap:anywhere}
+.scard .spec{aspect-ratio:1.28;display:grid;place-items:center}.scard .spec svg{max-width:100%;max-height:100%}

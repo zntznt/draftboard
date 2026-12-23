@@ -46,3 +46,4 @@ timeout 600 node /home/claude/rw-forge-tests/d55_layout.js | grep -v '^ok'
 timeout 300 node /home/claude/rw-forge-tests/d56_layout_scenes.js | grep -v '^ok'
 node /home/claude/rw-forge-tests/d57_style_rules.js | tail -8
 node /home/claude/rw-forge-tests/d58_corner_room.js | tail -8
+timeout 300 node /home/claude/rw-forge-tests/d59_visual_room.js | tail -8

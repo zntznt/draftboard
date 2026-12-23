@@ -3,7 +3,7 @@
    PICTURE: the live sheet on the artboard, centred, with selection handles and guides
    COLOUR+TYPE: zinc greys, white artboard, orange #ff4f00 for primary actions, blue #0d99ff for selection; Geist
    LAYOUT: top bar · left insert/layers · canvas with rulers · right inspector; stacks below 900px */
-:root{color-scheme:light dark;--bg:light-dark(#f4f4f5,#0e0e10);--panel:light-dark(#ffffff,#17171a);--panel2:light-dark(#fafafa,#1d1d21);--ink:light-dark(#18181b,#f4f4f5);--mut:light-dark(#67676f,#a1a1aa);--line:light-dark(#e4e4e7,#2a2a2f);--hover:light-dark(#f4f4f5,#232328);--board:light-dark(#e4e4e7,#09090b);--acc:#ff4f00;--sel:#0d99ff;--r:8px}
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f5,#0e0e10);--panel:light-dark(#ffffff,#17171a);--panel2:light-dark(#fafafa,#1d1d21);--ink:light-dark(#18181b,#f4f4f5);--mut:light-dark(#67676f,#a1a1aa);--line:light-dark(#e4e4e7,#2a2a2f);--hover:light-dark(#f4f4f5,#232328);/* dark mode keeps a mid-grey canvas: pieces beside the page are drawn in the style's dark ink */--board:light-dark(#e4e4e7,#8f8f98);--boardink:light-dark(#67676f,#18181b);--acc:#ff4f00;--sel:#0d99ff;--r:8px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}

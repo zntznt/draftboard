@@ -65,19 +65,19 @@ const { open } = require('./support/browser.js');
 
     /* ---- only what changed ---- */
     const plain = await page.evaluate(() => { __playtest.playtestChange({ id: 'pt-since', value: '0' }); return new DOMParser().parseFromString(__playtest.playtestOptions(), 'text/html').querySelector('#pt-since').textContent; });
-    ok(/Only what changed since v1: 7 to print, 4 to take out/.test(plain), `offers "${plain}"`);
+    ok(/Only what changed since v1: 7 pieces to print, 4 to take out/.test(plain), `offers "${plain}"`);
     r = await print(1);
     ok(names(r) === CHANGED && r.pages.length === 1, `changed since v1: ${JSON.stringify(r.pages)}`);
     ok(/Take out of the old deck: Keeper \(2\), Fog bank, Smugglers\./.test(r.note) && /Take out of the old deck/.test(r.says), `the note says "${r.note}"`);
     ok(!/Not printed/.test(r.says) && /changed since v1/.test(r.says), 'the dialog does not describe a print of changes');
     r = await print(1);
-    ok(r.choices[1] === 'Only what changed since v2: 0 to print, 0 to take out (off)' && names(r) === CHANGED, `after v2: ${JSON.stringify(r.choices)}, ${names(r)}`);
+    ok(r.choices[1] === 'Only what changed since v2: nothing to print (off)' && names(r) === CHANGED, `after v2: ${JSON.stringify(r.choices)}, ${names(r)}`);
 
     /* sorting changes nothing; a new style changes every card */
     await paste(text(H2, [...two].reverse()));
     ok(/no rows changed/.test(await toast()), `a sorted list says "${await toast()}"`);
     r = await print(3).catch(e => String(e));
-    ok(/no card or counter to print has changed since v3/.test(r) && await page.evaluate(() => __forge.doc().playtest.v) === 3, `a sorted list: ${JSON.stringify(r).slice(0, 200)}`);
+    ok(/nothing to print has changed since v3/.test(r) && await page.evaluate(() => __forge.doc().playtest.v) === 3, `a sorted list: ${JSON.stringify(r).slice(0, 200)}`);
     await page.evaluate(() => { __forge.doc().theme.accent = '#123456'; __forge.draw(); });
     r = await print(3);
     ok(names(r).split(',').length === 19, `a new colour reprints ${names(r).split(',').length} of 19`);
@@ -105,6 +105,13 @@ const { open } = require('./support/browser.js');
     await picture('teal');
     ok(names(await print(1)) === 'lighthouse', 'a new picture under the same name does not reprint its card');
 
+    /* one printed in the style's inks is made again from the new picture */
+    const inked = () => page.evaluate(async () => { const D = __forge.doc(), e = D.els.find(e => e.type === 'merge'); e.p.tp.treatment = 'ink'; __forge.draw(); await new Promise(d => setTimeout(d, 500)); return (__forge.built(e).b.body.match(/href="(data:[^"]+)"/) || [])[1]; });
+    const teal = await inked();
+    await picture('red');
+    const red = await inked();
+    ok(teal && red && teal !== red, 'a picture in ink stays the old one when it is replaced');
+    await page.evaluate(() => { delete __forge.doc().els.find(e => e.type === 'merge').p.tp.treatment; __forge.draw(); });
     const drawing = c => page.evaluate(async c => { await __ed.addImageBlob('ship.png', new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="${c}"/></svg>`], { type: 'image/svg+xml' })); __forge.draw(); }, c);
     await drawing('#ff0000'); await print(); await drawing('#00ff00');
     r = await print(await page.evaluate(() => __forge.doc().playtest.v));
@@ -116,13 +123,13 @@ const { open } = require('./support/browser.js');
     await start(); await print(); await paste(text(H2, two));
     for (let i = 0; i < 5; i++) r = await print(1);
     ok(names(r) === CHANGED && await page.evaluate(() => __forge.doc().playtest.decks.length) === 4, `the sixth print holds ${names(r)}`);
-    /* a card inside a group is compared too */
+    /* a card inside a group is part of its page */
     await start();
     await page.evaluate(() => { const D = __forge.doc(); D.els.push(__ed.mk('card', { titleText: 'Beacon' }, { x: 10, y: 10 }), __ed.mk('track', { count: 5 }, { x: 10, y: 120 })); __forge.select(D.els.slice(1).map(e => e.id)); __ed.group(); });
     await print();
     await page.evaluate(() => { __forge.doc().els.find(e => e.type === 'group').children.find(c => c.type === 'card').p.titleText = 'Undertow'; __forge.draw(); });
     r = await print(1);
-    ok(names(r) === 'undertow' && /Take out of the old deck: Beacon\./.test(r.note), `a changed card in a group: ${names(r)}, "${r.note}"`);
+    ok(r.pages.length === 1 && names(r) === 'undertow' && /Replace Sheet 1\./.test(r.note) && !/Take out/.test(r.note), `a changed card in a group: ${names(r)}, "${r.note}"`);
     /* switching projects while a print is made leaves the other project alone */
     const other = await page.evaluate(async () => { const id = JSON.parse(JSON.stringify(__forge.doc().name)); __playtest.set({ compare: ['Zellige'], lowInk: true }); const job = __playtest.exportPlaytest(); __ed.createProject({ name: 'Other', styleName: 'Clean Euro', style: {}, board: 'A4' }); await job.catch(() => 0); return [id, __forge.doc().name, !!(__forge.doc().playtest || {}).decks]; });
     ok(other[1] === 'Other' && !other[2], `a print of ${other[0]} is noted in ${other[1]}`);

@@ -144,7 +144,7 @@ const { open } = require('./support/browser.js');
     ok(await rules(340, 'Tidewater rules'), 'a page of text that a deck reaches onto is not printed');
     ok(await rules(20, 'Tidewater rules: ' + 'move a ship, then draw a card. '.repeat(6)), "rules text on the deck's own page is taken for a caption");
 
-    /* ---- a saved project opens as it was, and counters keep their own column names ---- */
+    /* ---- a saved project opens as it was, and a counter sheet takes its own columns from the list ---- */
     const opened = await page.evaluate(() => {
       const d = JSON.parse(JSON.stringify(__forge.doc())), e = d.els.find(e => e.type === 'merge');
       e.p.bind = { titleText: 'nosuch' }; e.p.qtyCol = 'gone';
@@ -155,7 +155,7 @@ const { open } = require('./support/browser.js');
     await fresh(table(['Name', 'Type', 'Quantity'], 2, n => [n, 'infantry', 5]));
     await addDeck('counter sheet');
     d = await deck();
-    ok(d.p.tpl === 'counter' && d.p.bind.id === 'id' && d.p.qtyCol === 'qty' && d.cards === 2, `a counter sheet is linked by likeness: ${JSON.stringify([d.p.bind, d.p.qtyCol, d.cards])}`);
+    ok(d.p.tpl === 'counter' && d.p.bind.label === 'Name' && d.p.bind.type === 'Type' && d.p.tp.symbol === 'nato' && d.p.qtyCol === 'Quantity' && d.cards === 10 && !d.words.some(w => /[{}]/.test(w)), `a counter sheet from a list of units: ${JSON.stringify([d.p.bind, d.p.qtyCol, d.cards])}`);
 
     /* ---- copies: nothing, too many, words ---- */
     const copies = async cells => { await fresh(['name\tqty', ...cells.map((c, i) => `Card${String(i + 1).padStart(2, '0')}\t${c}`)].join('\n')); await addDeck(); return deck(); };

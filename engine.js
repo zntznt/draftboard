@@ -1546,7 +1546,7 @@ B.hex=p=>{const L=lay(),H=+p.hex,flat=p.orient!=='pointy',G=hexGeom(H,flat),E=HE
    A single unit counter, every field a plain property so a data source can fill it. art replaces the NATO frame with
    an icon or image (a silhouette, a portrait, a marker symbol); the size marks and values stay. */
 /* factors filled from a template like {att}-{def}-{mov} lose the separators of empty values */
-const cleanF=v=>String(v??'').replace(/-/g,'–').replace(/–{2,}/g,'–').replace(/^–+|–+$/g,'').trim();
+const cleanF=v=>/\//.test(v)?String(v).replace(/(^|\/)\s*-(?=[\d.])/g,'$1−').replace(/-/g,'–').trim():String(v??'').replace(/-/g,'–').replace(/–{2,}/g,'–').replace(/^–+|–+$/g,'').trim();
 B.counter=p=>{const L=lay(),d=+p.size,u={types:String(p.type||'infantry').toLowerCase().split(/[+\s,]+/).map(x=>UT_ALIAS[x]||x).filter(x=>UNIT_TYPES.includes(x)),ech:String(p.echelon||'').replace(/\./g,'•'),id:p.id||'',parent:p.parent||'',f:cleanF(p.factors),b:cleanF(p.back),hex:p.hex||'',turn:p.turn||'',tone:'',label:p.label||'',art:p.art||'',artFit:p.artFit,treatment:p.treatment};
  if(!u.types.length)u.types=['infantry'];const face=counterFace(L,u,0,0,d,p,p.face==='back'?'back':'front');
  const bl=+p.bleed;if(bl>0)L.bleed.push(`<rect x="${r2(-bl)}" y="${r2(-bl)}" width="${r2(d+2*bl)}" height="${r2(d+2*bl)}" fill="${face}"/>`);
@@ -1560,7 +1560,7 @@ B.counter=p=>{const L=lay(),d=+p.size,u={types:String(p.type||'infantry').toLowe
              marks for cards; optional mirrored backs for duplex printing; a qty column repeats a row.
      map   — hex template placed by its hex number (xxyy) or column/row fields: a map as a mosaic of hexes.
      table — the rows printed as a table (combat results, reinforcement schedules, orders of battle). */
-function subBuild(type,P0){const P={...T[type].def,...P0},keep=S.accent,tn=P.tone;if(tn==='accent2')S.accent=S.accent2;else if(tn==='ink')S.accent=S.ink;else if(/^[1-6]$/.test(tn))S.accent=S.palette[+tn-1];
+function subBuild(type,P0){const P={...T[type].def,...P0},keep=S.accent,tn=P.tone;if(/^#[0-9a-f]{6}$/i.test(tn))S.accent=tn;else if(tn==='accent2')S.accent=S.accent2;else if(tn==='ink')S.accent=S.ink;else if(/^[1-6]$/.test(tn))S.accent=S.palette[+tn-1];
  ['shape','node','endShape','specialShape'].forEach(k=>{if(P[k]==='auto'&&!(type==='banner'&&k==='shape'))P[k]=S.cellShape});
  const sB=BB,sC=CB;BB={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};CB={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};let L;try{L=runB(type,P);koApply(L)}finally{S.accent=keep}
  const bbx=BB.x0<BB.x1?{x:BB.x0,y:BB.y0,w:BB.x1-BB.x0,h:BB.y1-BB.y0}:{x:0,y:0,w:1,h:1},cbx=CB.x0<CB.x1?{x:CB.x0,y:CB.y0,w:CB.x1-CB.x0,h:CB.y1-CB.y0}:bbx;BB=sB;CB=sC;return{L,bb:bbx,cb:cbx,P}}
@@ -1573,10 +1573,21 @@ const SEEN=new Map(),seen=h=>{let k=SEEN.get(h);if(!k){if(SEEN.size>400)SEEN.cle
 const drawn=s=>hash(s.replace(/href="(data:[^"]*)"/g,(m,h)=>seen(h))),drawnL=L=>drawn(Object.keys(L).filter(k=>Array.isArray(L[k])&&k[0]!=='_').map(k=>k+L[k].join('')).join('|'));
 const MERGE_TYPES=()=>Object.keys(T).filter(k=>!['merge','backdrop','cutmarks'].includes(k));
 function rowVal(src,row,name){const n=String(name||'').trim().toLowerCase().replace(/^@/,'');if(!n)return undefined;const i=src.cols.findIndex(c=>String(c).trim().toLowerCase().replace(/^@/,'')===n);return i<0?undefined:row[i]??''}
+/* The sides of a counter sheet, as the designer's list calls them (tp.sides, noted by the editor): Red, Blue team, Harbour guild. One
+   that names a colour gets the style's area colour nearest to it, or that colour itself when the style has none like it; the others
+   get what is left. In a sheet without noted sides such a word prints in the accent, as it always has */
+const HUES={red:[4,'#c8372d'],crimson:[350,'#b3233f'],orange:[28,'#e07b1f'],yellow:[50,'#e3b81c'],gold:[46,'#c99a1e'],green:[130,'#2f8f4e'],teal:[178,'#1f8a85'],cyan:[188,'#1f9ab0'],blue:[215,'#2b63c6'],navy:[222,'#22407f'],purple:[270,'#7b4bb3'],violet:[272,'#7b4bb3'],pink:[325,'#d9589b'],magenta:[310,'#b8379b']},PLAIN={black:'ink',white:'#f1efe8',grey:'#9b9b97',gray:'#9b9b97',silver:'#b4b6b8',brown:'#7d4e2d'};
+function hueOf(hex){const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255),m=Math.max(r,g,b),d=m-Math.min(r,g,b);return d<.12?null:60*(((m===r?(g-b)/d:m===g?2+(b-r)/d:4+(r-g)/d)+6)%6)}
+let SIDES={k:'',m:{}};
+function sideTone(sides,v){const k=sides.join('|')+'#'+S.palette.join();if(SIDES.k!==k){const m={},free=new Set([0,1,2,3,4,5]),named=(w,L)=>w.split(/[^a-z]+/).find(x=>Object.hasOwn(L,x)),rest=[];
+  sides.forEach(w=>{if(/^#[0-9a-f]{6}$/.test(w)){m[w]=w;return}const h=named(w,HUES),n=named(w,PLAIN);if(!h){if(n)m[w]=PLAIN[n];else rest.push(w);return}
+   const far=i=>{const a=hueOf(S.palette[i]),d=a===null?180:Math.abs(a-HUES[h][0]);return Math.min(d,360-d)},i=[...free].sort((a,b)=>far(a)-far(b))[0];if(i!==undefined&&far(i)<=30){m[w]=String(i+1);free.delete(i)}else m[w]=HUES[h][1]});
+  rest.forEach((w,i)=>{const f=[...free][0];m[w]=String((f??i%6)+1);free.delete(f)});SIDES={k,m}}
+ return SIDES.m[v.toLowerCase()]||'accent'}
 function fillTemplate(type,tp,bind,src,row){const t=T[type],P={...t.def,...tp};
  for(const f of t.f){const [k,,kind]=f;if(k==='#')continue;
   if(bind&&bind[k]){const v=rowVal(src,row,bind[k]);if(v===undefined){if(REP)REP.warn.push(`no column “${bind[k]}”`);continue}
-   P[k]=kind==='n'?(isFinite(parseFloat(v))?parseFloat(v):P[k]):kind==='c'?/^(1|true|yes|y|x|on)$/i.test(String(v).trim()):String(v).trim()}
+   P[k]=kind==='n'?(isFinite(parseFloat(v))?parseFloat(v):P[k]):kind==='c'?/^(1|true|yes|y|x|on)$/i.test(String(v).trim()):kind==='tone'&&tp.sides&&!TONES.includes(String(v).trim())?sideTone(tp.sides,String(v).trim()):String(v).trim()}
   else if(typeof P[k]==='string'&&P[k].includes('{'))P[k]=P[k].replace(/\{([^{}]+)\}/g,(m,c)=>{const v=rowVal(src,row,c);return v===undefined?m:String(v).trim()})}
  if(bind)Object.keys(bind).forEach(k=>{if(t.f.some(f=>f[0]===k)||!bind[k])return;const v=rowVal(src,row,bind[k]);if(v!==undefined)P[k]=String(v).trim()});
  return P}
@@ -2197,7 +2208,7 @@ const WRITES={box:['w','h','size'],track:['boxW','boxH','textSize'],equation:['s
  WORDS={text:['size'],bank:['labelSize'],column:['labelSize'],summary:['size'],seasons:['size'],ladder:['size'],table:['size'],panel:['titleSize'],banner:['size','h'],field:['size'],checklist:['size'],legend:['size'],steps:['size'],unlock:['labelSize'],fork:['labelSize']};
 const within=(v,a,b)=>v>0?Math.max(a,Math.min(b,v)):1;
 /* what a style multiplies on a piece: {write, words}, 1 where it leaves the piece alone */
-const scalesOf=(type,p,st)=>({write:WRITES[type]&&!(type==='letters'&&p.mode==='tiles')?within(+st.write,.8,1.3):1,words:WORDS[type]?within(+st.textScale,.85,1.3):1});
+const scalesOf=(type,p,st)=>({write:WRITES[type]&&!(type==='letters'&&p.mode==='tiles')&&!(type==='perimeter'&&p.round)?within(+st.write,.8,1.3):1,words:WORDS[type]?within(+st.textScale,.85,1.3):1});
 function scaleSizes(type,P){const {write,words}=scalesOf(type,P,S),by=(keys,k,floor)=>{if(k!==1)keys.forEach(f=>{const one=v=>+v>0?Math.max(+v*k,Math.min(+v,floor)):v;P[f]=typeof P[f]==='string'?P[f].split(',').map(v=>v.trim()===''?v:one(v)).join(','):one(P[f])})};
  by(WRITES[type]||[],write,ROOM_MIN);if(type==='table')by(['colW'],Math.max(1,write),0);/* a column is no narrower than its heading was given */by(WORDS[type]||[],words,FIT_FLOOR);S.shrunk=Math.min(1,write,words)}
 /* Breathing room: in a roomy style each box gives a little of its size to the gap after it. The distance from one box to the
@@ -2312,7 +2323,7 @@ const EXT_API={
   rrOf:(...a)=>rrOf(...a),shp:(...a)=>shp(...a),txt:(...a)=>txt(...a),onColor:(...a)=>onColor(...a),shCol:()=>shCol(),longRect:(...a)=>longRect(...a),RECTS,get S(){return S},get DEFS(){return DEFS},def(id,svg){if(!DEFS[id])DEFS[id]=svg;return id}}};
 window.RW={FIT_FLOOR,scalesOf,pieceCut:(t,p,dx,dy)=>PIECE_CUT[t]?PIECE_CUT[t]({...T[t].def,...p},dx,dy):null,fitLog:on=>{const l=FITLOG;FITLOG=on?[]:null;return l},ext:EXT_API,setIcons:m=>{CUST=m&&typeof m==='object'?m:{};iconV++},get iconV(){return iconV},get CUST(){return CUST},allIconNames,isIcon,measureFace,fontReady,MET,get metV(){return metV},panelBox:(p,style)=>{build('panel',{...T.panel.def,...p},style);takeDefs();return panelInset({...T.panel.def,...p})},compose,specimen,SHOW,OLDSTYLE,SIZES,sizeList,sizeOf,setUserSizes:o=>{USER_SIZES=o&&typeof o==='object'?o:{}},clearWidths:()=>WC.clear(),CELL_SKINS,FRAME_SKINS,DIVIDERS,PAGES,TABS,STYLES,FONT_META,SHAPES,TONES,T,CATS,build,takeDefs,peekDefs,STYLE_DEF,STYLE_PRE,SF,STYLE_SCHEMA_V,styleSchema,normStyle,sfFields,FONTS,ICONS,get ICON_NAMES(){return allIconNames()},icon:(name,size,color)=>{S=resolve({});BB={x0:0,y0:0,x1:0,y1:0};const L=lay();icon(L,name,size/2,size/2,size,{color});return L.marks.join('')},esc,r2};
 window.RW.vision={CVD,crViews,legScore,needFor,toLab,fromLab,legible};
-Object.assign(window.RW,{setImages,setData,hash,drawn,addVariant:(k,h)=>{IMG_VAR[k]=h;IMGV++},resolveImg,MERGE_TYPES,HEX_SIDES,TERRAINS});
+Object.assign(window.RW,{setImages,setData,hash,drawn,isUnit:v=>String(v).toLowerCase().split(/[+\s,]+/).filter(Boolean).every(x=>UNIT_TYPES.includes(UT_ALIAS[x]||x)),addVariant:(k,h)=>{IMG_VAR[k]=h;IMGV++},resolveImg,MERGE_TYPES,HEX_SIDES,TERRAINS});
 /* live counters: getters, so the editor's build cache sees new images, treatments and data */
 Object.defineProperties(window.RW,{imgVars:{get:()=>Object.keys(IMG_VAR)},imgV:{get:()=>IMGV},dataV:{get:()=>DATAV}});
 })();

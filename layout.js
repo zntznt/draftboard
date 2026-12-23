@@ -56,8 +56,18 @@ const centreIn = (a, b) => {
 };
 
 /* ---------- the project ---------- */
+/* a score track that runs round its sheet (p.round) keeps its place and size in every style, so the sheet is what is inside it */
+const isFrame = el => el.type === 'perimeter' && !!el.p.round && !el.rot;
+const inFrame = doc => sheet => {
+  for (const { x, y, p } of doc.els.filter(el => isFrame(el) && !el.hidden)) {
+    const cell = +p.cell, long = n => n * cell + (n - 1) * (+p.gap || 0), w = long(p.cols), h = long(p.rows);
+    if (w < .8 * sheet.w || h < .8 * sheet.h || !centreIn(toBox(sheet), toBox({ x, y, w, h }))) continue;
+    return { id: sheet.id, x: x + cell, y: y + 1.5 * cell, w: w - 2 * cell, h: h - 2.1 * cell }; // the start arrow stands above it
+  }
+  return sheet;
+};
 const sheets = doc => (doc.board.show && doc.board.w ? [{ id: 'main', x: 0, y: 0, w: doc.board.w, h: doc.board.h }] : [])
-  .concat((doc.sheets || []).map(({ id, x, y, w, h }) => ({ id, x, y, w, h })));
+  .concat((doc.sheets || []).map(({ id, x, y, w, h }) => ({ id, x, y, w, h }))).map(inFrame(doc));
 const sheetUnder = (list, b) => (list.find(s => centreIn(toBox(s), b)) || { id: null }).id;
 
 /* Every element that can be placed on its own, by id. Plain groups are looked through; a turned group, and a group inside
@@ -294,7 +304,7 @@ function read(doc, old) {
     boxesOf.set(id, { ...b, el: leaf.el });
     rec.home[id] = { outer: roundBox(b.outer), core: roundBox(b.core), sheet, settings: settingsOf(leaf.el) };
     if (stretchField(leaf.el)) rec.own[id] = fitted(leaf.el);
-    if (leaf.el.type !== 'backdrop') pieces.push({ id, ...b, sheet, panel: leaf.el.type === 'panel' && !leaf.el.rot, type: leaf.el.type });
+    if (leaf.el.type !== 'backdrop' && !isFrame(leaf.el)) pieces.push({ id, ...b, sheet, panel: leaf.el.type === 'panel' && !leaf.el.rot, type: leaf.el.type });
   });
   remember(doc, rec);
 
@@ -843,7 +853,7 @@ function readAgain(doc, rec, now, strays, shifted) {
     /* what was added in one go, or moved by the same amount, stays together */
     const units = new Map();
     leaves.forEach((leaf, id) => {
-      if (!now.has(id) || leaf.locked || typeOf(id) === 'backdrop') return;
+      if (!now.has(id) || leaf.locked || typeOf(id) === 'backdrop' || isFrame(leaf.el)) return;
       if (underMarks(cut, now.get(id).core)) {
         leaf.el.x += now.get(id).core.x0 - home.get(id).core.x0;
         leaf.el.y += now.get(id).core.y0 - home.get(id).core.y0;
@@ -869,7 +879,7 @@ function readAgain(doc, rec, now, strays, shifted) {
     units.forEach(ids => {
       const here = hull(ids.map(id => now.get(id).core)), there = hull(ids.map(id => home.get(id).core));
       const panel = panelUnder(here), sheet = sheetUnder(pages, here);
-      const neighbours = settled.filter(id => id !== panel && typeOf(id) !== 'backdrop' && panelUnder(now.get(id).core, id) === panel
+      const neighbours = settled.filter(id => id !== panel && typeOf(id) !== 'backdrop' && !isFrame(leaves.get(id).el) && panelUnder(now.get(id).core, id) === panel
         && sheetUnder(pages, now.get(id).core) === sheet);
       const distance = id => { const b = now.get(id).core; return Math.hypot(Math.max(0, b.x0 - here.x1, here.x0 - b.x1), Math.max(0, b.y0 - here.y1, here.y0 - b.y1)); };
       const beside = neighbours.length ? neighbours.reduce((a, b) => (distance(b) < distance(a) ? b : a)) : panel;

@@ -620,7 +620,9 @@ function commands(){const c=[];const S=sel.size;
   ['Align left',()=>align('al'),''],['Align centre',()=>align('ac'),''],['Align right',()=>align('ar'),''],['Align top',()=>align('at'),''],['Align middle',()=>align('am'),''],['Align bottom',()=>align('ab'),''],['Distribute horizontally',()=>align('dh'),''],['Distribute vertically',()=>align('dv'),'']].forEach(([l,run,k])=>c.push({l,g:'Action',k,run}));
  return c}
 function openCmd(){closeModals();$('#m-cmd').hidden=false;const i=$('#cmd-in');i.value='';cmdIdx=0;listCmd();i.focus()}
-function listCmd(){const q=$('#cmd-in').value.trim().toLowerCase().split(/\s+/).filter(Boolean);cmdItems=commands().filter(c=>q.every(w=>c.l.toLowerCase().includes(w)||c.g.toLowerCase().includes(w))).slice(0,60);cmdIdx=Math.min(cmdIdx,Math.max(0,cmdItems.length-1));
+/* what is typed finds elements, presets, styles and actions; one whose own name starts with it comes first ("Blueprint" is the style before a texture preset of that name) */
+function listCmd(){const typed=$('#cmd-in').value.trim().toLowerCase().replace(/\s+/g,' '),q=typed.split(' ').filter(Boolean),named=c=>c.l.toLowerCase().replace(/^(insert|game style:) /,'').startsWith(typed);
+ cmdItems=commands().filter(c=>q.every(w=>c.l.toLowerCase().includes(w)||c.g.toLowerCase().includes(w)));if(typed)cmdItems=[...cmdItems.filter(named),...cmdItems.filter(c=>!named(c))];cmdItems=cmdItems.slice(0,60);cmdIdx=Math.min(cmdIdx,Math.max(0,cmdItems.length-1));
  $('#cmd-list').innerHTML=cmdItems.map((c,i)=>`<div class="ci" role="option" data-ci="${i}" aria-selected="${i===cmdIdx}"><svg viewBox="0 0 24 24">${c.i||ICONSVG.search}</svg><span>${esc(c.l)}</span><small>${c.g}</small>${c.k?`<kbd class="k">${esc(c.k)}</kbd>`:''}</div>`).join('')||'<p class="empty">Nothing matches.</p>';
  const s=$(`[data-ci="${cmdIdx}"]`);s&&s.scrollIntoView({block:'nearest'})}
 $('#cmd-in').addEventListener('input',()=>{cmdIdx=0;listCmd()});

@@ -1,5 +1,6 @@
 /* The sheet in every style: one card a style, drawn as the sheet would come out, without touching the project; a pick applies
-   the style as one undoable step, also while the cards are still being drawn. Needs a browser (see support/browser.js).
+   the style as one undoable step, also while the cards are still being drawn. Then the command list: a name finds the style or
+   element called that first. Needs a browser (see support/browser.js).
    Runs from any checkout: node tests/d60_style_gallery.js */
 const { open } = require('./support/browser.js');
 (async () => {
@@ -43,6 +44,19 @@ const { open } = require('./support/browser.js');
     await page.evaluate(() => __ed.openGallery());
     await page.keyboard.press('Escape');
     ok(await page.evaluate(() => document.querySelector('#m-gal').hidden), 'Escape does not close the gallery');
+
+    /* typed in the command list, a name finds what is called that before a preset or a mention of it */
+    const first = text => page.evaluate(text => {
+      const i = document.querySelector('#cmd-in'); i.value = text; i.dispatchEvent(new Event('input'));
+      return (document.querySelector('#cmd-list .ci span') || { textContent: 'nothing' }).textContent;
+    }, text);
+    await page.keyboard.press('Control+k');
+    for (const n of await page.evaluate(() => RW.STYLES.map(s => s.name))) ok(await first(n) === `Game style: ${n}`, `typing "${n}" finds "${await first(n)}" first`);
+    for (const n of await page.evaluate(() => Object.values(RW.T).map(t => t.name))) ok((await first(n)).startsWith(`Insert ${n}`), `typing "${n}" finds "${await first(n)}" first`);
+    await page.evaluate(() => { document.querySelector('#cmd-in').value = ''; });
+    await page.keyboard.type('blueprint');
+    await page.keyboard.press('Enter');
+    ok(await name() === 'Blueprint', `"blueprint" and Enter gives ${await name()}`);
     errors.forEach(e => fails.push(e));
   } finally { await close(); }
   fails.forEach(f => console.log('  FAIL', f));

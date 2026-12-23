@@ -35,6 +35,21 @@ ok(/fill="#aa0000" stroke/.test(head('Clean Euro')), 'Clean Euro: the label head
 /* a drop shadow follows the rounded corners of its frame */
 ok(/<rect[^>]*rx="4"[^>]*fill="#2d2a32"/.test(build('panel', { w: 60, h: 40 }, full('Playground'))), 'Playground: the shadow has square corners');
 
+/* breathing room: wider gaps, never a longer piece, a tick box under 4 mm, or a change to pieces with a physical size */
+const size = (type, p, room) => { const b = RW.build(type, { ...RW.T[type].def, ...p }, { ...RW.STYLE_DEF, room }); RW.takeDefs(); return b; };
+for (const type of ['track', 'pyramid', 'equation', 'bank', 'fork', 'letters']) for (const k of ['w', 'h'])
+  ok(size(type, {}, 1)[k] <= size(type, {}, 0)[k] + .3, `${type}: grows with breathing room`);
+ok(size('track', {}, 1).body !== size('track', {}, 0).body, 'breathing room changes nothing');
+ok(Math.abs(size('bank', { count: 1, label: '', size: 4 }, 1).w - size('bank', { count: 1, label: '', size: 4 }, 0).w) < .01, 'bank: a tick box went under 4 mm');
+for (const [type, p] of [['card', {}], ['counters', {}], ['tokens', {}], ['dieFace', {}], ['slot', {}], ['letters', { mode: 'tiles' }], ['track', { gap: 0 }]])
+  ok(size(type, p, 1).body === size(type, p, 0).body, `${type}: changed by breathing room`);
+/* a roomy style keeps its decoration, which some cell skins drop on smaller boxes */
+const drawn = (type, st) => (build(type, {}, st).match(/<[a-z]+/g) || []).sort().join();
+const roomy = RW.STYLES.filter(s => +s.style.room > 0);
+ok(roomy.length > 0, 'no style uses breathing room');
+for (const { name } of roomy) for (const type of ['track', 'bank', 'equation', 'unlock', 'pyramid', 'fork'])
+  ok(drawn(type, full(name)) === drawn(type, { ...full(name), room: 0 }), `${name}: ${type} loses decoration to breathing room`);
+
 fails.forEach(f => console.log('  FAIL', f));
 console.log(`d57 style rules: ${fails.length ? 'FAIL ' + fails.length : 'pass'} (${RW.STYLES.length} styles)`);
 process.exit(fails.length ? 1 : 0);

@@ -979,6 +979,13 @@
      "description": "Cells / Cell shape",
      "default": "square"
     },
+    "room": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1,
+     "description": "Cells / Breathing room. Unit: 0 = usual gaps, 1 = widest.",
+     "default": 0
+    },
     "fill": {
      "enum": [
       "paper",

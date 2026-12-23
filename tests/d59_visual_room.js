@@ -6,10 +6,11 @@ const { open } = require('./support/browser.js');
   const fails = [];
   try {
     fails.push(...await page.evaluate(() => {
-      const out = [], p = { ...RW.T.column.def, labels: '', arrow: false }, size = Math.min(p.boxW, p.boxH) * .62;
+      const out = [], p = { ...RW.T.column.def, labels: '', arrow: false };
       for (const { name, style } of RW.STYLES) for (const bonusSide of ['right', 'left']) {
         const width = marks => { const b = RW.build('column', { ...p, bonusSide, marks }, { ...RW.STYLE_DEF, ...style }); RW.takeDefs(); return b.w; };
-        const room = width('2:+1') - width('') - size;
+        /* a mark is sized by its box, which a roomy style makes up to 7% smaller */
+        const size = Math.min(p.boxW, p.boxH * (1 - .07 * (style.room || 0))) * .62, room = width('2:+1') - width('') - size;
         if (room < .3) out.push(`${name}: a column's ${bonusSide} marks are ${room.toFixed(2)} mm from its frame`);
       }
       return out;

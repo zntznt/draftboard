@@ -87,7 +87,7 @@ labelWeight labelStyle labelCase(upper|none|lower|title) labelTracking` · `titl
 titleStyle titleCase titleTracking` ('' = follow labels) · `bodyFont bodyWeight bodyStyle` ·
 `textMode:'live'` · `cellSkin frameSkin numStyle(plain|outline|shadow|circled|underline|knockout|split)
 panelTitle(tab|band|inline|rules|none) divider page tab` · `stroke`(pt) `outer`(× stroke for frames)
-`radius border(single|double|thick|dotted|ledger) dgap` · `cellShape room(0–1, wider gaps from boxes up to 7% smaller) fill(paper|tint|none) tint
+`radius border(single|double|thick|dotted|ledger) dgap` · `write(×, boxes to write in) room(0–1, wider gaps from boxes up to 7% smaller) textScale(×, words)` · `cellShape fill(paper|tint|none) tint
 texture(none|halftone|hatch|dots|stipple) texScale` · `badge badgeFill(accent|ink|outline)
 container(band|frame|none) iconStyle(filled|outline|duotone) shadow(none|ink|accent|long) sx sy wobble`.
 Copy a built-in style from `engine.js` (`const STYLES=`) as your starting point. The blurb follows

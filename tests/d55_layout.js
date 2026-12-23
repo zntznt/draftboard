@@ -584,7 +584,11 @@ test('a sheet that is too full says so once, by name', async () => {
   for (const name of ['Zellige', HOME]) { await style(name); await page.waitForTimeout(500); }
   said.push(...await run(() => toasts.filter(t => /too full/.test(t))));
   is(said.length === 1, `said ${said.length} times: ${said.join(' | ')}`);
-  is(/^Scout sheet is \d+ mm too full for this style\. .+ takes the most extra room\.$/.test(said[0]), said[0]);
+  const fits = (said[0].match(/^Scout sheet is \d+ mm too full for this style\. .+ takes the most extra room\. It fits with Write space at (0?\.\d+)\.$/) || [])[1];
+  is(fits, said[0]);
+  await run(fits => { const s = RW.STYLES.find(s => s.name === 'Zellige'); __ed.applyStyle(s.name, { ...s.style, write: fits }); }, +fits);
+  await settle();
+  is(!(await run(() => __forge.layout.tooFull(__forge.doc()).length)), `it does not fit at ${fits}`);
   console.log('       ' + said[0]);
 });
 

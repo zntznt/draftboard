@@ -83,7 +83,7 @@ kbd{font:500 11.5px "Geist Mono",ui-monospace,monospace;border:1px solid var(--l
 .tg[aria-pressed=true]{color:var(--ink);background:var(--hover);font-weight:600}
 .coords{font:500 12px "Geist Mono",monospace;color:var(--mut);padding:0 8px;white-space:nowrap;min-width:110px}
 @media(max-width:600px){.coords{display:none}}
-.toast{position:absolute;left:50%;top:34px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
+.toast{position:absolute;left:50%;top:34px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;width:max-content;max-width:min(90%,640px);text-align:center}
 .toast.on{opacity:1}
 
 /* inspector */
@@ -96,7 +96,7 @@ kbd{font:500 11.5px "Geist Mono",ui-monospace,monospace;border:1px solid var(--l
 .sec>button.sh{display:flex;width:100%;align-items:center;justify-content:space-between;border:0;background:none;cursor:pointer;padding:2px 0 8px;font-weight:600;font-size:12.5px}
 .sec>button.sh svg{width:14px;height:14px;fill:none;stroke:var(--mut);stroke-width:2;transition:transform .15s}
 .sec.closed>button.sh svg{transform:rotate(-90deg)}.sec.closed .sb{display:none}
-.sh small{color:var(--acc);font-weight:600;font-size:11.5px;margin-left:6px}
+.sh small{color:light-dark(#c23c00,var(--acc));font-weight:600;font-size:11.5px;margin-left:6px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
 .f{display:grid;grid-template-columns:minmax(0,96px) minmax(0,1fr);gap:8px;align-items:center;margin-bottom:6px}
 .f>label{font-size:12.5px;color:var(--mut);display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -184,7 +184,7 @@ kbd{font:500 11.5px "Geist Mono",ui-monospace,monospace;border:1px solid var(--l
 .pthumb{border:1px solid var(--line);border-radius:6px;padding:5px;cursor:pointer;line-height:0}.pthumb svg{width:100%;height:auto}
 .pinfo b{display:block}.pinfo small{color:var(--mut);font-size:12px}
 .pacts{display:flex;gap:4px;align-items:center}.pacts .btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;vertical-align:-3px}
-.badge{font-size:11.5px;font-weight:600;color:var(--acc);padding:0 8px}
+.badge{font-size:11.5px;font-weight:600;color:light-dark(#c23c00,var(--acc));padding:0 8px}
 .tdot{width:14px;height:14px;border-radius:4px;flex:none;border:1px solid var(--line)}
 #stylepane .f{grid-template-columns:minmax(0,92px) minmax(0,1fr)}
 #stylepane .hint a{color:var(--sel)}

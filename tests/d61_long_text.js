@@ -39,7 +39,7 @@ for (const { name, style } of RW.STYLES) {
   ok(title && title.cap >= RW.FIT_FLOOR - .005, `${name}: a card title prints under ${RW.FIT_FLOOR} mm`);
   if (title && badge) {
     /* a text piece is as wide as its words, plus 6% and .12 of the cap height of margin */
-    const line = (build('text', { text: title.words, font: 'title', size: title.cap, caps: false, frame: 'none', width: 0 }, style).w - title.cap * .12) / 1.06;
+    const line = (build('text', { text: title.words, font: 'title', size: title.cap, caps: false, frame: 'none', width: 0 }, { ...style, textScale: 1 }).w - title.cap * .12) / 1.06;
     ok(title.x - line / 2 > badge[0] + badge[1] - .6, `${name}: a card title runs ${(badge[0] + badge[1] - title.x + line / 2).toFixed(1)} mm under the cost badge`);
   }
   const short = build('card', { textBody: 'Draw a card.', cutMarks: false }, style);

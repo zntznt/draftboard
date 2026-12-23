@@ -425,6 +425,27 @@
      "description": "Maps & counters / Unit symbol",
      "default": "boxed"
     },
+    "write": {
+     "type": "number",
+     "minimum": 0.8,
+     "maximum": 1.3,
+     "description": "Measures / Write space. Unit: × every box players write in.",
+     "default": 1
+    },
+    "room": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1,
+     "description": "Measures / Breathing room. Unit: 0 = usual gaps, 1 = widest.",
+     "default": 0
+    },
+    "textScale": {
+     "type": "number",
+     "minimum": 0.85,
+     "maximum": 1.3,
+     "description": "Measures / Text size. Unit: × labels, titles and rules text.",
+     "default": 1
+    },
     "ink": {
      "type": "string",
      "pattern": "^#[0-9a-fA-F]{6}$",
@@ -978,13 +999,6 @@
      ],
      "description": "Cells / Cell shape",
      "default": "square"
-    },
-    "room": {
-     "type": "number",
-     "minimum": 0,
-     "maximum": 1,
-     "description": "Cells / Breathing room. Unit: 0 = usual gaps, 1 = widest.",
-     "default": 0
     },
     "fill": {
      "enum": [

@@ -1359,7 +1359,7 @@ const TPL=window.DBTemplates?window.DBTemplates({T,clone,esc,nid,size,ctl,doc:()
 const SK=window.DBStyleKit?window.DBStyleKit({RW,esc,isCustom,ico,checkProbe:(el,theme)=>checkEl({...el,style:theme})}):null;
 loadImages();
 refreshAll();requestAnimationFrame(()=>fit());
-const PTX=window.DBPlaytest?window.DBPlaytest({sceneSVG,allSheets,toPDF,visRaster,saveSoon,slug,r2,RW,KEY,loadJS,EX,aabb,doc:()=>doc,layout:LAYOUT,fontsIn}):null;
+const PTX=window.DBPlaytest?window.DBPlaytest({sceneSVG,allSheets,toPDF,visRaster,saveSoon,slug,r2,RW,KEY,loadJS,EX,aabb,built,doc:()=>doc,layout:LAYOUT,fontsIn}):null;
 const playtestOptions=()=>PTX.playtestOptions(),playtestChange=t=>PTX?PTX.playtestChange(t):false,exportPlaytest=()=>PTX.exportPlaytest();
 window.__playtest=PTX;
 window.__forge={layout:LAYOUT,TPL:()=>TPL,checkEl,runChecks,runBlur,labelScan,clutterScan,blurFindings:()=>BLUR,built,inkBoxes,bundledFontCSS,blAct,blRef,previewFix,applyFix,cancelFix,preview:()=>PREVIEW,history:()=>H,findings:()=>FIND,ensureFonts,setExRun:o=>{EXRUN={...EXRUN,...o}},fmtOf,foldLines,openLibrary,openKeys,addPage,draw,switchProject,cur:()=>curId,doc:()=>doc,coreBox,aabb,tidy,select,add,sceneSVG,symbolSheet,toPDF,toPNG,bundledFont,ORIGINAL_TTF,PDF_FONTS,loadJS,align,group,ungroup,undo,redo,fit,V};

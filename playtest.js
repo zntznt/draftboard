@@ -2,7 +2,8 @@
    - Margins of 1/4 in: most desktop printers cannot print closer to the edge than that (OnlineLabels; Oracle print guidelines),
      though some Epson models reach 3-5 mm.
    - Copies per page, abutting so one cut serves two pieces; cut guides run into the margin for scissors or a trimmer.
-   - Anything larger than the page is tiled with a 10 mm overlap, alignment crosses and a cut line on each tile.
+   - Anything larger than the page is tiled with a 10 mm overlap, alignment crosses and a cut line on each tile. Cards and
+     counters on such a sheet are not cut by the tiles: they print whole, side by side, with their backs mirrored on the next page.
    - A footer on every page: a 50 mm scale bar to check the print came out at Actual size, and (optionally) the draft stamp:
      version, date (ISO, never the browser's locale), project and, when comparing styles, a blind letter.
    - Compare: the same pages in 2-4 styles under shuffled letters A-D, a feedback page, and a separate key file for the designer
@@ -10,7 +11,7 @@
    - Duplex test pages and a low-ink variant (white paper, no textures, light tints) whose saving is measured, not claimed.
    The editor hands in what this needs (window.DBPlaytest(api)); nothing here reaches into the editor otherwise. */
 window.DBPlaytest=function(api){
-const {sceneSVG,allSheets,toPDF,visRaster,saveSoon,slug,r2,RW,KEY,loadJS,EX,aabb}=api,D=api.doc;
+const {sceneSVG,allSheets,toPDF,visRaster,saveSoon,slug,r2,RW,KEY,loadJS,EX,aabb,built}=api,D=api.doc;
 /* a full footer (two lines) needs 11 mm of free paper inside the margin; the one-line footer needs 5 mm */
 const PT_FOOT1=5;
 const PT_PAPER={letter:{w:215.9,h:279.4,name:'US Letter'},a4:{w:210,h:297,name:'A4'}},PT_M=6.35,PT_FOOT=11,PT_OV=10;
@@ -27,11 +28,35 @@ const ptEsc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g
 function ptUnits(){const SH=allSheets(),list=D().els.filter(e=>!e.hidden);
  /* the drawn content of a sheet, relative to it, so a page-sized sheet can keep its stamp clear of the design */
  const inside=q=>{const L=list.map(aabb).filter(a=>a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y);if(!L.length)return null;const x0=Math.min(...L.map(a=>a.x)),y0=Math.min(...L.map(a=>a.y)),x1=Math.max(...L.map(a=>a.x+a.w)),y1=Math.max(...L.map(a=>a.y+a.h));return{x:x0-q.x,y:y0-q.y,w:x1-x0,h:y1-y0}};
- if(SH.length)return SH.map(q=>({name:q.name,content:inside(q),...sceneSVG(list,{sheet:q,guides:EX.guides,pdf:true,paper:true})}));
- return[{name:D().name,content:null,...sceneSVG(list,{margin:0,guides:EX.guides,pdf:true,paper:true})}]}
+ const whole=(q,L)=>({name:q.name,content:inside(q),...sceneSVG(L,{sheet:q,guides:EX.guides,pdf:true,paper:true})});
+ const tiled=(w,h)=>ptLayout(w,h,PT_PAPER[PT.paper],PT.copies).tile;
+ /* cards and counters come off a sheet that is tiled, and off any sheet they hang over (a deck with its backs is twice as wide) */
+ const CUTS=['merge','card','counter','counters'],CAPTION=['text','banner','divider','cutmarks'],split=(here,off,name,left)=>{const decks=here.filter(e=>CUTS.includes(e.type)&&off(e)).map(e=>[e,ptPieces(e)]).filter(d=>d[1]);if(!decks.length)return null;
+  /* what is left prints as before, unless it is only a caption or cutting marks for the pieces that are gone */
+  const rest=here.filter(e=>!decks.some(d=>d[0]===e));return[...decks.flatMap(d=>d[1].map(set=>({name,...set}))),...(rest.some(e=>!CAPTION.includes(e.type))?[left(rest)]:[])]};
+ if(SH.length)return ptPool(SH.flatMap(q=>{const big=tiled(q.w,q.h),here=list.filter(e=>{const a=aabb(e);return a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y});
+  const over=e=>{const a=aabb(e),m=Math.max(0,...(built(e).b.cuts||[]).map(p=>p.bleed))+6;return a.x<q.x-m||a.y<q.y-m||a.x+a.w>q.x+q.w+m||a.y+a.h>q.y+q.h+m};
+  return split(here,e=>big||over(e),q.name,rest=>whole(q,rest))||[whole(q,list)]}));
+ const all=L=>({name:D().name,content:null,...sceneSVG(L,{margin:0,guides:EX.guides,pdf:true,paper:true})}),one=all(list);
+ return ptPool(tiled(one.W,one.H)&&split(list,()=>true,D().name,all)||[one])}
+/* pieces of one size share their pages, from whichever sheet or deck they come; those with backs stay apart from those without */
+function ptPool(units){const out=[],sets=new Map();units.forEach(u=>{if(!u.pieces)return out.push(u);const both=u.pieces.length&&u.backs.length,k=[u.type,u.W.toFixed(1),u.H.toFixed(1),both?'both':u.pieces.length?'front':'back'].join(),had=sets.get(k);
+ if(!had){const n={...u,pieces:[...u.pieces],backs:[...u.backs]};sets.set(k,n);return out.push(n)}had.pieces.push(...u.pieces);had.backs.push(...u.backs);if(!had.name.split(', ').includes(u.name))had.name+=', '+u.name});return out}
+/* the cards or counters of an element, each as a drawing of its own: [{pieces: [{svg, x, y}], backs, W, H}], one for each size, or
+   null when it has none, is turned, or its pieces are larger than the paper */
+function ptPieces(e){if(e.rot)return null;const b=built(e).b,list=b.cuts||(['card','counter'].includes(e.type)&&b.core?[{type:e.type,...b.core,side:'front'}]:null);if(!list)return null;
+ const doc=new DOMParser().parseFromString(sceneSVG([e],{margin:0,guides:EX.guides,pdf:true}).svg,'image/svg+xml'),ser=new XMLSerializer(),root=doc.documentElement,all=[...root.querySelectorAll('[data-piece]')],sets=new Map();
+ /* in the drawing: each piece's own groups, and of the shared definitions only those it uses */
+ const defs=new Map([...root.querySelectorAll('defs > [id]')].map(d=>[d.id,d])),used=(s,into)=>{for(const m of s.matchAll(/(?:url\(#|href="#)([^)"]+)/g)){const d=defs.get(m[1]);if(d&&!into.has(m[1])){const t=ser.serializeToString(d);into.set(m[1],t);used(t,into)}}return into};
+ const at=[];for(let n=root.querySelector('#artwork'),g=n;g;g=g.firstElementChild){at.push(g.getAttribute('transform')||'');if(g.firstElementChild&&/-[a-z]+$/.test(g.firstElementChild.id||''))break}
+ const whole=b.cuts?null:ser.serializeToString(root);
+ list.forEach((p,i)=>{const body=whole?'':all.filter(g=>g.dataset?g.dataset.piece===String(i):g.getAttribute('data-piece')===String(i)).map(g=>ser.serializeToString(g)).join('');
+  const svg=whole||`<svg><defs>${[...used(body,new Map()).values()].join('')}</defs>${at.map(t=>`<g${t?` transform="${t}"`:''}>`).join('')}${body}${'</g>'.repeat(at.length)}</svg>`;
+  const k=p.w.toFixed(1)+'x'+p.h.toFixed(1);if(!sets.has(k))sets.set(k,{W:p.w,H:p.h,type:p.type,pieces:[],backs:[]});sets.get(k)[p.side==='back'?'backs':'pieces'].push({svg,x:p.x-b.x,y:p.y-b.y})});
+ const out=[...sets.values()];return out.every(s=>!ptLayout(s.W,s.H,PT_PAPER[PT.paper],'fit').tile)?out:null}
 const ptWhat=()=>{const n=allSheets().length;return n>1?`${n} sheets`:n?'the artboard':'everything on the canvas'};
-function ptPlan(){const paper=PT_PAPER[PT.paper],U=ptUnits();let pg=0,tl=0,pgs=0;U.forEach(u=>{const L=ptLayout(u.W,u.H,paper,PT.copies);if(L.page)pgs++;else if(L.tile)tl+=L.pages;else pg++});
- return[pgs?`${pgs} as full page${pgs>1?'s':''}`:'',pg?`${pg} page${pg>1?'s':''} with copies laid out`:'',tl?`${tl} tile${tl>1?'s':''} (larger than the paper)`:''].filter(Boolean).join(', ')}
+function ptPlan(){const paper=PT_PAPER[PT.paper],U=ptUnits();let pg=0,tl=0,pgs=0,cut=[];U.forEach(u=>{if(u.pieces){const n=u.pieces.length||u.backs.length,G=ptGrid(u);cut.push(`${n} ${u.type}${n>1?'s':''}, ${G.n} to a page${u.backs.length&&u.pieces.length?', backs on the next page':''}`);return}const L=ptLayout(u.W,u.H,paper,PT.copies);if(L.page)pgs++;else if(L.tile)tl+=L.pages;else pg++});
+ return[pgs?`${pgs} as full page${pgs>1?'s':''}`:'',pg?`${pg} page${pg>1?'s':''} with copies laid out`:'',tl?`${tl} tile${tl>1?'s':''} (larger than the paper)`:'',...cut].filter(Boolean).join(', ')}
 
 /* layout of one unit (W x H mm) on a paper: copies that fit, or tiles */
 function ptLayout(W,H,paper,copies){let best=null;
@@ -43,6 +68,9 @@ function ptLayout(W,H,paper,copies){let best=null;
   else{const cx=Math.ceil((W-PT_OV)/(aw-PT_OV)),cy=Math.ceil((H-PT_OV)/(ah-PT_OV)),pages=cx*cy;if(!best||(best.tile&&pages<best.pages))best={land,pw,ph,aw,ah,cx,cy,pages,tile:true}}}
  return best}
 
+/* how pieces lie on a page: as many as fit, upright when they have backs, as printers turn an upright page over its long edge */
+function ptGrid(u){const paper=PT_PAPER[PT.paper],L=ptLayout(u.W,u.H,paper,'fit');if(!(u.backs.length&&u.pieces.length&&L.land))return L;
+ const pw=paper.w,ph=paper.h,aw=pw-2*PT_M,ah=ph-2*PT_M-PT_FOOT,nx=Math.floor((aw+.01)/u.W),ny=Math.floor((ah+.01)/u.H);return nx*ny?{pw,ph,aw,ah,nx,ny,n:nx*ny}:L}
 /* the unit's SVG as a nested viewport (clips tiles), placed at x,y */
 function ptPlace(u,x,y,vx=0,vy=0,vw=u.W,vh=u.H){const inner=u.svg.replace(/^[\s\S]*?<svg[^>]*>/,'').replace(/<\/svg>\s*$/,'');
  return`<svg x="${r2(x)}" y="${r2(y)}" width="${r2(vw)}" height="${r2(vh)}" viewBox="${r2(vx)} ${r2(vy)} ${r2(vw)} ${r2(vh)}" overflow="hidden">${inner}</svg>`}
@@ -76,7 +104,15 @@ const ptPage=(pw,ph,body)=>({W:pw,H:ph,svg:`<svg xmlns="http://www.w3.org/2000/s
 
 /* pages for one set of units (one style); footer fields filled in later, once the page count is known */
 function ptPagesFor(units,paper,letter){const out=[];
- for(const u of units){const L=ptLayout(u.W,u.H,paper,PT.copies);
+ for(const u of units){
+  if(u.pieces){const L=ptGrid(u),x0=(L.pw-L.nx*u.W)/2,y0=PT_M+(L.ah-L.ny*u.H)/2,both=u.pieces.length&&u.backs.length;
+   const sheet=(list,mirror)=>{const rows=Math.ceil(list.length/L.nx),cols=Math.min(L.nx,list.length),xs=[...Array(cols+1)].map((_,i)=>x0+(mirror?L.nx-i:i)*u.W),ys=[...Array(rows+1)].map((_,j)=>y0+j*u.H);
+    return{pw:L.pw,ph:L.ph,body:list.map((p,i)=>{const c=i%L.nx;return ptPlace(p,x0+(mirror?L.nx-1-c:c)*u.W,y0+Math.floor(i/L.nx)*u.H,p.x,p.y,u.W,u.H)}).join('')+(u.type==='card'?'':lines(xs,ys,list.length))+ptCutGuides(xs,ys,L.pw,L.ph,y0,y0+rows*u.H),letter,copies:1,unit:u.name}};
+   /* counters touch, often in one colour: a hairline shows where to cut */
+   function lines(xs,ys,n){let d='';for(let i=0;i<n;i++){const c=i%L.nx,j=Math.floor(i/L.nx),a=Math.min(xs[c],xs[c+1]);d+=`M${r2(a)} ${r2(ys[j])}h${r2(u.W)}v${r2(u.H)}h${r2(-u.W)}z`}return`<path d="${d}" fill="none" stroke="${PT_GUIDE}" stroke-width=".12"/>`}
+   const front=both||u.pieces.length?u.pieces:u.backs;for(let i=0;i<front.length;i+=L.n){out.push({...sheet(front.slice(i,i+L.n)),front:!!both});if(both)out.push(sheet(u.backs.slice(i,i+L.n),true))}
+   continue}
+  const L=ptLayout(u.W,u.H,paper,PT.copies);
   if(L.page){/* footer goes where the design leaves room: under it, else over it, else nowhere (and the export says so) */
    const c=u.content||{x:PT_M,y:PT_M,w:L.pw-2*PT_M,h:L.ph-2*PT_M},below=(L.ph-PT_M)-(c.y+c.h),above=c.y-PT_M;
    out.push({pw:L.pw,ph:L.ph,body:ptPlace(u,0,0),letter,copies:1,unit:u.name,foot:below>=PT_FOOT?'bottom':above>=PT_FOOT?'top':below>=PT_FOOT1?'bottom1':above>=PT_FOOT1?'top1':'none',room:{below,above}});continue}
@@ -165,7 +201,8 @@ async function buildPlaytest(){const paper=PT_PAPER[PT.paper]||PT_PAPER.letter,v
  const order=names.map((n,i)=>i);if(cmp)for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
  const sets=[],key=[],full=[];for(let li=0;li<names.length;li++){const n=names[order[li]],letter=cmp?PT_LETTERS[li]:null,theme=n?{...RW.STYLE_DEF,...RW.STYLES.find(s=>s.name===n).style}:D().theme;
   const units=await ptWithTheme(theme,PT.lowInk,async()=>{if(api.layout.tooFull(D()).length)full.push(n||curStyleName());return ptUnits()});sets.push(...ptPagesFor(units,paper,letter));if(PT.testPage)sets.push(ptStyleTest(paper,PT.lowInk?PT_LOW(theme):theme,{letter,name:n||curStyleName()}));if(cmp)key.push([letter,n||curStyleName()])}
- let pages=sets;if(cmp)pages=pages.concat([ptFeedback(paper,key.map(k=>k[0]),{v,date})]);
+ /* a page with backs behind it starts on a fresh sheet of paper */
+ let pages=[];sets.forEach(p=>{if(p.front&&pages.length%2)pages.push({pw:p.pw,ph:p.ph,body:'',blank:true});pages.push(p)});if(cmp)pages=pages.concat([ptFeedback(paper,key.map(k=>k[0]),{v,date})]);
  if(PT.duplex){if(pages.length%2)pages=pages.concat([{pw:paper.w,ph:paper.h,body:'',blank:true}]);pages=pages.concat(ptDuplex(paper))}
  const N=pages.length,main=pages.map((p,i)=>ptPage(p.pw,p.ph,p.body+(p.blank?'':ptFooter(p.pw,p.ph,{stamp:PT.stamp,v,date,project:D().name,letter:p.letter,tile:p.tile,page:i+1,pages:N,foot:p.foot}))));
  let keyPages=null;if(cmp){const pw=paper.w,ph=paper.h;let s=`<text x="${PT_M+6}" y="${PT_M+14}" font-size="5" ${PT_FONT} font-weight="700" fill="${PT_INK}">Key for playtest draft v${v} (${date})</text><text x="${PT_M+6}" y="${PT_M+22}" font-size="2.9" ${PT_FONT} fill="${PT_INK}">For the designer. Keep this away from testers until they have answered.</text>`;
@@ -186,7 +223,7 @@ function playtestOptions(){const styles=RW.STYLES.map(s=>s.name).filter(n=>n!==D
  const chk=(id,on,t,s)=>`<label style="display:flex;gap:6px;align-items:flex-start"><input type="checkbox" id="${id}"${on?' checked':''}><span><b>${t}</b><br><small style="color:var(--mut)">${s}</small></span></label>`;
  return`<div class="row2" style="grid-template-columns:1fr 1fr;align-items:end"><div><div class="lbl">Paper</div><div class="ctl"><select id="pt-paper"><option value="letter"${PT.paper==='letter'?' selected':''}>US Letter (8.5 \u00d7 11 in)</option><option value="a4"${PT.paper==='a4'?' selected':''}>A4 (210 \u00d7 297 mm)</option></select></div></div>
  <div><div class="lbl">Copies per page</div><div class="ctl"><select id="pt-copies"><option value="fit"${PT.copies==='fit'?' selected':''}>As many as fit</option><option value="one"${PT.copies==='one'?' selected':''}>One</option></select></div></div></div>
- <p class="hint" style="margin:6px 0 8px">Prints ${ptWhat()} at 100% on ${PT_PAPER[PT.paper].name}: ${ptPlan()}. Pieces sit inside 1/4 in margins. Larger pieces are tiled with a 10 mm overlap. Every page gets a 50 mm scale bar to check it printed at Actual size.</p>
+ <p class="hint" style="margin:6px 0 8px">Prints ${ptWhat()} at 100% on ${PT_PAPER[PT.paper].name}: ${ptPlan()}. Pieces sit inside 1/4 in margins. Larger sheets are tiled with a 10 mm overlap, and cards or counters on them print whole. Every page gets a 50 mm scale bar to check it printed at Actual size.</p>
  <div class="acts" style="flex-direction:column;align-items:stretch;gap:8px">${chk('pt-stamp',PT.stamp,`Draft stamp (this will be v${v})`,'Version, date and project in the footer, with a notes line')}${chk('pt-low',PT.lowInk,'Low ink','White paper, no textures, light fills; text colours are re-picked for each ground')}${chk('pt-duplex',PT.duplex,'Duplex test pages','Two pages to check how well backs line up on your printer')}${chk('pt-test',PT.testPage,'Print test page','Type at 1.6 to 3.2 mm, line weights, pencil on each fill and the palette, to mark up on your own printer and paper')}</div>
  <div class="lbl" style="margin-top:10px">Compare styles (up to 3 more)</div><div class="ctl"><select id="pt-compare" multiple size="5" style="height:auto">${styles.map(n=>`<option${PT.compare.includes(n)?' selected':''}>${ptEsc(n)}</option>`).join('')}</select></div>
  <p class="hint" style="margin:6px 0 0">${PT.compare.length?`${PT.compare.length+1} versions under shuffled letters A\u2013${PT_LETTERS[PT.compare.length]}, a feedback page, and a separate key file saying which letter is which style.`:'Pick styles to print the same pages in each, under blind letters, with a feedback page.'}</p>`}

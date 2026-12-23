@@ -19,6 +19,7 @@ What it covers, among other things:
 - `d60_style_gallery.js`: the sheet in every style: cards match the sheet a pick gives, the project is not touched, one undo goes back
 - `d61_long_text.js`: long text in every piece and style: no word is lost without a warning, and card text keeps clear of the badge and icon
 - `d62_measures.js`: write space and text size scale every piece alike, keep to the floors and leave physical pieces alone; the write space the app suggests for a full sheet fits
+- `d63_playtest_pieces.js`: the playtest print keeps cards and counters whole, prints each once, and lines backs up behind their fronts
 
 ## Running
 
@@ -29,6 +30,6 @@ bash tests/setup.sh
 bash tests/run_all.sh
 ```
 
-`d55` to `d62` run from any checkout. `d55`, `d56`, `d59`, `d60` and `d62` drive the editor through Playwright for node: set `PLAYWRIGHT` to the module's path if `require('playwright')` does not find it, and `CHROMIUM` to a browser if Playwright's own is not installed.
+`d55` to `d63` run from any checkout. `d55`, `d56`, `d59`, `d60`, `d62` and `d63` drive the editor through Playwright for node: set `PLAYWRIGHT` to the module's path if `require('playwright')` does not find it, and `CHROMIUM` to a browser if Playwright's own is not installed.
 
 Making the other scripts path-independent is an open task.

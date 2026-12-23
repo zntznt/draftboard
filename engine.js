@@ -408,8 +408,10 @@ const specAt=(role,cap)=>{const r=spec(role);if(role==='title'&&cap<4.5&&TITLING
 /* Browser only: is the family really drawable (not silently falling back)? */
 function fontReady(fam,ital,wt){if(typeof document==='undefined')return false;const c=document.createElement('canvas').getContext('2d'),t='mmmmmmmmmmlli1WQ@#08';const st=ital?'italic ':'';
  return['monospace','serif'].some(fb=>{c.font=`${st}${wt} 60px ${fb}`;const a=c.measureText(t).width;c.font=`${st}${wt} 60px '${fam}', ${fb}`;return Math.abs(c.measureText(t).width-a)>.5})}
-/* Browser only: measure a face so any font (upload or Google) is sized by its real cap height, widths and digit ink. */
-async function measureFace(fam,ital,weights){if(typeof document==='undefined'||!fam)return false;const st=ital?'italic':'normal',W=[...new Set((weights||[400,700]).map(clampW))];
+/* Browser only: measure a face so any font (upload or Google) is sized by its real cap height, widths and digit ink.
+   The cap height always comes from the same weight, and weights measured before are kept, so a sheet does not change
+   with the styles that were opened before it. */
+async function measureFace(fam,ital,weights){if(typeof document==='undefined'||!fam)return false;const st=ital?'italic':'normal',W=[...new Set([700,400,...(weights||[])].map(clampW))];
  for(const w of W){try{await document.fonts.load(`${st} ${w} 40px '${fam}'`,'H0g')}catch(e){}}
  if(!W.some(w=>fontReady(fam,ital,w)))return false;const c=document.createElement('canvas').getContext('2d');c.textAlign='left';const out={cap:0,desc:0,w:{},dig:{}};
  for(const w of W){c.font=`${st} ${w} 100px '${fam}', sans-serif`;const H=c.measureText('H'),asc=H.actualBoundingBoxAscent/100,de=H.actualBoundingBoxDescent/100,capV=Math.max(.2,asc+de);if(!out.cap){out.cap=+capV.toFixed(3);out.desc=+de.toFixed(3)}
@@ -418,7 +420,7 @@ async function measureFace(fam,ital,weights){if(typeof document==='undefined'||!
   const lnF=OLDSTYLE.includes(fam)&&document.fonts.check(`${st} ${w} 100px 'LN ${fam}'`);if(lnF){c.font=`${st} ${w} 100px 'LN ${fam}', sans-serif`;out.w[w][2]=+(c.measureText('0123456789').width/10/100/capV).toFixed(3)}
   const m=c.measureText('0123456789'),g=[];for(const d of '0123456789'){const q=c.measureText(d);g.push(+(-q.actualBoundingBoxLeft/100).toFixed(3),+((q.width-q.actualBoundingBoxRight)/100).toFixed(3))}
   out.dig[w]=[+(m.actualBoundingBoxAscent/100).toFixed(3),+(m.actualBoundingBoxDescent/100).toFixed(3),g];if(out.ax==null){const A=c.measureText('bdfhklt'),Dd=c.measureText('gjpqy');out.ax=+Math.max(0,(A.actualBoundingBoxAscent/100-asc)/capV).toFixed(3);out.dx=+Math.max(0,(Dd.actualBoundingBoxDescent/100-de)/capV).toFixed(3)}}
- MET[fam+(ital?'|i':'|n')]=out;metV++;return true}
+ const id=fam+(ital?'|i':'|n'),old=MET[id];MET[id]=old?{...out,w:{...old.w,...out.w},dig:{...old.dig,...out.dig}}:out;metV++;return true}
 /* In the browser, once a face has been measured (so it is loaded), widths come from the real glyph advances. */
 const WC=new Map();let WX=null;
 const OLDSTYLE=['Young Serif','Alegreya','Alegreya SC'];

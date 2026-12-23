@@ -149,10 +149,11 @@ function ptFeedback(paper,letters,o){const pw=paper.w,ph=paper.h,x=PT_M+6,w=pw-2
 const ptLum=c=>parseInt(c.slice(1,3),16)*.3+parseInt(c.slice(3,5),16)*.59+parseInt(c.slice(5,7),16)*.11;
 const PT_LOW=st=>({...st,...(ptLum(st.ink)>ptLum(st.paper)?{ink:st.paper}:{}),paper:'#ffffff',page:'plain',texture:'none',wash:'none',crackle:'none',relief:'none',brush:'none',shadow:'none',tint:Math.min(+st.tint||14,10),container:st.container==='band'?'frame':st.container,badgeFill:['accent','ink'].includes(st.badgeFill)?'outline':st.badgeFill});
 /* run fn on a copy of the project's elements in another theme, laid out again for it as the editor does, then put the project
-   back. Fonts come first: nothing may wait while the copy is in place. */
-async function ptWithTheme(theme,low,fn){const d=D(),saved={theme:d.theme,els:d.els,layout:d.layout},st=low?PT_LOW(theme):theme,copy=o=>o&&JSON.parse(JSON.stringify(o));
+   back. Fonts come first, and what is put back is read after them: the project may change while they load, and nothing may
+   wait while the copy is in place. */
+async function ptWithTheme(theme,low,fn){const st=low?PT_LOW(theme):theme,copy=o=>o&&JSON.parse(JSON.stringify(o));
  const lowInk=L=>L.forEach(e=>{if(e.style)e.style=Object.fromEntries(Object.entries(PT_LOW({...st,...e.style})).filter(([k])=>k in e.style));if(e.children)lowInk(e.children)});
- await api.fontsIn(st);
+ await api.fontsIn(st);const d=D(),saved={theme:d.theme,els:d.els,layout:d.layout};
  try{d.els=copy(d.els);d.layout=copy(d.layout);api.layout.begin(d);d.theme=st;if(low)lowInk(d.els);api.layout.settle(d);return await fn()}
  finally{Object.assign(d,saved)}}
 /* ink coverage of a page: mean darkness of a coarse raster */
@@ -191,6 +192,6 @@ function playtestOptions(){const styles=RW.STYLES.map(s=>s.name).filter(n=>n!==D
  <p class="hint" style="margin:6px 0 0">${PT.compare.length?`${PT.compare.length+1} versions under shuffled letters A\u2013${PT_LETTERS[PT.compare.length]}, a feedback page, and a separate key file saying which letter is which style.`:'Pick styles to print the same pages in each, under blind letters, with a feedback page.'}</p>`}
 function playtestChange(t){if(t.id==='pt-paper')PT.paper=t.value;else if(t.id==='pt-copies')PT.copies=t.value;else if(t.id==='pt-stamp')PT.stamp=t.checked;else if(t.id==='pt-low')PT.lowInk=t.checked;else if(t.id==='pt-duplex')PT.duplex=t.checked;else if(t.id==='pt-test')PT.testPage=t.checked;
  else if(t.id==='pt-compare'){PT.compare=[...t.selectedOptions].map(o=>o.value).slice(0,3)}else return false;ptSave();return true}
-return{playtestOptions,playtestChange,exportPlaytest,buildPlaytest,ptStyleTest,ptLayout,PT_PAPER,PT_LOW,settings:()=>PT,set:o=>{Object.assign(PT,o)},ptCoverage,ptPage}
+return{withTheme:ptWithTheme,playtestOptions,playtestChange,exportPlaytest,buildPlaytest,ptStyleTest,ptLayout,PT_PAPER,PT_LOW,settings:()=>PT,set:o=>{Object.assign(PT,o)},ptCoverage,ptPage}
 
 };

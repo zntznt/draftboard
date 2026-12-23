@@ -115,14 +115,23 @@ test('a font that arrives late does not undo an edit', async () => {
   is(!(await run(() => __forge.layout.settle(__forge.doc()))), 'the layout still waits for a font');
 });
 test('home is home even when its fonts measure differently on the way back', async () => {
-  /* text is measured with the weights loaded so far, so a visit to every other style changes some widths by a millimetre */
   await run(n => __ed.createProject({ name: 'Folk', styleName: n, style: RW.STYLES.find(s => s.name === n).style, sample: true, board: 'A4' }), 'Kumiko');
   await settle();
   const places = () => run(() => __forge.doc().els.map(e => { const c = __forge.coreBox(e); return [c.x, c.y, __forge.aabb(e).w]; }));
   const was = await places();
   for (const name of [...await run(() => RW.STYLES.map(s => s.name)), 'Kumiko']) await style(name);
+  const wider = (a, b) => Math.max(...a.map(([, , w], i) => Math.abs(w - b[i][2])));
+  is(wider(await places(), was) <= EXACT, 'sizes depend on the styles opened before');
+  /* a font can still change under a sheet (an upload replaces it): make the label face measure 5% taller, and come back */
+  await run(async () => {
+    const T = __forge.doc().theme, id = T.labelFont + '|n';
+    RW.MET[id] = { ...RW.MET[id], cap: RW.MET[id].cap * 1.05 };
+    RW.clearWidths();
+    await RW.measureFace('Archivo', false, [700]); // counts as a new measurement, so nothing is drawn from the cache
+  });
+  for (const name of [HOME, 'Kumiko']) await style(name);
   const now = await places();
-  is(now.some(([, , w], i) => Math.abs(w - was[i][2]) > .1), 'nothing measures differently: this test needs another style');
+  is(wider(now, was) > .1, 'nothing measures differently: the change to the font did not reach the sheet');
   const off = Math.max(...now.map(([x, y], i) => Math.hypot(x - was[i][0], y - was[i][1])));
   is(off <= EXACT, `home is ${off.toFixed(2)} mm off`);
 });

@@ -16,6 +16,7 @@ What it covers, among other things:
 - `d57_style_rules.js`: what every built-in style owes the app: light paper, clear writing cells, readable labels
 - `d58_corner_room.js`: pieces keep clear of rounded corners and frames, in every style
 - `d59_visual_room.js`: a column's side marks stand outside its frame in every style, and no inspector or insert label is cut
+- `d60_style_gallery.js`: the sheet in every style: cards match the sheet a pick gives, the project is not touched, one undo goes back
 
 ## Running
 
@@ -26,6 +27,6 @@ bash tests/setup.sh
 bash tests/run_all.sh
 ```
 
-`d55` to `d59` run from any checkout. `d55`, `d56` and `d59` drive the editor through Playwright for node: set `PLAYWRIGHT` to the module's path if `require('playwright')` does not find it, and `CHROMIUM` to a browser if Playwright's own is not installed.
+`d55` to `d60` run from any checkout. `d55`, `d56`, `d59` and `d60` drive the editor through Playwright for node: set `PLAYWRIGHT` to the module's path if `require('playwright')` does not find it, and `CHROMIUM` to a browser if Playwright's own is not installed.
 
 Making the other scripts path-independent is an open task.

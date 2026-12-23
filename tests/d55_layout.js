@@ -265,6 +265,34 @@ test('a style given to one piece is that style whole, whatever the project uses'
     is(await run(() => !Object.keys(__forge.doc().els.find(e => e.name === 'Round dial').style).length), 'undo leaves overrides behind');
   }
 });
+test('a turned group makes room inside, and a locked piece that is in the way is named', async () => {
+  await run(() => {
+    const el = (id, type, name, x, y, p, more = {}) => ({ id, type, name, x, y, rot: 0, op: 1, p: { ...RW.T[type].def, ...p }, style: {}, hidden: false, locked: false, ...more });
+    __ed.createProject({ name: 'Turned', styleName: 'Clean Euro', style: {}, board: 'A4' });
+    __forge.doc().els = [
+      { id: 'g1', type: 'group', name: 'Turned pair', x: 14, y: 20, rot: 3, op: 1, hidden: false, locked: false, children: [
+        el('e1', 'track', 'Iron', 0, 0, { count: 6 }), el('e2', 'box', 'Stamp', 84, 0, { w: 12, h: 12 })] },
+      el('e3', 'grid', 'Floor plan', 14, 60, { cols: 6, rows: 6, cell: 9 }), el('e4', 'bank', 'Heat', 90, 60, { label: 'Heat' })];
+    __forge.draw();
+  });
+  await settle();
+  await relate();
+  await mark('home');
+  const big = async (name, write) => { await run(([n, write]) => __ed.applyStyle(n, { ...RW.STYLES.find(s => s.name === n).style, write }), [name, write]); await settle(); return (await faults()).filter(f => !/off the page/.test(f)); };
+  for (const name of ['Clean Euro', 'Zellige', 'Comic Pop']) { const bad = await big(name, 1.3); is(!bad.length, `${name}: ${bad.join('; ')}`); }
+  /* the same in a project that was saved and opened again */
+  await run(() => { const d = JSON.parse(JSON.stringify(__forge.doc())); localStorage.setItem('rwforge-p-turned', JSON.stringify(d)); __forge.switchProject('turned'); });
+  is(await run(() => Object.keys(__forge.doc().layout.turned || {}).length) === 1, 'the record of the turned group is not saved');
+  await style('Clean Euro');
+  await isHome('home');
+
+  await run(() => { __forge.doc().els.find(e => e.name === 'Floor plan').locked = true; const g = __forge.doc().els.find(e => e.type === 'group'), f = __forge.doc().els.find(e => e.name === 'Floor plan'); g.y = f.y - __forge.aabb(g).h - 1; __forge.draw(); });
+  await style('Clean Euro');
+  await run(() => { document.querySelector('#toast').textContent = ''; });
+  await big('Clean Euro', 1.3);
+  await page.waitForTimeout(500);
+  is(/^Floor plan is locked, so .+ now runs \d+ mm into it\./.test(await toast()), `says "${await toast()}"`);
+});
 test('drag, undo, change style, go home', async () => {
   await mark('home');
   await style('Zellige');

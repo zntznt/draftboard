@@ -10,6 +10,7 @@
    - A move by hand stays as an offset from the place the layout gives (rec.moved). One that leaves its row, column or panel,
      and anything added or deleted, has the sheet read again, at home.
    - Only lengths that are fitted to the space are ever set (STRETCH, and a panel's height). Locked elements are left alone.
+   - A turned group is one piece on its sheet. What is in it is laid out first, as a small sheet of its own (rec.turned).
    The editor calls window.DBLayout(api) once. */
 window.DBLayout = function (api) {
 const { RW, clone, aabb, coreBox } = api;
@@ -308,7 +309,9 @@ function read(doc, old) {
   };
   apart.forEach(set => alone(pieces.filter(p => set.includes(p.id) && !forCutting(p))));
   const offSheet = pieces.filter(p => p.sheet === null && !isApart(p) && !forCutting(p));
-  offSheet.forEach((p, i) => {
+  /* pieces lying beside the pages have nothing to do with each other; those in a turned group do */
+  if (doc.turned) alone(offSheet);
+  else offSheet.forEach((p, i) => {
     if (offSheet.some((o, k) => k < i && o.panel && holds(o.core, p.outer))) return;
     alone([p, ...offSheet.slice(i + 1).filter(o => p.panel && holds(p.core, o.outer))]);
   });
@@ -897,9 +900,26 @@ function sameSide(box, was, is, size, axis) {
 /* per record, not saved: the sizes elements had when last drawn, and the sheets that are too full */
 const seen = new WeakMap(), fullness = new WeakMap(), previews = new WeakMap();
 
+/* the turned groups of a list, but for template copies, which are rebuilt from their template */
+const turnedIn = els => els.flatMap(el => (el.type !== 'group' || el.tpl ? [] : el.rot ? [el] : turnedIn(el.children)));
+/* do something with each turned group as if its pieces were a project without pages, keeping its record with the sheet's */
+function insideTurned(doc, act) {
+  const groups = turnedIn(doc.els), had = doc.layout.turned || {}, kept = {};
+  let changed = false;
+  groups.filter(g => !g.locked).forEach(group => {
+    const inner = { ...doc, turned: true, board: { show: false }, sheets: [], els: group.children, layout: had[group.id] };
+    changed = act(inner) || changed;
+    group.children = inner.els;
+    if (inner.layout) kept[group.id] = inner.layout;
+  });
+  if (Object.keys(kept).length) doc.layout.turned = kept; else delete doc.layout.turned;
+  return changed;
+}
+
 /* called before the style changes: a project without a record is read as it stands */
 function begin(doc) {
   if (!doc.layout) doc.layout = firstReading(doc);
+  insideTurned(doc, inner => begin(inner));
   if (!seen.has(doc.layout)) seen.set(doc.layout, measureAll(leavesOf(doc, doc.layout.home)));
 }
 const sameSize = (a, b) => ['outer', 'core'].every(k => ['x0', 'y0', 'x1', 'y1'].every(side => near(a[k][side], b[k][side], .005)));
@@ -908,6 +928,7 @@ const sameSize = (a, b) => ['outer', 'core'].every(k => ['x0', 'y0', 'x1', 'y1']
 function settle(doc) {
   const rec = doc.layout;
   if (!rec) return false;
+  const inside = insideTurned(doc, settle);
   const leaves = leavesOf(doc, rec.home), sizes = measureAll(leaves), were = seen.get(rec);
   const copyRebuilt = (leaf, id) => {
     const group = leaf.copy && rec.placed[leaf.copy.id], own = rec.placed[id];
@@ -916,7 +937,7 @@ function settle(doc) {
   };
   const changed = were && [...leaves].some(([id, leaf]) => copyRebuilt(leaf, id)
     || (Object.hasOwn(rec.home, id) && were.has(id) && !sameSize(were.get(id), sizes.get(id))));
-  if (!changed) { seen.set(rec, sizes); return false; }
+  if (!changed) { seen.set(rec, sizes); return inside; }
   return arrange(doc, false);
 }
 function arrange(doc, reread) {
@@ -926,7 +947,10 @@ function arrange(doc, reread) {
     const { shifted, typed } = noteEdits(rec, leaves), strays = outOfPlace(doc, rec, now, shifted);
     const sameElements = [...leaves.keys()].every(id => Object.hasOwn(rec.home, id)) && Object.keys(rec.home).every(id => leaves.has(id));
     const sameSheets = JSON.stringify(sheets(doc)) === JSON.stringify(rec.sheets);
-    if (reread || rec.stale || typed || strays.size || !sameElements || !sameSheets) doc.layout = readAgain(doc, rec, now, strays, shifted);
+    if (reread || rec.stale || typed || strays.size || !sameElements || !sameSheets) {
+      doc.layout = readAgain(doc, rec, now, strays, shifted);
+      if (rec.turned) doc.layout.turned = rec.turned;
+    }
     fullness.set(doc.layout, layOut(doc, doc.layout));
     seen.set(doc.layout, measureAll(leavesOf(doc, doc.layout.home)));
     return true;
@@ -937,6 +961,21 @@ function arrange(doc, reread) {
     doc.layout = null;
     return false;
   }
+}
+/* Locked elements stay where they are, so what grows beside one can run into it: the worst such overlap that was not there at
+   home, as {locked, id, over: mm}, or null. */
+function blocked(doc) {
+  const rec = doc.layout;
+  if (!rec) return null;
+  const list = [...leavesOf(doc, rec.home)].filter(([id, leaf]) => Object.hasOwn(rec.home, id) && !leaf.hidden && !['backdrop', 'cutmarks'].includes(leaf.el.type))
+    .map(([id, leaf]) => ({ id, locked: leaf.locked, now: move(measure(leaf.el).outer, leaf.x, leaf.y), was: rec.home[id].outer }));
+  let worst = null;
+  list.filter(a => a.locked).forEach(a => list.forEach(b => {
+    if (a === b || (b.locked && b.id < a.id)) return;
+    const over = overlap(a.now, b.now) - Math.max(0, overlap(a.was, b.was));
+    if (over > 1 && (!worst || over > worst.over)) worst = { locked: a.id, id: b.id, over };
+  }));
+  return worst;
 }
 /* the ids of what stands in the selected elements, one list per element */
 function pieces(doc, rec, tops) {
@@ -1015,11 +1054,14 @@ function clean(doc) {
     && values(rec.home, h => obj(h) && box(h.outer) && box(h.core)) && values(rec.own, obj) && values(rec.left, obj)
     && values(rec.placed, point) && values(rec.moved, point) && ids(rec.kept) && ids(rec.freed)
     && each(rec.roots, root) && each(rec.loose, n => node(n)) && each(rec.pins, p => obj(p) && known(p.id) && known(p.on) && spot(p.x) && spot(p.y));
-  if (good) rec.theme = { ...RW.STYLE_DEF, ...rec.theme }; else delete doc.layout;
+  if (!good) { delete doc.layout; return; }
+  rec.theme = { ...RW.STYLE_DEF, ...rec.theme };
+  if (!obj(rec.turned)) delete rec.turned;
+  else Object.keys(rec.turned).forEach(id => { const inner = { layout: rec.turned[id] }; clean(inner); if (!inner.layout) delete rec.turned[id]; });
 }
 
 return {
-  begin, settle, duplicated, outlines, clean,
+  begin, settle, duplicated, outlines, clean, blocked,
   keep: (doc, tops) => correct(doc, tops, true), free: (doc, tops) => correct(doc, tops, false),
   tooFull: doc => (doc.layout && fullness.get(doc.layout)) || [],
 };

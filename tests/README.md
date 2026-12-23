@@ -11,6 +11,8 @@ What it covers, among other things:
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks
 - `d33_track.js`: track geometry on hex and route tiles
+- `d55_layout.js`: the automatic layout in the real editor: every way to change style, and edits made in between
+- `d56_layout_scenes.js`: eight sheets (`scenes/`) in every style, with at least 300 of 304 free of new faults
 
 ## Running
 
@@ -21,4 +23,6 @@ bash tests/setup.sh
 bash tests/run_all.sh
 ```
 
-Making the scripts path-independent is an open task.
+`d55` and `d56` run from any checkout. They drive the editor through Playwright for node: set `PLAYWRIGHT` to the module's path if `require('playwright')` does not find it, and `CHROMIUM` to a browser if Playwright's own is not installed.
+
+Making the other scripts path-independent is an open task.

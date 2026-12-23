@@ -42,3 +42,5 @@ node /home/claude/rw-forge-tests/d51_course.js | tail -8
 timeout 300 python3 /home/claude/rw-forge-tests/d52_templates.py | tail -8
 timeout 300 python3 /home/claude/rw-forge-tests/d53_export_ids.py | tail -8
 timeout 300 python3 /home/claude/rw-forge-tests/d54_offline_fonts.py | tail -8
+timeout 600 node /home/claude/rw-forge-tests/d55_layout.js | grep -v '^ok'
+timeout 300 node /home/claude/rw-forge-tests/d56_layout_scenes.js | grep -v '^ok'

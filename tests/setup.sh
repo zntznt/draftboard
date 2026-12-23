@@ -5,7 +5,7 @@
 #   /home/claude/rw-forge-tests  -> tests/
 #   /tmp/libs/...                -> the vendored libraries, in the npm package layout the tests expect
 #   /tmp/allpacks.js, /tmp/blank.html -> tests/support/
-# Needs: node, python3 with playwright (and its chromium), tesseract-ocr, numpy, pillow.
+# Needs: node with playwright, python3 with playwright (and its chromium), tesseract-ocr, numpy, pillow.
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SUDO=""; [ -w /home ] || SUDO="sudo"

@@ -26,6 +26,7 @@ with sync_playwright() as p:
     data = open(d.value.path(), 'rb').read()
     ok(data[:4] == b'%PDF' and len(data) > 20000, f'PDF exports ({len(data)//1024} KB)')
     pg.evaluate("()=>window.__playtest.set({testPage:false})")
+    pg.wait_for_timeout(1000)  # comparing loads the other styles' fonts; let the redraw and its checks finish before the page goes
     pg.set_content(f'<html><body style="margin:0">{t}</body></html>'); pg.wait_for_timeout(800); pg.locator('svg').first.screenshot(path='/tmp/testpage.png')
     if errs: fails.append('page errors ' + str(errs))
     b.close()

@@ -147,10 +147,13 @@ function ptFeedback(paper,letters,o){const pw=paper.w,ph=paper.h,x=PT_M+6,w=pw-2
 
 /* low ink: the same style on white paper, without textures, with light fills (the engine still picks text colours for each ground) */
 const PT_LOW=st=>({...st,paper:'#ffffff',page:'plain',texture:'none',wash:'none',crackle:'none',relief:'none',brush:'none',shadow:'none',tint:Math.min(+st.tint||14,10),container:st.container==='band'?'frame':st.container,badgeFill:['accent','ink'].includes(st.badgeFill)?'outline':st.badgeFill});
-/* run fn with the project's theme (and every element's own style) swapped, then put them back */
-async function ptWithTheme(theme,low,fn){const saved={theme:D().theme,st:new Map()},walk=L=>L.forEach(e=>{if(e.style)saved.st.set(e,e.style);if(e.children)walk(e.children)});walk(D().els);
- try{D().theme=low?PT_LOW(theme):theme;if(low)saved.st.forEach((s,e)=>{e.style=Object.fromEntries(Object.entries(PT_LOW({...D().theme,...s})).filter(([k])=>k in s))});return await fn()}
- finally{D().theme=saved.theme;saved.st.forEach((s,e)=>{e.style=s})}}
+/* run fn on a copy of the project's elements in another theme, laid out again for it as the editor does, then put the project
+   back. Fonts come first: nothing may wait while the copy is in place. */
+async function ptWithTheme(theme,low,fn){const d=D(),saved={theme:d.theme,els:d.els,layout:d.layout},st=low?PT_LOW(theme):theme,copy=o=>o&&JSON.parse(JSON.stringify(o));
+ const lowInk=L=>L.forEach(e=>{if(e.style)e.style=Object.fromEntries(Object.entries(PT_LOW({...st,...e.style})).filter(([k])=>k in e.style));if(e.children)lowInk(e.children)});
+ await api.fontsIn(st);
+ try{d.els=copy(d.els);d.layout=copy(d.layout);api.layout.begin(d);d.theme=st;if(low)lowInk(d.els);api.layout.settle(d);return await fn()}
+ finally{Object.assign(d,saved)}}
 /* ink coverage of a page: mean darkness of a coarse raster */
 async function ptCoverage(p){const im=await visRaster(p.svg,p.W,p.H,2);if(!im)return null;let t=0;const D=im.data;for(let i=0;i<D.length;i+=4){const a=D[i+3]/255;t+=a*(1-(.2126*D[i]+.7152*D[i+1]+.0722*D[i+2])/255)}return t/(D.length/4)}
 
@@ -158,15 +161,15 @@ async function ptCoverage(p){const im=await visRaster(p.svg,p.W,p.H,2);if(!im)re
 async function buildPlaytest(){const paper=PT_PAPER[PT.paper]||PT_PAPER.letter,v=((D().playtest&&D().playtest.v)||0)+1,date=ptDate();
  const names=[null,...PT.compare.filter(n=>RW.STYLES.some(s=>s.name===n))].slice(0,4),cmp=names.length>1;
  const order=names.map((n,i)=>i);if(cmp)for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
- const sets=[],key=[];for(let li=0;li<names.length;li++){const n=names[order[li]],letter=cmp?PT_LETTERS[li]:null,theme=n?{...RW.STYLE_DEF,...RW.STYLES.find(s=>s.name===n).style}:D().theme;
-  const units=await ptWithTheme(theme,PT.lowInk,async()=>ptUnits());sets.push(...ptPagesFor(units,paper,letter));if(PT.testPage)sets.push(ptStyleTest(paper,PT.lowInk?PT_LOW(theme):theme,{letter,name:n||curStyleName()}));if(cmp)key.push([letter,n||curStyleName()])}
+ const sets=[],key=[],full=[];for(let li=0;li<names.length;li++){const n=names[order[li]],letter=cmp?PT_LETTERS[li]:null,theme=n?{...RW.STYLE_DEF,...RW.STYLES.find(s=>s.name===n).style}:D().theme;
+  const units=await ptWithTheme(theme,PT.lowInk,async()=>{if(api.layout.tooFull(D()).length)full.push(n||curStyleName());return ptUnits()});sets.push(...ptPagesFor(units,paper,letter));if(PT.testPage)sets.push(ptStyleTest(paper,PT.lowInk?PT_LOW(theme):theme,{letter,name:n||curStyleName()}));if(cmp)key.push([letter,n||curStyleName()])}
  let pages=sets;if(cmp)pages=pages.concat([ptFeedback(paper,key.map(k=>k[0]),{v,date})]);
  if(PT.duplex){if(pages.length%2)pages=pages.concat([{pw:paper.w,ph:paper.h,body:'',blank:true}]);pages=pages.concat(ptDuplex(paper))}
  const N=pages.length,main=pages.map((p,i)=>ptPage(p.pw,p.ph,p.body+(p.blank?'':ptFooter(p.pw,p.ph,{stamp:PT.stamp,v,date,project:D().name,letter:p.letter,tile:p.tile,page:i+1,pages:N,foot:p.foot}))));
  let keyPages=null;if(cmp){const pw=paper.w,ph=paper.h;let s=`<text x="${PT_M+6}" y="${PT_M+14}" font-size="5" ${PT_FONT} font-weight="700" fill="${PT_INK}">Key for playtest draft v${v} (${date})</text><text x="${PT_M+6}" y="${PT_M+22}" font-size="2.9" ${PT_FONT} fill="${PT_INK}">For the designer. Keep this away from testers until they have answered.</text>`;
   key.forEach(([L,n],i)=>{s+=`<text x="${PT_M+6}" y="${PT_M+36+i*10}" font-size="4" ${PT_FONT} fill="${PT_INK}"><tspan font-weight="700">Version ${L}</tspan>  ${ptEsc(n)}${PT.lowInk?' (low ink)':''}</text>`});
   keyPages=[ptPage(pw,ph,s+ptFooter(pw,ph,{stamp:PT.stamp,v,date,project:D().name,page:1,pages:1}))]}
- return{main,key:keyPages,v,date,map:key,paper,sheets:sets.length,copies:sets[0]&&sets[0].copies,tiles:sets.filter(p=>p.tile).length,nofoot:sets.filter(p=>p.foot==='none').length}}
+ return{main,key:keyPages,v,date,map:key,full,paper,sheets:sets.length,copies:sets[0]&&sets[0].copies,tiles:sets.filter(p=>p.tile).length,nofoot:sets.filter(p=>p.foot==='none').length}}
 const curStyleName=()=>(D().styleName||'Project style')+(D().styleEdited?' (edited)':'');
 
 async function exportPlaytest(){const r=await buildPlaytest(),base=(EX.name||slug(D().name))+`-playtest-v${r.v}`;let file,data,note='';
@@ -175,7 +178,7 @@ async function exportPlaytest(){const r=await buildPlaytest(),base=(EX.name||slu
  const pdf=await toPDF(r.main);
  if(r.key){await loadJS('vendor/jszip.min.js');const z=new window.JSZip();z.file(base+'.pdf',pdf);z.file(base+'-key.pdf',await toPDF(r.key));data=await z.generateAsync({type:'blob'});file=base+'.zip'}else{data=pdf;file=base+'.pdf'}
  D().playtest={v:r.v,log:[...((D().playtest&&D().playtest.log)||[]),{v:r.v,date:r.date,paper:PT.paper,lowInk:PT.lowInk,versions:r.map.length?Object.fromEntries(r.map):null}].slice(-50)};saveSoon();
- return{file,data,note:`${r.main.length} page${r.main.length>1?'s':''} on ${r.paper.name}${r.tiles?`, ${r.tiles} tile${r.tiles>1?'s':''}`:''}${r.copies>1?`, ${r.copies} copies a page`:''}.${r.nofoot?` ${r.nofoot} page${r.nofoot>1?'s fill':' fills'} the paper, so ${r.nofoot>1?'they have':'it has'} no stamp or scale bar.`:''}${note}${r.key?' The key is a separate file.':''}`,r}}
+ return{file,data,note:`${r.main.length} page${r.main.length>1?'s':''} on ${r.paper.name}${r.tiles?`, ${r.tiles} tile${r.tiles>1?'s':''}`:''}${r.copies>1?`, ${r.copies} copies a page`:''}.${r.nofoot?` ${r.nofoot} page${r.nofoot>1?'s fill':' fills'} the paper, so ${r.nofoot>1?'they have':'it has'} no stamp or scale bar.`:''}${r.full.length?` A sheet is too full in ${r.full.join(' and ')}: look for overlaps.`:''}${note}${r.key?' The key is a separate file.':''}`,r}}
 
 function playtestOptions(){const styles=RW.STYLES.map(s=>s.name).filter(n=>n!==D().styleName),v=((D().playtest&&D().playtest.v)||0)+1;
  const chk=(id,on,t,s)=>`<label style="display:flex;gap:6px;align-items:flex-start"><input type="checkbox" id="${id}"${on?' checked':''}><span><b>${t}</b><br><small style="color:var(--mut)">${s}</small></span></label>`;

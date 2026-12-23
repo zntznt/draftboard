@@ -8,6 +8,8 @@ For playtests, Export → Playtest print lays the sheets out on A4 or US Letter 
 
 What gets checked, and against what: pencil marks on every writing ground (3:1, WCAG 1.4.11), tick boxes of at least 4 mm, lines of at least 0.25 pt, bleed and safe zones for die-cut pieces, borders inside the 1/16 in trim drift, home duplex offset on fronts-and-backs sheets, colour as the only cue (WCAG 1.4.1), text that collides or overflows, and on demand reading size and contrast from a chosen seat, an OCR blur test and clutter as edge density. Gates warn before export; everything else is a badge. The test suite builds every style on every element and preset, as set and with 0.12 em letter spacing (WCAG 1.4.12), and requires nothing lost and no findings at the defaults.
 
+Lay a sheet out by hand and it holds in every style. Styles differ in how much room their frames and type take, so when you change style Draftboard reads the rows, columns and panels you made and lays the sheet out again from them; changing back restores your layout exactly. Select something to see the row, column or panel it was read as. If the reading is wrong, select the elements and use *Keep together* or *Let go*. A sheet too full for a style says so.
+
 To make your own style, start from a built-in one in the Style tab and change it. The tab checks the style while you edit: text contrast, pencil on the paper, colour-blind safety, line weight and fonts. *Check on every element type* compares your style with the one it started from. A style records its sources and exports as a `.style.json` file that follows a versioned schema (`schema/style.v1.json`, generated from the editor's own field table). *Copy brief* gives an AI assistant the method and the schema, so you can import its reply like any style file. See [docs/making-a-style.md](docs/making-a-style.md).
 
 ## Running it
@@ -17,7 +19,7 @@ Use it at **https://zntznt.com/draftboard/**, or run your own copy: it is a stat
 ## Layout
 
 - `index.html`, `app.css`, `editor.js`: the editor
-- `checks.js`: print-and-play checks; `playtest.js`: playtest print layout; `stylekit.js`: style files, provenance and style checks; `templates.js`: group templates with exposed fields and repeats
+- `checks.js`: print-and-play checks; `playtest.js`: playtest print layout; `stylekit.js`: style files, provenance and style checks; `templates.js`: group templates with exposed fields and repeats; `layout.js`: reads each sheet's rows, columns and panels and lays it out again when a style changes sizes
 - `schema/`: the style file schema (generated: `node tests/gen_schema.js`); `docs/`: guides (making a style, the element contract)
 - `engine.js`: the surface engine (also runs headless in Node, which the tests use)
 - `ext/`: pattern modules used by some styles

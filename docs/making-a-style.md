@@ -1,6 +1,6 @@
 # Making a style
 
-A Draftboard style sets how every surface looks: colours, type, line weight and the treatments that stand in for a medium (a risograph's misregistration, a woodcut's line, an enamel sign's border). A style does not move or resize anything. Every style draws the same layout at the same proportions, so switching styles lets you judge how a game feels without changing how it reads.
+A Draftboard style sets how every surface looks: colours, type, line weight and the treatments that stand in for a medium (a risograph's misregistration, a woodcut's line, an enamel sign's border). A style sets no positions and no box or piece sizes. Its frames, titles and type do take more or less room, so when the style changes Draftboard lays each sheet out again from its rows, columns and panels: the order, the alignment and the size of what players write on stay the same, and switching back restores the layout exactly. Switching styles lets you judge how a game feels without changing how it reads. A heavy frame or wide type still costs room, and a full sheet may not hold it: Draftboard then names the sheet and the element that needs the most.
 
 This guide covers the method, then the file.
 

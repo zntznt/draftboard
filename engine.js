@@ -445,14 +445,14 @@ function txt(L,s,x,y,cap,o={}){s=String(s??'');if(!s.trim())return;const role=o.
  // proportion guard: a script face with tall ascenders or deep descenders is scaled so its ink never exceeds 1.45x the slot's cap height
  {const up=/[bdfhklt]/.test(s)?M0.ax:0,dn=/[gjpqy]/.test(s)?M0.dx:0,ink=1+up+dn;if(ink>1.45)cap=cap*1.45/ink}
  /* fitting a width: shrink up to 15% (styles differ in set width; this keeps proportions alike across them), never below FIT_FLOOR (decorative text, which carries no game information, shrinks freely).
-    Past that, a caller that offers height (o.maxH) gets the text on two lines (o.wrap 'up' keeps the second line on y and adds the first above it, for labels at the foot of a shape); otherwise it is drawn at the limit, overflows, and is marked data-over for the readability check. */
+    A caller that offers height (o.maxH) gets the text on two lines rather than go under FIT_FLOOR (o.wrap 'up' keeps the second line on y and adds the first above it, for labels at the foot of a shape); otherwise it may shrink the full 15%, and past that it is drawn at the limit, overflows, and is marked data-over for the readability check. */
  if(o.maxWAt&&!(o.maxW>0))o={...o,maxW:Math.max(.1,o.maxWAt(cap/2))};
- const cap0=cap;let over=false;if(o.maxW>0){const w0=textW(s,cap,role,wt);if(w0>o.maxW){const fit=cap*o.maxW/w0,lo=o.deco?0:Math.min(FIT_FLOOR,cap*.85);
-  if(fit>=lo)cap=fit;else{const two=o.maxH>0&&!o.oneLine?split2(s):null;if(two){const lead=.5,up=o.wrap==='up',off=(i,c)=>up?(i?0:-c*(1+lead)):(i?1:-1)*c*(1+lead)/2,wAt=(i,c)=>o.maxWAt?Math.max(.1,o.maxWAt(off(i,c)+c/2)):o.maxW;
+ const cap0=cap;let over=false;if(o.maxW>0){const w0=textW(s,cap,role,wt);if(w0>o.maxW){const fit=cap*o.maxW/w0,lo=o.deco?0:Math.min(FIT_FLOOR,cap*.85),floor=o.deco?0:Math.min(FIT_FLOOR,cap);
+  if(fit>=floor)cap=fit;else{const two=o.maxH>0&&!o.oneLine?split2(s):null;if(two){const lead=.5,up=o.wrap==='up',off=(i,c)=>up?(i?0:-c*(1+lead)):(i?1:-1)*c*(1+lead)/2,wAt=(i,c)=>o.maxWAt?Math.max(.1,o.maxWAt(off(i,c)+c/2)):o.maxW;
     let c2=Math.min(cap,o.maxH/(2+lead));for(let k=0;k<3;k++)c2=Math.min(c2,...two.map((t,i)=>cap*wAt(i,c2)/Math.max(1e-6,textW(t,cap,role,wt))));
-    if(c2>=lo){q=i=>({...o,maxH:0,maxWAt:null,maxW:wAt(i,c2),oneLine:true,weight:o.weight});if(FITLOG)FITLOG.push({s,role:role||'num',fam:r.fam,req:cap0,cap:c2,maxW:o.maxW,maxH:o.maxH,lines:2});
+    if(c2>=(fit>=lo?floor:lo)){q=i=>({...o,maxH:0,maxWAt:null,maxW:wAt(i,c2),oneLine:true,weight:o.weight});if(FITLOG)FITLOG.push({s,role:role||'num',fam:r.fam,req:cap0,cap:c2,maxW:o.maxW,maxH:o.maxH,lines:2});
      const keep=FITLOG;FITLOG=null;txt(L,two[0],x,y+off(0,c2),c2,q(0));txt(L,two[1],x,y+off(1,c2),c2,q(1));FITLOG=keep;return}}
-   cap=lo;over=true}}}
+   if(fit>=lo)cap=fit;else{cap=lo;over=true}}}}
  if(FITLOG)FITLOG.push({s,role:role||'num',fam:r.fam,req:cap0,cap,maxW:o.maxW||0,maxH:o.maxH||0,over});
  let col=o.color||S.ink;{/* legibility guard: coloured text keeps its hue but is shaded until every simulated reader gets WCAG 1.4.3 contrast (3:1 when the cap is large-print size) */const lc=String(col).toLowerCase(),base=[S.paper,'#111111','#ffffff','#000000'].some(c=>String(c).toLowerCase()===lc),isInk=lc===String(S.ink).toLowerCase();if(!o.deco&&(o.bg||TXBG||!base)&&/^#[0-9a-f]{6}$/i.test(col)){const need=o.need||needFor(cap,wt),bgs=o.bg?[].concat(o.bg):[S.paper,...(isInk?[]:[mix(col,.3,S.paper)]),mix(S.accent,.35,S.paper),...(TXBG?[TXBG]:[])],k=col+bgs.join()+need;col=LEG[k]||(LEG[k]=legible(col,bgs,need))}}
  const an=o.anchor||'middle',W=textW(s,cap,role,wt),x0=an==='middle'?x-W/2:an==='end'?x-W:x,M=met(r.fam,r.ital,wt),cr=M.capR||.7,fsz=cap/cr,trk=lab&&r.tr?r.tr*fsz:0,ls=trk?` letter-spacing="${r2(trk)}"`:'';
@@ -1208,14 +1208,17 @@ B.fold=p=>{const L=lay(),dm=p.dieColor==='magenta'?'magenta':'ink',w=+p.w,h=+p.h
  if(p.slot){const sl=Math.min(w*.3,12);dieLine(L,`M${r2(w/2-sl/2)} ${r2(b*.5)}H${r2(w/2+sl/2)}M${r2(w/2-sl/2)} ${r2(H-b*.5)}H${r2(w/2+sl/2)}`,'cut',dm)}
  face(b,true);face(b+h,false);bb(0,0,w,H);cb(0,0,w,H);return L};
 
-B.text=p=>{const L=lay(),lines=String(p.text||'').split('\n'),cap=+p.size,role=p.font==='label'?'label':p.font==='title'?'title':p.font==='numeral'?undefined:'body',r=spec(role),wt=p.weight&&p.weight!=='auto'?clampW(p.weight):r.wt,M=met(r.fam,r.ital,wt),fsz=cap/(M.capR||.7),lh=fsz*(+p.lineHeight||1.25);
+B.text=p=>{const L=lay(),cap=+p.size,role=p.font==='label'?'label':p.font==='title'?'title':p.font==='numeral'?undefined:'body',r=spec(role),wt=p.weight&&p.weight!=='auto'?clampW(p.weight):r.wt,M=met(r.fam,r.ital,wt),fsz=cap/(M.capR||.7),lh=fsz*(+p.lineHeight||1.25);
  const cs=p.caps?'upper':role==='label'||role==='title'?r.cs:'none',trk=(p.caps?.04:0)+(role==='label'||role==='title'?r.tr:0),txt0=l=>cs==='upper'?l.toUpperCase():l;
- const lw=l=>strW(txt0(l),cap,r.fam,r.ital,wt)*1.04+Math.max(0,txt0(l).length-1)*trk*fsz,W=Math.max(1,p.width>0?+p.width:Math.max(...lines.map(lw))),pad=p.frame==='none'?0:+p.pad,H=lines.length*lh;
- // wrap to a fixed width: shrink the type, never let a line run past the frame
- const k=p.width>0?Math.min(1,...lines.map(l=>W/Math.max(.01,lw(l)))):1,c2=cap*k,f2=fsz*k,lh2=lh*k,H2=lines.length*lh2;
+ const lw=l=>strW(txt0(l),cap,r.fam,r.ital,wt)*1.04+Math.max(0,txt0(l).length-1)*trk*fsz;
+ // a fixed width wraps at spaces
+ const wrap=l=>{const out=[];let cur='';l.split(' ').forEach(w=>{const next=cur?cur+' '+w:w;if(cur&&lw(next)>+p.width+.01){out.push(cur);cur=w}else cur=next});return cur||!out.length?[...out,cur]:out};
+ const lines=String(p.text||'').split('\n').flatMap(l=>p.width>0?wrap(l):[l]),natural=Math.max(...lines.map(lw)),W=Math.max(1,p.width>0?+p.width:natural),pad=p.frame==='none'?0:+p.pad;
+ // a single word wider than the block shrinks as far as FIT_FLOOR, then runs past it and is marked data-over
+ const fit=Math.min(1,W/Math.max(.01,natural)),k=Math.max(fit,Math.min(1,FIT_FLOOR/cap)),over=fit<k-.001,c2=cap*k,f2=fsz*k,lh2=lh*k,H2=lines.length*lh2;
  const Hv=(lines.length-1)*lh2+c2*1.3;if(p.frame==='box')shp(L,'square',-pad,-pad,W+2*pad,Hv+2*pad,{plain:true,surface:true});else if(p.frame==='ledger')ln(L,-pad,H2+pad*.4,W+pad,H2+pad*.4,{sw:1.2});bb(r.ital?-c2*.2:0,-c2*.12,W+(r.ital?c2*.55:0),c2*.12);bb(0,0,W,H2+(r.ital?c2*.1:0));
  const x=p.align==='center'?W/2:p.align==='right'?W:0,an=p.align==='center'?'middle':p.align==='right'?'end':'start',col0=p.color==='accent'?S.accent:p.color==='faint'?faint():S.ink,col=col0===S.ink?col0:legible(col0,[S.paper,mix(S.accent,.35,S.paper)],needFor(c2,wt));
- L.text.push(`<text font-family="${ffam(r.fam)}" font-size="${r2(f2)}" font-weight="${wt}"${r.ital?' font-style="italic"':''} fill="${col}" data-cap="${r2(c2)}"${an!=='start'?` text-anchor="${an}"`:''}${trk?` letter-spacing="${r2(trk*f2)}"`:''}>${lines.map((l,i)=>`<tspan x="${r2(x)}" y="${r2(c2-(M.desc||0)*f2+i*lh2)}">${esc(txt0(l))||' '}</tspan>`).join('')}</text>`);bb(0,0,W,H2);return L};
+ L.text.push(`<text font-family="${ffam(r.fam)}" font-size="${r2(f2)}" font-weight="${wt}"${r.ital?' font-style="italic"':''} fill="${col}" data-cap="${r2(c2)}"${an!=='start'?` text-anchor="${an}"`:''}${trk?` letter-spacing="${r2(trk*f2)}"`:''}${over?' data-over="1"':''}>${lines.map((l,i)=>`<tspan x="${r2(x)}" y="${r2(c2-(M.desc||0)*f2+i*lh2)}">${esc(txt0(l))||' '}</tspan>`).join('')}</text>`);bb(0,0,W,H2);if(over){const w=natural*k;bb(p.align==='center'?(W-w)/2:p.align==='right'?W-w:0,0,w,H2)}return L};
 
 B.table=p=>{const L=lay(),cols=list(p.cols).filter((_,i,a)=>a.length>1||a[0]),CM=matrix(p.cells),rows0=list(p.rows),hasRowL=rows0.some(Boolean),rows=hasRowL?rows0:[],nc=Math.max(1,cols.length,...CM.map(r=>r.length)),nr=Math.max(1,rows.length,CM.length),CW=list(p.colW).map(Number).filter(v=>v>0),cwOf=c=>CW.length?CW[Math.min(c,CW.length-1)]:10,rh=+p.rowH,sz=+p.size||rh*.42;
  const lw=hasRowL?(+p.firstW>0?+p.firstW:Math.max(...rows.map(r=>textW(r,sz*.85,'label')))+3):0,hh=p.header?rh:0,CX=[lw];for(let c=0;c<nc;c++)CX.push(CX[c]+cwOf(c));const W=CX[nc],H=hh+nr*rh,cw=cwOf(0);

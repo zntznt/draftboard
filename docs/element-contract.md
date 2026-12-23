@@ -39,9 +39,12 @@ it, and `tests/d49_contract.js` and `tests/d44_style_survival.py` hold every typ
   these names: what players write on sits in `<type>-cells`.
 - **Text:** every `<text>` says what it is. Either it carries `data-cap` (its capital height in mm, so the readability checks
   can size it), or it carries `data-deco="1"` (decoration or a guide with no game information, which the checks skip). Text
-  that does not fit is drawn anyway and marked `data-over`, never dropped.
+  that does not fit is drawn anyway and marked `data-over`, never dropped. A text block with a set width wraps at its own size.
 - **Core box (optional):** a type whose printed body differs from its drawing (a card's trim inside its bleed) reports it as
-  `core`. Types without one are aligned by their bounds.
+  `core`. Types without one are aligned by their bounds. The automatic layout (`layout.js`) lines elements up by this box and
+  keeps them apart by their bounds.
+- **Fitted length (optional):** a type drawn to fill a width (a panel, a divider, a text block) names that field in `STRETCH`
+  in `layout.js`. The automatic layout sets only those fields; every other size is the designer's.
 
 ## Checks
 

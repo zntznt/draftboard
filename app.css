@@ -30,7 +30,7 @@ svg text{text-rendering:geometricPrecision}
 .search svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;flex:none}.search span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 kbd{font:500 11.5px "Geist Mono",ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 5px;color:var(--mut);background:var(--panel)}
 .btn{height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:500;white-space:nowrap}
-.btn:hover{background:var(--hover)}.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.btn.pri:hover{filter:brightness(1.06)}
+.btn:hover{background:var(--hover)}/* deeper than --acc, so white text on it reaches 4.5:1 */.btn.pri{background:#d14100;border-color:#d14100;color:#fff}.btn.pri:hover{filter:brightness(.92)}
 .btn.ghost{border-color:transparent}.btn.sm{height:28px;padding:0 10px;font-size:12.5px}.btn.full{width:100%}
 .btn.danger{color:light-dark(#cd2b31,#ff6369)}
 

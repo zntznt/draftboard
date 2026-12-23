@@ -269,18 +269,19 @@ const viewCenter=()=>{const r=rect();return{x:(r.width/2-V.tx)/V.z,y:(r.height/2
 
 /* ---------------- actions ---------------- */
 function select(ids){sel=new Set(ids);hoverId=null;drawOverlay();renderLayers();renderInspector()}
-/* Smart insert: the first gap (reading order, 2 mm steps) on the page that clears every visible element by 4 mm;
+/* Smart insert: the first gap (reading order, 2 mm steps) on the page that clears every visible element by 4 mm, inside 10 mm
+   margins or else 5 mm ones;
    with no room, a column beside the page; with no page, the nearest free spot spiralling out from the view centre. */
 function freeSpot(w,h){const B=doc.board,gap=4,R=doc.els.filter(e=>!e.hidden&&e.type!=='backdrop').map(aabb),
   hit=(x,y)=>R.some(q=>x<q.x+q.w+gap&&x+w+gap>q.x&&y<q.y+q.h+gap&&y+h+gap>q.y);
- const AS=allSheets();if(AS.length){const c=viewCenter(),inS=q=>c.x>=q.x&&c.x<=q.x+q.w&&c.y>=q.y&&c.y<=q.y+q.h,order=[...AS.filter(inS),...AS.filter(q=>!inS(q))],m=10;
-  for(const q of order)for(let y=q.y+m;y+h<=q.y+q.h-m;y+=2)for(let x=q.x+m;x+w<=q.x+q.w-m;x+=2)if(!hit(x,y))return{x,y};
+ const AS=allSheets();if(AS.length){const c=viewCenter(),inS=q=>c.x>=q.x&&c.x<=q.x+q.w&&c.y>=q.y&&c.y<=q.y+q.h,order=[...AS.filter(inS),...AS.filter(q=>!inS(q))];
+  for(const q of order)for(const m of [10,5])for(let y=q.y+m;y+h<=q.y+q.h-m;y+=2)for(let x=q.x+m;x+w<=q.x+q.w-m;x+=2)if(!hit(x,y))return{x,y};
   const R2=Math.max(...AS.map(q=>q.x+q.w)),x=R2+12;let y=0;R.filter(q=>q.x>=R2).forEach(q=>{y=Math.max(y,q.y+q.h+gap)});return{x,y,off:true}}
  if(B.show&&B.w){const x=B.w+12;let y=0;R.filter(q=>q.x>=B.w).forEach(q=>{y=Math.max(y,q.y+q.h+gap)});return{x,y,off:true}}
  const c=viewCenter(),x0=c.x-w/2,y0=c.y-h/2;if(!hit(x0,y0))return{x:x0,y:y0};
  for(let r=4;r<600;r+=4){const n=Math.max(8,Math.round(r/2));for(let k=0;k<n;k++){const a=k/n*2*Math.PI,x=x0+r*Math.cos(a),y=y0+r*Math.sin(a);if(!hit(x,y))return{x,y}}}return{x:x0,y:y0}}
 function add(type,p,at,preId){if(type==='merge'&&!(doc.data||[]).length)sampleData(true);before();const el=mk(type,p||{});if(type==='merge'&&!el.p.source&&(doc.data||[]).length){const want=el.p.layout==='map'?'Map hexes':el.p.tpl==='card'?'Cards':'Order of battle',hit=doc.data.find(d=>d.name===want);el.p.source=(hit||doc.data[0]).id}if(preId)el.pre=preId;if(type==='backdrop'&&!p&&doc.board.show&&doc.board.w){el.p.w=doc.board.w;el.p.h=doc.board.h}const {w,h}=size(el);let pos=null;if(at){pos={x:at.x-w/2,y:at.y-h/2}}else{pos=freeSpot(w,h)}
- el.x=Math.round(pos.x*2)/2;el.y=Math.round(pos.y*2)/2;if(type==='backdrop'){el.x=0;el.y=0;el.locked=true;doc.els.unshift(el)}else doc.els.push(el);draw();select([el.id]);if(pos.off){const B=doc.board,x1=Math.max(B.w,el.x+w),y1=Math.max(B.h,el.y+h);fit({x:0,y:0,w:x1,h:y1});toast(`Added ${T[type].name} beside the page — no free space on it`)}else toast(`Added ${T[type].name}`)}
+ el.x=Math.round(pos.x*2)/2;el.y=Math.round(pos.y*2)/2;if(type==='backdrop'){el.x=0;el.y=0;el.locked=true;doc.els.unshift(el)}else doc.els.push(el);draw();select([el.id]);if(pos.off){const B=doc.board,x1=Math.max(B.w,el.x+w),y1=Math.max(B.h,el.y+h);fit({x:0,y:0,w:x1,h:y1});const big=allSheets().every(q=>w>q.w-10||h>q.h-10);toast(`Added ${T[type].name} beside the page: ${big?'it is larger than the page':'no free space on it'}`)}else toast(`Added ${T[type].name}`)}
 function del(){if(!sel.size)return;before();doc.els=doc.els.filter(e=>!sel.has(e.id));const n=sel.size;select([]);draw();toast(`Deleted ${n} element${n>1?'s':''}`)}
 function reId(e){e.id=nid();(e.children||[]).forEach(reId);return e}
 /* print-and-play imposition: copies of one element tiled on its sheet by their trim boxes, with shared crop marks outside the grid */
@@ -629,9 +630,9 @@ function commands(){const c=[];const S=sel.size;
   ['Align left',()=>align('al'),''],['Align centre',()=>align('ac'),''],['Align right',()=>align('ar'),''],['Align top',()=>align('at'),''],['Align middle',()=>align('am'),''],['Align bottom',()=>align('ab'),''],['Distribute horizontally',()=>align('dh'),''],['Distribute vertically',()=>align('dv'),'']].forEach(([l,run,k])=>c.push({l,g:'Action',k,run}));
  return c}
 function openCmd(){closeModals();$('#m-cmd').hidden=false;const i=$('#cmd-in');i.value='';cmdIdx=0;listCmd();i.focus()}
-/* what is typed finds elements, presets, styles and actions; one whose own name starts with it comes first ("Blueprint" is the style before a texture preset of that name) */
-function listCmd(){const typed=$('#cmd-in').value.trim().toLowerCase().replace(/\s+/g,' '),q=typed.split(' ').filter(Boolean),named=c=>c.l.toLowerCase().replace(/^(insert|game style:) /,'').startsWith(typed);
- cmdItems=commands().filter(c=>q.every(w=>c.l.toLowerCase().includes(w)||c.g.toLowerCase().includes(w)));if(typed)cmdItems=[...cmdItems.filter(named),...cmdItems.filter(c=>!named(c))];cmdItems=cmdItems.slice(0,60);cmdIdx=Math.min(cmdIdx,Math.max(0,cmdItems.length-1));
+/* what is typed finds elements, presets, styles and actions; one whose own name starts with it comes first ("Blueprint" is the style before a texture preset of that name), then presets whose name does ("heading" is the text) */
+function listCmd(){const typed=$('#cmd-in').value.trim().toLowerCase().replace(/\s+/g,' '),q=typed.split(' ').filter(Boolean),rank=c=>{const l=c.l.toLowerCase();return l.replace(/^(insert|game style:) /,'').startsWith(typed)?0:c.g==='Preset'&&l.slice(l.indexOf(': ')+2).startsWith(typed)?1:2};
+ cmdItems=commands().filter(c=>q.every(w=>c.l.toLowerCase().includes(w)||c.g.toLowerCase().includes(w)));if(typed)cmdItems=[0,1,2].flatMap(k=>cmdItems.filter(c=>rank(c)===k));cmdItems=cmdItems.slice(0,60);cmdIdx=Math.min(cmdIdx,Math.max(0,cmdItems.length-1));
  $('#cmd-list').innerHTML=cmdItems.map((c,i)=>`<div class="ci" role="option" data-ci="${i}" aria-selected="${i===cmdIdx}"><svg viewBox="0 0 24 24">${c.i||ICONSVG.search}</svg><span>${esc(c.l)}</span><small>${c.g}</small>${c.k?`<kbd class="k">${esc(c.k)}</kbd>`:''}</div>`).join('')||'<p class="empty">Nothing matches.</p>';
  const s=$(`[data-ci="${cmdIdx}"]`);s&&s.scrollIntoView({block:'nearest'})}
 $('#cmd-in').addEventListener('input',()=>{cmdIdx=0;listCmd()});

@@ -59,6 +59,7 @@
    if(h.RECTS.includes(k)&&crossOK(m)&&h.rrOf(k,w,hh)<m*.2){const g=crossGeo(m),cw2=cw*.85;let j='';[[x+g.d,y+g.d],[x+w-g.d,y+g.d],[x+g.d,y+hh-g.d],[x+w-g.d,y+hh-g.d]].forEach(([cx,cy])=>{j+=juji(cx,cy,g.a,cw2*.7,cw2)});out+=SP(j,c.stroke,cw2)}
    c.push(out)}});
 
+ const lum=c=>parseInt(c.slice(1,3),16)*.3+parseInt(c.slice(3,5),16)*.59+parseInt(c.slice(5,7),16)*.11;
  /* ---------- frame: sashiko ---------- */
  /* three tiers by size: one running-stitch line; two lines a stitch-gap apart (kept inside the 1.6 mm a card's content
     starts at); and on big panels two lines with a hitomezashi band between them */
@@ -77,10 +78,13 @@
  X.frame('sashiko',{minor:true,decor:true,
   decoMargin(w,hh){return 1.4},
   inset(w,hh){return fr(w,hh).in+.9},
-  draw(c){c.shadow();const {x,y,w}=c,hh=c.h,F=fr(w,hh),col=c.stroke,s0=Math.max(F.ct*3.6,Math.min(3.4,F.m*.02+1.4)),r=.55;
+  draw(c){c.shadow();const {x,y,w}=c,hh=c.h,F=fr(w,hh),s0=Math.max(F.ct*3.6,Math.min(3.4,F.m*.02+1.4)),r=.55;
    c.push(c.rect(x,y,w,hh,`fill="${c.fill}"`));
-   let d=rectRun(x+F.e1,y+F.e1,w-2*F.e1,hh-2*F.e1,s0,r,F.ct);
-   if(F.tier>=2)d+=rectRun(x+F.e2,y+F.e2,w-2*F.e2,hh-2*F.e2,s0,r,F.ct);
+   /* on a light sheet the band is a strip of dyed cloth with pale thread; on a dark one the sheet is the cloth */
+   let col=c.stroke,cloth=lum(h.S.paper)>lum(h.S.ink);if(cloth){const i=F.in+.35;c.push(`<path d="M${r2(x)} ${r2(y)}h${r2(w)}v${r2(hh)}h${r2(-w)}ZM${r2(x+i)} ${r2(y+i)}v${r2(hh-2*i)}h${r2(w-2*i)}v${r2(-(hh-2*i))}Z" fill="${col}" fill-rule="evenodd"/>`);col=h.S.paper}
+   /* a narrow strip carries one row of thread down its middle; two would close up */
+   const e=cloth&&F.tier<3?(F.in+.35)/2:F.e1;let d=rectRun(x+e,y+e,w-2*e,hh-2*e,s0,r,F.ct);
+   if(F.tier===3||(F.tier===2&&!cloth))d+=rectRun(x+F.e2,y+F.e2,w-2*F.e2,hh-2*F.e2,s0,r,F.ct);
    let b='';
    if(F.tier===3){const u=F.u,b0=F.e1+F.mg,bs=2*u,bw=Math.max(.2,F.ct*.68);
     const side=(o,t,v,len)=>{let n=Math.max(1,Math.round(len/u));if(n%2===0)n+=len/n>u?1:-1;n=Math.max(1,n);const ut=len/n;/* odd count: every side ends the same way at both corners */b+=band(o,t,v,n,ut,u,bw)};
@@ -129,8 +133,8 @@
   /* period: a across, two rows (2·hh) down */
   tile(c,'asa'+c.key,a,2*hh,SP(d,S.ink,cw,` stroke-opacity="${r2(Math.min(.5,.16*I))}"`))}});
  /* ---------- style ---------- */
- X.style({name:'Sashiko',blurb:'Indigo cloth, pale thread: running-stitch cells, hitomezashi borders, stitched rows, hemp-leaf ground.',
-  style:{ink:'#ece4d2',paper:'#1f2b47',accent:'#d9653b',accent2:'#8fb0c4',a1:'#d9653b',a2:'#d6b25e',a3:'#8fb0c4',a4:'#c56b78',a5:'#9c8bb8',a6:'#93a874',
+ X.style({name:'Sashiko',blurb:'Pale thread on indigo cloth: hitomezashi borders round undyed cotton to write on, running-stitch cells, stitched rows, hemp-leaf ground.',
+  style:{ink:'#1f2b47',paper:'#f7f2e6',accent:'#bf4f2d',accent2:'#3a7391',a1:'#bf4f2d',a2:'#c79a2e',a3:'#3a7391',a4:'#a3405a',a5:'#6f5c93',a6:'#5f7a45',
    font:'Zen Kaku Gothic New',weight:700,fontStyle:'normal',labelFont:'Zen Kaku Gothic New',labelWeight:700,labelStyle:'normal',labelCase:'upper',labelTracking:0.12,
    titleFont:'Shippori Mincho',titleWeight:700,titleStyle:'normal',titleCase:'none',titleTracking:0.04,bodyFont:'Shippori Mincho',bodyWeight:500,bodyStyle:'normal',textMode:'live',
    cellSkin:'runstitch',frameSkin:'sashiko',numStyle:'plain',panelTitle:'rules',divider:'stitchrow',page:'asanoha',

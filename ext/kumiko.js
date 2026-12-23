@@ -108,7 +108,7 @@ X.page('shoji',{draw(c){const {w,h:hh,intensity:I,push}=c;if(I<=0)return;const s
  push(`<path d="${d}" fill="${s.ink}" fill-opacity="${r2(.055*I)}" fill-rule="nonzero"/>`);c.grain(.05*I)}});
 
 X.style({name:'Kumiko',blurb:'Japanese lattice joinery: strip-framed cells, asanoha frame bands, lattice bars, faint shoji grid on hinoki stock.',
- style:{ink:'#5a3e26',paper:'#f3e6cf',accent:'#2f4b7c',accent2:'#c4622d',a1:'#2f4b7c',a2:'#c4622d',a3:'#5f7a3c',a4:'#8a3f3a',a5:'#b08a3e',a6:'#3a2a1c',
+ style:{ink:'#5a3e26',paper:'#f3e6cf',accent:'#a8481f',accent2:'#2f4b7c',a1:'#2f4b7c',a2:'#c4622d',a3:'#5f7a3c',a4:'#8a3f3a',a5:'#b08a3e',a6:'#3a2a1c',
   font:'Shippori Mincho',weight:700,fontStyle:'normal',labelFont:'Zen Kaku Gothic New',labelWeight:700,labelStyle:'normal',labelCase:'upper',labelTracking:0.14,
   titleFont:'Shippori Mincho',titleWeight:800,titleStyle:'normal',titleCase:'none',titleTracking:0.04,bodyFont:'Zen Kaku Gothic New',bodyWeight:400,bodyStyle:'normal',textMode:'live',
   cellSkin:'lattice',frameSkin:'kumiko',numStyle:'plain',panelTitle:'band',divider:'kumikobar',page:'shoji',

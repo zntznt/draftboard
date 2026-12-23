@@ -85,7 +85,7 @@
   push(g+butiPrint(F,col,c2,ink,ol,ox,oy)+`<g transform="translate(${r2(ox)} ${r2(oy)})"><path d="${D}" fill="${c3}"/></g>`)}});
 
  /* ---------- page: buti ---------- */
- X.page('buti',{draw(c){const s=S(),I=c.intensity,T=18,op=cl(.17*I,0,.4);
+ X.page('buti',{draw(c){const s=S(),I=c.intensity,T=18,op=cl(.11*I,0,.4);
   /* half-drop repeat: butis in two columns, the second dropped by half a step and turned a twelfth */
   const q=buti(T/4,T/4,1.75,6,0),q3=buti(T*3/4,T*3/4,1.75,6,Math.PI/6);
   c.pattern('bt'+c.key,T,`<g fill-opacity="${r2(op)}"><path d="${q.p+q3.p}" fill="${s.accent}"/><path d="${q.c+q3.c}" fill="${col2(s.accent)}" transform="translate(.16 .12)"/></g>`)}});

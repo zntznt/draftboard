@@ -258,6 +258,18 @@ function pts(k,x,y,w,h,o){const cx=x+w/2,cy=y+h/2;
  if(k==='circle'){const p=[];for(let i=0;i<40;i++){const a=i/40*Math.PI*2;p.push([cx+w/2*Math.cos(a),cy+h/2*Math.sin(a)])}return p}
  const r=rrOf(k,w,h);if(r<.01)return[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];const p=[];
  [[x+w-r,y+r,-90],[x+w-r,y+h-r,0],[x+r,y+h-r,90],[x+r,y+r,180]].forEach(([qx,qy,a0])=>{for(let i=0;i<=5;i++){const a=(a0+i*18)*Math.PI/180;p.push([qx+r*Math.cos(a),qy+r*Math.sin(a)])}});return p}
+/* Nested corners: a container is no rounder than its contents' corner plus the gap between them, so the gap stays even all the
+   way round (r: the radius it would like). withR draws with a set corner radius ('square' takes S.radius). */
+const nestR=(r,gap,inner)=>Math.min(r,gap+inner);
+const withR=(r,fn)=>{const keep=S.radius;S.radius=r;try{return fn()}finally{S.radius=keep}};
+/* the room a corner of radius r takes from a square piece set into it, along each side */
+const cornerCut=r=>r*(1-Math.SQRT1_2);
+/* the space a container needs round contents of w × h: base, or what its frame's own decoration takes plus 1.2 mm clear */
+const padFor=(sk,w,h,base)=>sk==='plain'||sk==='none'?base:Math.max(base,frameInset(sk,w+2*base,h+2*base)+.3);
+/* a drop shadow's reach to the right and down */
+const dropOf=()=>S.shadow==='none'||S.shadow==='long'?[0,0]:[Math.max(0,S.sx),Math.max(0,S.sy)];
+/* flat fills laid over a rounded box are cut to its corners */
+const cutTo=(k,x,y,w,h,svg)=>svg&&rrOf(k,w,h)>.3?`<g clip-path="url(#${clipFor(k,x,y,w,h,{})})">${svg}</g>`:svg;
 const lcg=seed=>{let k=seed>>>0||1;return()=>{k=(Math.imul(k,1664525)+1013904223)>>>0;return k/4294967296-.5}};
 function wob(P,seed){const rnd=lcg(seed),A=S.wobble*.45,D=[];
  for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(L/2.4));for(let j=0;j<n;j++)D.push([a[0]+(b[0]-a[0])*j/n+rnd()*A,a[1]+(b[1]-a[1])*j/n+rnd()*A])}
@@ -680,7 +692,7 @@ function frameRaw(L,x,y,w,h,o={}){const sk=o.skin&&o.skin!=='auto'?o.skin:S.fram
  if(sk==='pixel'){const q=Math.max(.8,Math.min(1.8,m*.035));if(S.shadow!=='none'&&!o.noShadow)L.shadow.push(R(x+q,y+q,w,h,`fill="${sh}"`));if(f!=='none')push(R(x+q,y+q,w-2*q,h-2*q,`fill="${f}"`));
   push(`<path d="M${r2(x+q)} ${r2(y)}h${r2(w-2*q)}v${r2(q)}h${r2(-(w-2*q))}ZM${r2(x+q)} ${r2(y+h-q)}h${r2(w-2*q)}v${r2(q)}h${r2(-(w-2*q))}ZM${r2(x)} ${r2(y+q)}h${r2(q)}v${r2(h-2*q)}h${r2(-q)}ZM${r2(x+w-q)} ${r2(y+q)}h${r2(q)}v${r2(h-2*q)}h${r2(-q)}ZM${r2(x+q)} ${r2(y+q)}h${r2(q)}v${r2(q)}h${r2(-q)}ZM${r2(x+w-2*q)} ${r2(y+q)}h${r2(q)}v${r2(q)}h${r2(-q)}ZM${r2(x+q)} ${r2(y+h-2*q)}h${r2(q)}v${r2(q)}h${r2(-q)}ZM${r2(x+w-2*q)} ${r2(y+h-2*q)}h${r2(q)}v${r2(q)}h${r2(-q)}Z" fill="${c}"/>`);return}
  if(sk==='bracket'){if(f!=='none')push(R(x,y,w,h,`fill="${f}"`));const cl=Math.max(2.5,Math.min(10,m*.14));push(`<path d="M${r2(x)} ${r2(y+cl)}V${r2(y)}H${r2(x+cl)}M${r2(x+w-cl)} ${r2(y)}H${r2(x+w)}V${r2(y+cl)}M${r2(x+w)} ${r2(y+h-cl)}V${r2(y+h)}H${r2(x+w-cl)}M${r2(x+cl)} ${r2(y+h)}H${r2(x)}V${r2(y+h-cl)}" fill="none" stroke="${c}" stroke-width="${r2(ow*1.3)}" stroke-linecap="square"/>`);return}
- shadow(null,Math.min(4,S.radius*1.5));if(finOn()&&!o.noFinish){finishShape(L,ly,S.radius>0?'rounded':'square',x,y,w,h,{},f,c,ow,false);return}push(R(x,y,w,h,`rx="${r2(Math.min(4,S.radius*1.5))}" fill="${f}" stroke="${c}" stroke-width="${r2(ow)}"`))}
+ shadow(null,Math.min(4,S.radius*1.5));if(finOn()&&!o.noFinish){withR(Math.min(4,S.radius*1.5),()=>finishShape(L,ly,'square',x,y,w,h,{},f,c,ow,false));return}push(R(x,y,w,h,`rx="${r2(Math.min(4,S.radius*1.5))}" fill="${f}" stroke="${c}" stroke-width="${r2(ow)}"`))}
 const FRAME_INSET={plain:.8,thickthin:2.8,ornate:3.2,deco:3.6,registration:.8,stitched:2.2,torn:1.2,riveted:3,hazard:3.6,brush:1.8,pixel:2.2,bracket:.8,survey:2.5,tile:4.4,loteria:2.6,perforated:1.9,leaded:3.6,plaque:2.4,none:0};
 const MINOR_OK=['thickthin','stitched','torn','brush','pixel','bracket','loteria','perforated','plaque','none'];
 function minorSkin(){return MINOR_OK.includes(S.frameSkin)?S.frameSkin:'plain'}
@@ -742,21 +754,25 @@ B.track=p=>{const L=lay(),n=Math.max(1,Math.min(200,p.count|0)),bw=+p.boxW,bh=+p
  const MK=parseMap(p.marks);idxSet(p.bonusAt).forEach(i=>{if(!(i in MK))MK[i]=p.bonusMark==='icon'?'a:'+p.bonusIcon:p.bonusMark==='star'?'*':p.bonusText});
  const bsp=Object.keys(MK).length&&p.bonusPos!=='corner'?ms+1.4:0,AV=vals(p.above,n),acap=Math.max(1.4,TS*.55),aH=AV.some(Boolean)?acap+1.4+(AV.some(v=>/[gjpqy,]/.test(v))?acap*.3:0):0,RL=list(p.relations),hasRel=RL.some(Boolean);
  const capW=p.startCap==='label'?Math.max(bh,textW(p.startLabel,TS*.75,'label')+4+(['tab','arrow','flag','ribbon'].includes(S.tab)?bh*.35:0)):p.startCap==='arrow'?bh*.55:p.startCap==='icon'?bh:0,x0=capW?capW+g:0;
- const colX=c=>x0+c*(bw+g)+(p.groupEvery>0?Math.floor(c/p.groupEvery)*p.groupGap:0),rowY=r=>aH+(p.bonusPos==='above'?bsp:0)+r*(bh+ +p.rowGap+bsp+aH);
+ const cont=p.container==='auto'||!p.container?S.container:p.container,mk=cont==='frame'?minorSkin():'plain',P=cont==='band'?+p.bandPad:cont==='frame'?padFor(mk,x0+per*(bw+g)+(p.endCap==='none'?0:p.endCap==='total'?bw*1.6:bh),bh+bsp+aH,+p.bandPad+(FRAME_DECOR.includes(mk)&&!EXT.frame[mk]?frameInset(mk)*.5:0)):0,[dx,dy]=cont==='band'||cont==='frame'?dropOf():[0,0];
+ /* rows in containers of their own stand at least 1.6 mm apart, whatever the frame takes */
+ const rowGap=P?Math.max(+p.rowGap,2*P+dy+S.sw*S.outer+1.6):+p.rowGap;
+ const colX=c=>x0+c*(bw+g)+(p.groupEvery>0?Math.floor(c/p.groupEvery)*p.groupGap:0),rowY=r=>aH+(p.bonusPos==='above'?bsp:0)+r*(bh+rowGap+bsp+aH);
  const pos=i=>{const r=Math.floor(i/per);let c=i%per;const rev=!!(p.serpentine&&r%2);if(rev)c=per-1-c;return{r,c,x:colX(c),y:rowY(r),rev}};
  const rows=Math.ceil(n/per),rowEnd=colX(per-1)+bw,endW=p.endCap==='none'?0:p.endCap==='total'?bw*1.6:bh;
- const cont=p.container==='auto'||!p.container?S.container:p.container;
- if(cont==='band')for(let r=0;r<rows;r++){const P=+p.bandPad,y=rowY(r)-P-(p.bonusPos==='above'?bsp:0)-aH;shp(L,'rounded',-P,y,rowEnd+(endW?g+endW:0)+2*P,bh+bsp+aH+2*P,{fill:mix(S.accent,.13),stroke:S.accent,layer:'band',single:true,noShadow:true})}
- else if(cont==='frame')for(let r=0;r<rows;r++){const mk=minorSkin(),P=+p.bandPad+(FRAME_DECOR.includes(mk)?frameInset(mk)*.5:0),y=rowY(r)-P-(p.bonusPos==='above'?bsp:0)-aH;frame(L,-P,y,rowEnd+(endW?g+endW:0)+2*P,bh+bsp+aH+2*P,{layer:'band',noShadow:true,skin:mk,weight:mk==='plain'?Math.max(1,S.outer*.6):undefined})}
+ const innerR=p.startCap==='label'&&!['pill','circle','rules','underline','none'].includes(S.tab)?0:RECTS.includes(p.shape)?rrOf(p.shape,bw,bh):Math.min(bw,bh)*.3;
+ if(P)for(let r=0;r<rows;r++){const y=rowY(r)-P-(p.bonusPos==='above'?bsp:0)-aH,W=rowEnd+(endW?g+endW:0)+2*P+dx,Hc=bh+bsp+aH+2*P+dy;
+  if(cont==='band')withR(nestR(Math.max(S.radius,Math.min(W,Hc)*.22),P,innerR),()=>shp(L,'square',-P,y,W,Hc,{fill:mix(S.accent,.13),stroke:S.accent,layer:'band',single:true,noShadow:true}));
+  else frame(L,-P,y,W,Hc,{layer:'band',noShadow:true,skin:mk,weight:mk==='plain'?Math.max(1,S.outer*.6):undefined})}
  for(let r=0;r<rows;r++){const y=rowY(r),rev=p.serpentine&&r%2;
   if(p.startCap==='label'&&!rev){const t=tabShape(L,S.tab==='rules'||S.tab==='underline'?'none':S.tab,0,y,capW,bh,{fill:S.accent,stroke:S.accent,layer:'caps'});txt(L,p.startLabel,t.cx,y+bh/2,TS*.75,{color:t.fg,role:'label'})}
   if(p.startCap==='icon'&&!rev)icon(L,p.capIcon,capW/2,y+bh/2,bh*.8,{color:S.accent,layer:'caps'});
   if(p.startCap==='arrow'){const a=capW;L.caps.push(geo('custom',0,y+bh*.15,a,bh*.7,{pts:rev?[[a,0],[0,bh*.35],[a,bh*.7]]:[[0,0],[a,bh*.35],[0,bh*.7]]},`fill="${S.accent}"`));bb(0,y,a,bh)}}
- const BS=parseMap(p.boxShapes);
- for(let i=0;i<n;i++){const P=pos(i),ks=BS[i]&&SHAPES.includes(BS[i])?BS[i]:p.shape;shp(L,ks,P.x,P.y,bw,bh);const cy=P.y+bh/2;
+ const BS=parseMap(p.boxShapes),ks0=i=>BS[i]&&SHAPES.includes(BS[i])?BS[i]:p.shape;
+ for(let i=0;i<n;i++){const P=pos(i),ks=ks0(i);shp(L,ks,P.x,P.y,bw,bh);const cy=P.y+bh/2;
   cell(L,V[i],P.x,P.y,bw,bh,TS,{style:p.valueStyle,shape:ks});
-  if(AV[i]){/* a word above a box (a month, a phase) keeps its descenders clear of the box */const dsc=/[gjpqy,]/.test(AV[i])?acap*.3:0;txt(L,AV[i],P.x+bw/2,P.y-(p.bonusPos==='above'?bsp:0)-.7-dsc-acap/2,acap,{weight:700,maxW:bw+g*.8})}
-  if(i in MK){const tok=MK[i];let mx=P.x+bw/2,my=p.bonusPos==='above'?P.y-.9-ms/2:P.y+bh+.9+ms/2,d=ms;if(p.bonusPos==='corner'){d=ms*.72;mx=P.x+bw-d*.5-S.sw;my=P.y+d*.5+S.sw}
+  if(AV[i]){/* a word above a box (a month, a phase) keeps its descenders clear of the box */const dsc=/[gjpqy,]/.test(AV[i])?acap*.3:0;txt(L,AV[i],P.x+bw/2,P.y-(p.bonusPos==='above'?bsp:0)-1-dsc-acap/2,acap,{weight:700,maxW:bw+g*.8})}
+  if(i in MK){const tok=MK[i];let mx=P.x+bw/2,my=p.bonusPos==='above'?P.y-.9-ms/2:P.y+bh+.9+ms/2,d=ms;if(p.bonusPos==='corner'){d=ms*.64;const e=d*.58+S.sw+.35+Math.max(skinInset(Math.min(bw,bh))*.5,RECTS.includes(ks0(i))?cornerCut(rrOf(ks0(i),bw,bh))*.35:0);mx=P.x+bw-e;my=P.y+e}
    if(tok==='*')star(L,mx,my,d*1.15);else if(/^[ia]:/.test(tok))icon(L,tok.slice(2),mx,my,d*1.05,{color:tok[0]==='a'?S.accent:S.ink});else badgeMark(L,['star','icon'].includes(p.bonusMark)?'circle':p.bonusMark,mx,my,d,tok)}
   if(i<n-1){const Q=pos(i+1);if(Q.r===P.r){const lx=Math.min(P.x,Q.x)+bw,rx=Math.max(P.x,Q.x),rel=hasRel?(RL.length===1?RL[0]:RL[i]):'';
     if(rel)relMark(L,rel,(lx+rx)/2,cy,rx-lx,bh);else if(p.connector!=='none')conn(L,p.connector,lx,rx,cy,Q.x>P.x?1:-1,P.y,bh)}
@@ -927,7 +943,7 @@ B.ladder=p=>{const L=lay(),V=String(p.values||'').split(',').map(s=>s.trim()).fi
  const rowsT=p.topRow?[V.map((_,i)=>String(i+1)),V]:[V],hdr=H.filter(Boolean).length?(p.topRow?[H[0]||'',H[1]||'']:[H[1]||H[0]||'']):null;
  const hw=hdr?Math.max(...hdr.map(h=>textW(h,sz*.8,'label')))+3:0,nr=rowsT.length,W=hz?hw+n*cw:nr*cw,Ht=hz?nr*ch:(hdr?ch:0)+n*ch;
  shp(L,'square',0,0,W,Ht,{single:true,surface:true});
- if(p.topRow){if(hz)L.cells.push(`<rect x="${r2(hw)}" y="0" width="${r2(n*cw)}" height="${r2(ch)}" fill="${mix(S.accent,.16)}"/>`);else L.cells.push(`<rect x="0" y="${r2(hdr?ch:0)}" width="${r2(cw)}" height="${r2(n*ch)}" fill="${mix(S.accent,.16)}"/>`)}
+ if(p.topRow)L.cells.push(cutTo('square',0,0,W,Ht,hz?`<rect x="${r2(hw)}" y="0" width="${r2(n*cw)}" height="${r2(ch)}" fill="${mix(S.accent,.16)}"/>`:`<rect x="0" y="${r2(hdr?ch:0)}" width="${r2(cw)}" height="${r2(n*ch)}" fill="${mix(S.accent,.16)}"/>`))
  if(hz){if(hw)ln(L,hw,0,hw,Ht,{cap:'butt'});for(let i=1;i<n;i++)ln(L,hw+i*cw,0,hw+i*cw,Ht,{sw:.55,cap:'butt'});for(let r=1;r<nr;r++)ln(L,0,r*ch,W,r*ch,{cap:'butt'});
   rowsT.forEach((row,r)=>{if(hdr)txt(L,hdr[r],1.5,r*ch+ch/2,sz*.8,{anchor:'start',role:'label'});row.forEach((v,i)=>txt(L,v,hw+i*cw+cw/2,r*ch+ch/2,r===nr-1?sz:sz*.75,{weight:r===nr-1?S.weight:500}))})}
  else{const top=hdr?ch:0;if(hdr)ln(L,0,top,W,top,{cap:'butt'});for(let i=1;i<n;i++)ln(L,0,top+i*ch,W,top+i*ch,{sw:.55,cap:'butt'});for(let r=1;r<nr;r++)ln(L,r*cw,0,r*cw,Ht,{cap:'butt'});
@@ -939,7 +955,7 @@ B.summary=p=>{const L=lay(),labs=String(p.labels||'').split(',').map(s=>s.trim()
  items.forEach((it,i)=>{if(i){const op=it.tot?'=':it.pen?'−':p.op,ow=opW(op,os*.85),pad=.6;opMark(L,op,x+pad+ow/2+dropPad()/2,top+h/2,os*.85);x+=ow+2*pad}
   const bw=it.tot?w*p.totalScale:w;shp(L,'square',x,top,bw,h,{...(top?bareTop():{}),...(it.tot?{sw:S.outer}:{})});
   if(p.swatch==='tab'){/* a style without fills gets outlined heads */const hc=it.tot||it.pen?S.ink:it.c,open=S.fill==='none';shp(L,'square',x,0,bw,tabH,{fill:open?S.paper:hc,stroke:hc,layer:'marks',single:true,noShadow:true,...(open&&it.tot?{sw:S.outer}:{})});cb(x,0,bw,tabH);txt(L,it.l,x+bw/2,tabH/2,tz,{color:open?hc:onColor(hc),role:'label',maxW:bw-1.2})}
-  else if(p.swatch==='bar'){const i2=S.sw+.5;L.marks.push(`<rect x="${r2(x+i2)}" y="${r2(top+i2)}" width="${r2(bw-2*i2)}" height="${r2(Math.min(2.2,h*.2))}" fill="${it.c}"/>`);txt(L,it.l,x+bw/2,top+h+1+dropPad()+sz*.4,sz*.8,{role:'label'})}
+  else if(p.swatch==='bar'){const bh2=Math.min(2.2,h*.2),rk=rrOf('square',bw,h),br=Math.min(bh2/2,rk*.5),i2=S.sw+.5+Math.max(skinInset(Math.min(bw,h)),cornerCut(rk)-cornerCut(br));L.marks.push(`<rect x="${r2(x+i2)}" y="${r2(top+i2)}" width="${r2(bw-2*i2)}" height="${r2(bh2)}" rx="${r2(br)}" fill="${it.c}"/>`);txt(L,it.l,x+bw/2,top+h+1+dropPad()+sz*.4,sz*.8,{role:'label'})}
   else if(p.swatch==='dot'){const tw=textW(it.l,sz*.8,'label');L.marks.push(`<circle cx="${r2(x+bw/2-tw/2-1.6)}" cy="${r2(top+h+1+dropPad()+sz*.4)}" r="${r2(sz*.35)}" fill="${it.c}"/>`);txt(L,it.l,x+bw/2+1,top+h+1+dropPad()+sz*.4,sz*.8,{role:'label'})}
   else txt(L,it.l,x+bw/2,top+h+1+dropPad()+sz*.4,sz*.8,{role:'label'});x+=bw});return L};
 B.banner=p=>{const L=lay(),sz=+p.size,h=+p.h,pad=+p.pad,k=p.shape==='auto'?S.tab:p.shape,tw=textW(p.text,sz,'title'),a=h*.35,ip=p.iconPos&&p.iconPos!=='none'?p.iconPos:'',is=ip?Math.min(h*.7,sz*1.7):0,ig=ip?is+sz*.75:0,ex=(['arrow','flag','tab'].includes(k)?a:k==='ribbon'?a:0)+(k==='pill'?h*.3:0),w=p.w>0?+p.w:tw+ig+2*pad+ex,filled=p.filled&&S.fill!=='none';
@@ -987,7 +1003,7 @@ B.card=p=>{const L=lay(),[w,h]=p.format==='custom'?[+p.w,+p.h]:CARD[p.format],bl
   bb(ax,y,aw,artH)}
  else if(p.artBox&&artH>4){L.guides.push(`<rect x="${r2(fx+CI)}" y="${r2(y)}" width="${r2(fw-2*CI)}" height="${r2(artH)}" fill="${mix(S.ink,.05,S.paper)}" stroke="${faint()}" stroke-width=".25" stroke-dasharray="1.2 .9"/>`);bb(fx+CI,y,fw-2*CI,artH)}
  if(p.textBox){const ty=fy+fh-CI-textH;shp(L,'square',fx+CI,ty,fw-2*CI,textH,{single:true,noShadow:true,surface:true});if(p.textBody){const sz=+p.textSize||2.4,lh=sz*1.55,W=fw-2*CI-3.2,lines=wrapLines(p.textBody,W,sz,'body').slice(0,Math.max(1,Math.floor((textH-2)/lh)));lines.forEach((l,i)=>txt(L,l,fx+fw/2,ty+1.4+lh*(i+.5)+(textH-2.8-lines.length*lh)/2,sz,{role:'body',maxW:W}))}if(p.ruled){const n=Math.floor((textH-2)/4);for(let i=1;i<=n;i++)ln(L,fx+CI+1.4,ty+1+i*4,fx+fw-CI-1.4,ty+1+i*4,{sw:.4,stroke:faint(),exact:true})}}
- if(String(p.deck||'').trim()){/* deck code: small printed set mark, bottom-left; cards with the same code share a back */const dc=String(p.deck).trim().slice(0,6),cz=1.7,tw=textW(dc,cz,'label')+1.6;L.caps.push(`<rect x="${r2(fx+CI+.4)}" y="${r2(fy+fh-CI-.4-cz*1.9)}" width="${r2(tw)}" height="${r2(cz*1.9)}" rx=".5" fill="${S.paper}" stroke="${faint()}" stroke-width=".15"/>`);txt(L,dc,fx+CI+.4+tw/2,fy+fh-CI-.4-cz*.95,cz,{role:'label',color:mix(S.ink,.6,S.paper)})}
+ if(String(p.deck||'').trim()){/* deck code: small printed set mark, bottom-left; cards with the same code share a back */const dc=String(p.deck).trim().slice(0,6),cz=1.7,tw=textW(dc,cz,'label')+1.6,tg=.4+Math.min(1.2,S.radius*.4);L.caps.push(`<rect x="${r2(fx+CI+tg)}" y="${r2(fy+fh-CI-tg-cz*1.9)}" width="${r2(tw)}" height="${r2(cz*1.9)}" rx=".5" fill="${S.paper}" stroke="${faint()}" stroke-width=".15"/>`);txt(L,dc,fx+CI+tg+tw/2,fy+fh-CI-tg-cz*.95,cz,{role:'label',color:mix(S.ink,.6,S.paper)})}
  if(p.cornerIcon!=='none')[[fx+fw-CI-2.6,fy+fh-CI-2.6]].forEach(([cx,cy])=>icon(L,p.cornerIcon,cx,cy,4,{color:S.accent,layer:'caps'}));
  if(p.safe){const sm=+p.safeMargin;L.guides.push(`<rect x="${sm}" y="${sm}" width="${r2(w-2*sm)}" height="${r2(h-2*sm)}" fill="none" stroke="#00a2ff" stroke-width=".2" stroke-dasharray="1 1"/>`)}
  cb(0,0,w,h);return L};
@@ -1089,7 +1105,7 @@ B.slot=p=>{const L=lay(),n=Math.max(1,Math.min(12,p.count|0)),[w,h]=sizeOf(p.kin
   if(ic)icon(L,ic,cx,cy-(tl?m*.08:0),m*(tl?.28:.36),{color:mix(S.ink,.28,S.paper)});
   if(tl)txt(L,tl,cx,ic?cy+m*.22:cy,Math.min(m*.11,4.2),{role:'label',color:mix(S.ink,.55,S.paper),maxW:w*.86});
   if(cost!==''){const r=Math.max(2.6,Math.min(5,m*.09));badgeMark(L,p.badge||'auto',cx,h,2*r,asTok(cost));bb(cx-r*1.4,h-r*1.2,2.8*r,2.4*r)}
-  if(tag!==''){const r=Math.max(2.2,Math.min(4,m*.07)),tx=round?cx-w*.36:x+r+1.2,ty=round?cy-h*.36:r+1.2;badgeMark(L,p.badge||'auto',tx,ty,2*r,asTok(tag))}}
+  if(tag!==''){const r=Math.max(2.2,Math.min(4,m*.07)),in_=1.2+cornerCut(rr),tx=round?cx-w*.36:x+r+in_,ty=round?cy-h*.36:r+in_;badgeMark(L,p.badge||'auto',tx,ty,2*r,asTok(tag))}}
  const W=n*w+(n-1)*gp;bb(0,0,W,h);cb(0,0,W,h);return L};
 
 /* crop marks for a grid of trimmed pieces (cards, tiles): marks stay outside the cut area, optional corner cross-hairs inside */
@@ -1175,7 +1191,9 @@ B.rondel=p=>{const L=lay(),R=+p.size/2,n=Math.max(3,Math.min(16,p.spaces|0)),ri=
  bb(0,0,2*R,2*R);return L};
 
 /* letter tiles (pre-printed letters with point values) or a word row (write-in boxes with value corners and premium squares) */
-B.letters=p=>{const L=lay(),s=+p.cell,g=+p.gap,k=p.shape==='auto'?S.cellShape:p.shape,vs=Math.max(1,s*.22);
+/* skins that draw in the corners or along the top: a letter tile has no room for that and a score box, so it gets a clean edge */
+const CORNERED=['brackets','engraved','ticket','glaze','header','weft','starcut','tocapu','fretcorner','gridsquare','slab','lattice'];
+B.letters=p=>{if(p.valueBox){if(CORNERED.includes(S.cellSkin))S.cellSkin='plain';if(S.border==='double')S.border='single';S.relief='none'}const L=lay(),s=+p.cell,g=+p.gap,k=p.shape==='auto'?S.cellShape:p.shape,vs=Math.max(1,s*.22);
  if(p.mode==='tiles'){const toks=list(p.letters).filter(v=>v!==''),cols=Math.max(1,p.cols|0);toks.forEach((t,i)=>{const m=t.match(/^([^0-9]+)(\d+)?$/)||[t,t,''],ch=m[1],v=m[2]||'',x=(i%cols)*(s+g),y=Math.floor(i/cols)*(s+g);
    shp(L,k,x,y,s,s,{});{const tail=/[QJgjpqy]/.test(ch),lc=s*(v.length>1?.42:.46)*(tail?.84:1);const vl=S.cellSkin==='engraved';txt(L,ch,x+s/2+(v?(vl?1:-1)*s*(v.length>1?.1:.05):0),y+s/2-(tail?lc*.12:0),lc,{weight:800,maxW:s*(v.length>1?.5:.62)})}if(v){const q=cornerSpot(k,x,y,s,s,vs,S.cellSkin==='engraved'?'bl':'br');txt(L,v,q.x,q.y,q.cap,{anchor:q.anchor,color:q.color||S.accent,weight:700})}});
   const rows=Math.ceil(Math.max(1,toks.length)/cols);bb(0,0,Math.min(cols,Math.max(1,toks.length))*(s+g)-g,rows*(s+g)-g);return L}
@@ -1183,7 +1201,7 @@ B.letters=p=>{const L=lay(),s=+p.cell,g=+p.gap,k=p.shape==='auto'?S.cellShape:p.
  const pcol=i=>{const t=ptn[i];return t?(t==='ink'?S.ink:t==='accent'?S.accent:t==='accent2'?S.accent2:S.palette[+t-1]||S.accent):/W/i.test(prem[i])?S.accent:S.accent2};
  for(let i=0;i<n;i++){const x=i*(s+g),pr=prem[i];shp(L,k,x,0,s,s,{fill:pr?mix(pcol(i),.22):undefined});
   if(pr){const q=cornerSpot(k,x,0,s,s,vs,'tl');txt(L,pr,q.x,q.y,q.cap,{anchor:'start',role:'label',color:q.color||pcol(i),bg:q.bg||mix(pcol(i),.22)})}
-  if(p.valueBox){/* a handwritten figure needs a 4 mm cell (ABS and ABBYY form standards); capped so the tile keeps room for its letter */const b=Math.min(s*.42,Math.max(4,s*.28)),bx=x+s-b-Math.max(.6,S.sw*1.5),by=s-b-Math.max(.6,S.sw*1.5);L.marks.push(`<rect x="${r2(bx)}" y="${r2(by)}" width="${r2(b)}" height="${r2(b)}" fill="${S.paper}" stroke="${faint()}" stroke-width="${r2(Math.max(.12,S.sw*.5))}"/>`)}}
+  if(p.valueBox){/* a handwritten figure needs a 4 mm cell (ABS and ABBYY form standards); capped so the tile keeps room for its letter */const rk=RECTS.includes(k)?rrOf(k,s,s):0,b=Math.min(s*.42,Math.max(4,s*.28)),br=Math.min(b*.25,rk*.5),e=Math.max(.6,S.sw*1.5)+Math.max(Math.min(skinInset(s),.6),cornerCut(rk)-cornerCut(br)),bx=x+s-b-e,by=s-b-e;L.marks.push(`<rect x="${r2(bx)}" y="${r2(by)}" width="${r2(b)}" height="${r2(b)}" rx="${r2(br)}" fill="${S.paper}" stroke="${faint()}" stroke-width="${r2(Math.max(.12,S.sw*.5))}"/>`)}}
  if(p.total){const x=n*(s+g)+g*2+s*.3,w=s*1.4;txt(L,'=',x-s*.15-g,s/2,s*.3,{color:faint()});shp(L,k,x,0,w,s,{fill:mix(S.accent,.14),sw:1.4})}
  bb(0,0,n*(s+g)-g+(p.total?g*2+s*1.7:0),s);return L};
 
@@ -1227,9 +1245,10 @@ B.text=p=>{const L=lay(),cap=+p.size,role=p.font==='label'?'label':p.font==='tit
 B.table=p=>{const L=lay(),cols=list(p.cols).filter((_,i,a)=>a.length>1||a[0]),CM=matrix(p.cells),rows0=list(p.rows),hasRowL=rows0.some(Boolean),rows=hasRowL?rows0:[],nc=Math.max(1,cols.length,...CM.map(r=>r.length)),nr=Math.max(1,rows.length,CM.length),CW=list(p.colW).map(Number).filter(v=>v>0),cwOf=c=>CW.length?CW[Math.min(c,CW.length-1)]:10,rh=+p.rowH,sz=+p.size||rh*.42;
  const lw=hasRowL?(+p.firstW>0?+p.firstW:Math.max(...rows.map(r=>textW(r,sz*.85,'label')))+3):0,hh=p.header?rh:0,CX=[lw];for(let c=0;c<nc;c++)CX.push(CX[c]+cwOf(c));const W=CX[nc],H=hh+nr*rh,cw=cwOf(0);
  decoFrame(L,0,0,W,H);shp(L,'square',0,0,W,H,{single:true,sw:+p.outer||S.outer,surface:true,noShadow:FRAME_DECOR.includes(minorSkin())});
- if(p.header&&p.headerFill)L.cells.push(`<rect x="${r2(lw)}" y="0" width="${r2(W-lw)}" height="${r2(hh)}" fill="${mix(S.accent,.2)}"/>`);
- if(p.zebra)for(let r=1;r<nr;r+=2)L.cells.push(`<rect x="0" y="${r2(hh+r*rh)}" width="${r2(W)}" height="${r2(rh)}" fill="${mix(S.ink,.05,S.paper)}"/>`);
- if(p.totalCol)L.cells.push(`<rect x="${r2(CX[nc-1])}" y="${r2(hh)}" width="${r2(cwOf(nc-1))}" height="${r2(nr*rh)}" fill="${mix(S.accent,.1)}"/>`);
+ const cut=v=>L.cells.push(cutTo('square',0,0,W,H,v));
+ if(p.header&&p.headerFill)cut(`<rect x="${r2(lw)}" y="0" width="${r2(W-lw)}" height="${r2(hh)}" fill="${mix(S.accent,.2)}"/>`);
+ if(p.zebra)for(let r=1;r<nr;r+=2)cut(`<rect x="0" y="${r2(hh+r*rh)}" width="${r2(W)}" height="${r2(rh)}" fill="${mix(S.ink,.05,S.paper)}"/>`);
+ if(p.totalCol)cut(`<rect x="${r2(CX[nc-1])}" y="${r2(hh)}" width="${r2(cwOf(nc-1))}" height="${r2(nr*rh)}" fill="${mix(S.accent,.1)}"/>`);
  if(lw)ln(L,lw,0,lw,H,{cap:'butt',sw:1.2});for(let c=1;c<nc;c++)ln(L,CX[c],0,CX[c],H,{cap:'butt',sw:p.totalCol&&c===nc-1?1.2:.55});
  if(hh)ln(L,0,hh,W,hh,{cap:'butt',sw:1.2});for(let r=1;r<nr;r++)ln(L,0,hh+r*rh,W,hh+r*rh,{cap:'butt',sw:p.totalRow&&r===nr-1?1.4:.55});
  if(p.header){const hs=Math.min(sz*.8,...cols.map((c,i)=>c&&!/^[\d\s+\-−×]+$/.test(c)?sz*.8*Math.min(1,(cwOf(i)-1.6)/Math.max(.01,textW(c,sz*.8,'label'))):sz*.8));if(p.corner)txt(L,p.corner,1.5,hh/2,sz*.8,{anchor:'start',role:'label',maxW:Math.max(2,lw-2.4)});cols.forEach((c,i)=>txt(L,c,CX[i]+cwOf(i)/2,hh/2,/^[\d\s+\-−×]+$/.test(c)?sz*.8:hs,{role:'label',maxW:cwOf(i)-1.6}))}
@@ -1258,7 +1277,7 @@ B.panel=p=>{const L=lay(),w=+p.w,h=+p.h,tm=p.titleMode==='auto'?S.panelTitle:p.t
  const f=p.fill==='tint'?mix(S.accent,.08):p.fill==='none'?'none':p.fill==='paper'?S.paper:surfaceFill(),top=has&&tm==='tab'?th*.8:has&&tm==='rules'?th+.6:0;
  frame(L,0,top,w,h,{skin:p.skin,fill:f,layer:'band'});
  if(has){const tw=textW(p.title,ts,'title');
-  if(tm==='band'){const sk=p.skin&&p.skin!=='auto'?p.skin:S.frameSkin,g=sk==='plain'||sk==='none'||sk==='bracket'||sk==='registration'?0:frameInset(sk,w,h)-.4;L.cells.push(`<rect x="${r2(g)}" y="${r2(top+g)}" width="${r2(w-2*g)}" height="${r2(th)}" fill="${S.accent}"/>`);txt(L,p.title,g+ts*.9,top+g+th/2,ts,{anchor:'start',color:onColor(S.accent),role:'title',maxW:w-2*g-ts*1.8})}
+  if(tm==='band'){const sk=p.skin&&p.skin!=='auto'?p.skin:S.frameSkin,g=sk==='plain'||sk==='none'||sk==='bracket'||sk==='registration'?0:frameInset(sk,w,h)-.4;const fr=sk==='stitched'?Math.min(4,S.radius*2+1.2):Math.min(4,S.radius*1.5),br=Math.min(th/2,Math.max(fr-g,Math.min(fr,.8))),bot=g?br:0;L.cells.push(`<path d="M${r2(g+br)} ${r2(top+g)}H${r2(w-g-br)}a${r2(br)} ${r2(br)} 0 0 1 ${r2(br)} ${r2(br)}V${r2(top+g+th-bot)}a${r2(bot)} ${r2(bot)} 0 0 1 ${r2(-bot)} ${r2(bot)}H${r2(g+bot)}a${r2(bot)} ${r2(bot)} 0 0 1 ${r2(-bot)} ${r2(-bot)}V${r2(top+g+br)}a${r2(br)} ${r2(br)} 0 0 1 ${r2(br)} ${r2(-br)}Z" fill="${S.accent}"/>`);txt(L,p.title,g+ts*.9,top+g+th/2,ts,{anchor:'start',color:onColor(S.accent),role:'title',maxW:w-2*g-ts*1.8})}
   else if(tm==='tab'){const k=OUTLINE_TABS.includes(S.tab)?'tab':S.tab,t=tabShape(L,k,ts,0,tw+ts*2.2+(['tab','arrow','flag'].includes(k)?th*.35:0),th,{fill:S.accent,stroke:S.accent,layer:'caps'});txt(L,p.title,t.cx,th/2,ts,{color:t.fg,role:'title'})}
   else if(tm==='inline'){const sk=p.skin&&p.skin!=='auto'?p.skin:S.frameSkin,mn=Math.min(w,h),x0=Math.max(ts*1.6,frameInset(sk,w,h)+4,sk==='deco'?Math.max(1.4,Math.min(5,mn*.08))+3.5:0,sk==='ornate'?Math.max(2.6,Math.min(8,mn*.16))+3:0);/* a deep decorative band is notched through its whole depth, so no fragments of it are left under the title */const nb=sk==="plain"||sk==="none"?0:Math.max(0,frameInset(sk,w,h)-.9),kd=Math.max(ts*.8,nb+.15);L.caps.push(`<rect x="${r2(x0-1.2)}" y="${r2(top-ts*.8)}" width="${r2(tw+2.4)}" height="${r2(ts*.8+kd)}" fill="${S.paper}"/>`);txt(L,p.title,x0,top,ts,{anchor:'start',color:S.accent,role:'title'})}
   else if(tm==='rules'){const cx=w/2,yy=th/2,g=ts*.9;txt(L,p.title,cx,yy,ts,{color:S.accent,role:'title',maxW:w-ts*2});L.caps.push(`<path d="M${r2(Math.max(0,cx-tw/2-g-w*.18))} ${r2(yy)}H${r2(cx-tw/2-g)}M${r2(cx+tw/2+g)} ${r2(yy)}H${r2(Math.min(w,cx+tw/2+g+w*.18))}" stroke="${S.accent}" stroke-width="${r2(S.sw*1.2)}"/>`)}}
@@ -1315,13 +1334,14 @@ B.backdrop=p=>{const L=lay(),w=+p.w,h=+p.h,k=p.kind==='auto'?S.page:p.kind,I=Mat
 /* Column: vertical push-up track (citizen tracks, altitude, thermometers). Several columns side by side share one baseline. */
 B.column=p=>{const L=lay(),labs=list(p.labels),nc=Math.max(1,labs.length||1),n=Math.max(1,Math.min(60,p.count|0)),bw=+p.boxW,bh=+p.boxH,g=+p.gap,cg=+p.colGap,up=p.direction!=='down',V=vals(p.values,n),MK=parseMap(p.marks),ms=Math.min(bw,bh)*.62,side=p.bonusSide==='left'?-1:1,ts=+p.textSize>0?+p.textSize:Math.min(bw,bh)*.42,lc=+p.labelSize;
  const tabH=lc*2,colW=bw+(Object.keys(MK).length?ms+1.6:0),H=n*bh+(n-1)*g;
- for(let c=0;c<nc;c++){const x0=c*(colW+cg)+(side<0&&Object.keys(MK).length?ms+1.6:0),y0=p.labelPos==='top'&&labs.length?tabH+1.2+(p.container==='none'?0:1.2+S.outer*1.5)+(p.arrow&&up?3.4:0):0;const tone=list(p.tones)[c];const keep=S.accent;if(/^[1-6]$/.test(tone))S.accent=S.palette[+tone-1];
-  if(p.container!=='none'){const P=1.2;if(p.container==='band'||p.container==='auto'&&S.container==='band')(S.shadow==='long'&&L.shadow.push(longRect(x0-P,y0-P,bw+2*P,H+2*P))),L.band.push(`<rect x="${r2(x0-P)}" y="${r2(y0-P)}" width="${r2(bw+2*P)}" height="${r2(H+2*P)}" rx="${r2(Math.min(3,S.radius*2+1))}" fill="${mix(S.accent,.14)}"/>`),cb(x0-P,y0-P,bw+2*P,H+2*P);else if(p.container==='frame'||p.container==='auto'&&S.container==='frame')frame(L,x0-P,y0-P,bw+2*P,H+2*P,{skin:minorSkin(),noShadow:true})}
+ const CP=p.container==='frame'||p.container==='auto'&&S.container==='frame'?padFor(minorSkin(),bw,H,1.2):1.2;
+ for(let c=0;c<nc;c++){const x0=c*(colW+cg)+(side<0&&Object.keys(MK).length?ms+1.6:0),y0=p.labelPos==='top'&&labs.length?tabH+1.2+(p.container==='none'?0:CP+S.outer*1.5)+(p.arrow&&up?3.4:0):0;const tone=list(p.tones)[c];const keep=S.accent;if(/^[1-6]$/.test(tone))S.accent=S.palette[+tone-1];
+  if(p.container!=='none'){const P=CP,[dx,dy]=dropOf(),cr=nestR(Math.min(3,S.radius*2+1),P,RECTS.includes(p.shape)?rrOf(p.shape,bw,bh):Math.min(bw,bh)*.3);if(p.container==='band'||p.container==='auto'&&S.container==='band')(S.shadow==='long'&&L.shadow.push(longRect(x0-P,y0-P,bw+2*P,H+2*P))),L.band.push(`<rect x="${r2(x0-P)}" y="${r2(y0-P)}" width="${r2(bw+2*P+dx)}" height="${r2(H+2*P+dy)}" rx="${r2(cr)}" fill="${mix(S.accent,.14)}"/>`),cb(x0-P,y0-P,bw+2*P+dx,H+2*P+dy);else if(p.container==='frame'||p.container==='auto'&&S.container==='frame')frame(L,x0-P,y0-P,bw+2*P,H+2*P,{skin:minorSkin(),noShadow:true})}
   for(let i=0;i<n;i++){const k=up?n-1-i:i,y=y0+k*(bh+g);shp(L,p.shape,x0,y,bw,bh);cell(L,V[i],x0,y,bw,bh,ts,{shape:p.shape,style:p.valueStyle});
    if(i in MK){const tok=MK[i],mx=side>0?x0+bw+1+ms/2:x0-1-ms/2,my=y+bh/2;if(/^[+\-−×x]?\d+$/.test(tok))badgeMark(L,'auto',mx,my,ms,tok);else if(isIcon(tok.replace(/^[ia]:/,'')))icon(L,tok.replace(/^[ia]:/,''),mx,my,ms*.9,{color:/^a:/.test(tok)||!/^i:/.test(tok)?S.accent:S.ink});else if(tok==='*')icon(L,'star',mx,my,ms*.9,{color:S.accent});else txt(L,tok,mx,my,ms*.5,{color:S.accent,weight:800})}
    if(p.groupEvery>0&&i>0&&i%p.groupEvery===0){const yy=up?y+bh+g/2:y-g/2;L.lines.push(`<path d="M${r2(x0-1.6)} ${r2(yy)}H${r2(x0+bw+1.6)}" stroke="${S.accent}" stroke-width="${r2(S.sw*1.6)}" stroke-dasharray="${r2(S.sw*2)} ${r2(S.sw*2)}"/>`)}}
   if(p.arrow){const ax=x0+bw/2,ay=up?y0-2.4:y0+H+2.4,d=up?-1:1;L.marks.push(`<path d="M${r2(ax-1.6)} ${r2(ay-d*1.2)}L${r2(ax)} ${r2(ay+d*.6)}L${r2(ax+1.6)} ${r2(ay-d*1.2)}" fill="none" stroke="${S.accent}" stroke-width="${r2(Math.max(.3,S.sw*1.4))}" stroke-linecap="round" stroke-linejoin="round"/>`);bb(ax-2,ay-2,4,4)}
-  if(labs[c]){const cp=p.container==='none'||(p.container==='auto'&&!['band','frame'].includes(S.container))?0:1.2+S.outer*1.5,ly=p.labelPos==='top'?0:y0+H+1.4+cp+(p.arrow&&!up?3.4:0);/* a label wider than its column widens its tab into the gutter (centred, never touching the next tab) rather than shrinking the type below reading size */const tk=S.tab==='rules'||S.tab==='underline'?'plain':S.tab==='arrow'||S.tab==='flag'||S.tab==='tab'?'plain':S.tab,tp=tk==='ribbon'?tabH*1.1:1.2,fit=textW(caseOf(labs[c],spec('label')),lc,'label')+tp,gut=colW-bw+cg,tw=Math.max(bw,Math.min(fit,nc>1?bw+gut-.8:bw+2*Math.max(gut,lc*2))),tx=x0+bw/2-tw/2;const t=tabShape(L,tk,tx,ly,tw,tabH,{fill:S.accent,stroke:S.accent,layer:'caps'});txt(L,labs[c],x0+bw/2,ly+tabH/2,lc,{color:t.fg,role:'label',maxW:tw-tp})}
+  if(labs[c]){const cp=p.container==='none'||(p.container==='auto'&&!['band','frame'].includes(S.container))?0:CP+S.outer*1.5,ly=p.labelPos==='top'?0:y0+H+1.4+cp+(p.arrow&&!up?3.4:0);/* a label wider than its column widens its tab into the gutter (centred, never touching the next tab) rather than shrinking the type below reading size */const tk=S.tab==='rules'||S.tab==='underline'?'plain':S.tab==='arrow'||S.tab==='flag'||S.tab==='tab'?'plain':S.tab,tp=tk==='ribbon'?tabH*1.1:1.2,fit=textW(caseOf(labs[c],spec('label')),lc,'label')+tp,gut=colW-bw+cg,tw=Math.max(bw,Math.min(fit,nc>1?bw+gut-.8:bw+2*Math.max(gut,lc*2))),tx=x0+bw/2-tw/2;const t=tabShape(L,tk,tx,ly,tw,tabH,{fill:S.accent,stroke:S.accent,layer:'caps'});txt(L,labs[c],x0+bw/2,ly+tabH/2,lc,{color:t.fg,role:'label',maxW:tw-tp})}
   S.accent=keep}
  return L};
 

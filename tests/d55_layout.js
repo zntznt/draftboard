@@ -172,7 +172,8 @@ for (const [name, [edit]] of Object.entries(edits)) test(`${name} in Zellige, th
 });
 /* moves: [what, how to move, element, mm right, mm down] */
 [
-  ['drag', () => drag('Rules note', 24, -3), 'Rules note', 24, -3],
+  /* without snapping, which may take it on to a neighbour's edge */
+  ['drag', async () => { await click('#t-snap'); await drag('Rules note', 24, -3); await click('#t-snap'); }, 'Rules note', 24, -3],
   ['arrow keys', async () => { await select('Rules note'); for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight'); }, 'Rules note', 6, 0],
   ['align', async () => { await select('Rules note'); await run(() => __forge.align('ar')); }, 'Rules note', null, 0],
   ['x field', async () => { await select('Rules note'); await run(() => __ed.setField('ar', 'x', 60)); }, 'Rules note', null, 0],

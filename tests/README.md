@@ -14,6 +14,7 @@ What it covers, among other things:
 - `d55_layout.js`: the automatic layout in the real editor: every way to change style, and edits made in between
 - `d56_layout_scenes.js`: eight sheets (`scenes/`) in every style, with at least 300 of 304 free of new faults
 - `d57_style_rules.js`: what every built-in style owes the app: light paper, clear writing cells, readable labels
+- `d58_corner_room.js`: pieces keep clear of rounded corners and frames, in every style
 
 ## Running
 
@@ -24,6 +25,6 @@ bash tests/setup.sh
 bash tests/run_all.sh
 ```
 
-`d55` to `d57` run from any checkout. The first two drive the editor through Playwright for node: set `PLAYWRIGHT` to the module's path if `require('playwright')` does not find it, and `CHROMIUM` to a browser if Playwright's own is not installed.
+`d55` to `d58` run from any checkout. The first two drive the editor through Playwright for node: set `PLAYWRIGHT` to the module's path if `require('playwright')` does not find it, and `CHROMIUM` to a browser if Playwright's own is not installed.
 
 Making the other scripts path-independent is an open task.

@@ -48,3 +48,4 @@ node /home/claude/rw-forge-tests/d57_style_rules.js | tail -8
 node /home/claude/rw-forge-tests/d58_corner_room.js | tail -8
 timeout 300 node /home/claude/rw-forge-tests/d59_visual_room.js | tail -8
 timeout 300 node /home/claude/rw-forge-tests/d60_style_gallery.js | tail -8
+node /home/claude/rw-forge-tests/d61_long_text.js | tail -8

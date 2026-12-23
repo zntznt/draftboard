@@ -463,7 +463,7 @@ function txt(L,s,x,y,cap,o={}){s=String(s??'');if(!s.trim())return;const role=o.
  /* fitting a width: shrink up to 15% (styles differ in set width; this keeps proportions alike across them), never below FIT_FLOOR (decorative text, which carries no game information, shrinks freely).
     A caller that offers height (o.maxH) gets the text on two lines rather than go under FIT_FLOOR (o.wrap 'up' keeps the second line on y and adds the first above it, for labels at the foot of a shape); otherwise it may shrink the full 15%, and past that it is drawn at the limit, overflows, and is marked data-over for the readability check. */
  if(o.maxWAt&&!(o.maxW>0))o={...o,maxW:Math.max(.1,o.maxWAt(cap/2))};
- const cap0=cap;let over=false;if(o.maxW>0){const w0=textW(s,cap,role,wt);if(w0>o.maxW){const fit=cap*o.maxW/w0,lo=o.deco?0:Math.min(FIT_FLOOR,cap*.85),floor=o.deco?0:Math.min(FIT_FLOOR,cap);
+ const cap0=cap;let over=!!o.over;if(o.maxW>0){const w0=textW(s,cap,role,wt);if(w0>o.maxW){const fit=cap*o.maxW/w0,lo=o.deco?0:Math.min(FIT_FLOOR,cap*.85),floor=o.deco?0:Math.min(FIT_FLOOR,cap);
   if(fit>=floor)cap=fit;else{const two=o.maxH>0&&!o.oneLine?split2(s):null;if(two){const lead=.5,up=o.wrap==='up',off=(i,c)=>up?(i?0:-c*(1+lead)):(i?1:-1)*c*(1+lead)/2,wAt=(i,c)=>o.maxWAt?Math.max(.1,o.maxWAt(off(i,c)+c/2)):o.maxW;
     let c2=Math.min(cap,o.maxH/(2+lead));for(let k=0;k<3;k++)c2=Math.min(c2,...two.map((t,i)=>cap*wAt(i,c2)/Math.max(1e-6,textW(t,cap,role,wt))));
     if(c2>=(fit>=lo?floor:lo)){q=i=>({...o,maxH:0,maxWAt:null,maxW:wAt(i,c2),oneLine:true,weight:o.weight});if(FITLOG)FITLOG.push({s,role:role||'num',fam:r.fam,req:cap0,cap:c2,maxW:o.maxW,maxH:o.maxH,lines:2});
@@ -769,6 +769,7 @@ B.track=p=>{const L=lay(),n=Math.max(1,Math.min(200,p.count|0)),bw=+p.boxW,bh=+p
   if(cont==='band')withR(nestR(Math.max(S.radius,Math.min(W,Hc)*.22),P,innerR),()=>shp(L,'square',-P,y,W,Hc,{fill:mix(S.accent,.13),stroke:S.accent,layer:'band',single:true,noShadow:true}));
   else frame(L,-P,y,W,Hc,{layer:'band',noShadow:true,skin:mk,weight:mk==='plain'?Math.max(1,S.outer*.6):undefined})}
  for(let r=0;r<rows;r++){const y=rowY(r),rev=p.serpentine&&r%2;
+  /* the start label is part of the track's body with or without a frame round it, so layouts line up the same edge */if(capW&&(!rev||p.startCap==='arrow'))cb(0,y,capW,bh);
   if(p.startCap==='label'&&!rev){const t=tabShape(L,S.tab==='rules'||S.tab==='underline'?'none':S.tab,0,y,capW,bh,{fill:S.accent,stroke:S.accent,layer:'caps'});txt(L,p.startLabel,t.cx,y+bh/2,TS*.75,{color:t.fg,role:'label'})}
   if(p.startCap==='icon'&&!rev)icon(L,p.capIcon,capW/2,y+bh/2,bh*.8,{color:S.accent,layer:'caps'});
   if(p.startCap==='arrow'){const a=capW;L.caps.push(geo('custom',0,y+bh*.15,a,bh*.7,{pts:rev?[[a,0],[0,bh*.35],[a,bh*.7]]:[[0,0],[a,bh*.35],[0,bh*.7]]},`fill="${S.accent}"`));bb(0,y,a,bh)}}
@@ -992,7 +993,7 @@ B.card=p=>{const L=lay(),[w,h]=p.format==='custom'?[+p.w,+p.h]:CARD[p.format],bl
  const fx=in_,fy=in_,fw=w-2*in_,fh=h-2*in_,kr=S.radius;S.radius=Math.max(.6,r-in_*.5);const csk=S.frameSkin==='registration'?'plain':S.frameSkin;frame(L,fx,fy,fw,fh,{layer:'cells',fill:S.paper,skin:csk,card:true});S.radius=kr;
  /* card content starts where the frame skin says its decoration ends (never tighter than 1.6 mm) */const CI=Math.max(1.6,frameInset(csk,fw,fh,{card:true}));
  let y=fy+CI;const tH=+p.titleH;
- if(p.title){const tf=p.titleFill&&S.fill!=='none';shp(L,'square',fx+CI,y,fw-2*CI,tH,{fill:tf?S.accent:undefined,single:true,noShadow:true});txt(L,p.titleText,fx+fw/2+(p.cost?tH*.45:0),y+tH/2,tH*.42,{color:tf?onColor(S.accent):S.ink,role:'title',maxW:fw-6-(p.cost?tH*.9:0)});if(p.cost){shp(L,'circle',fx+CI-1,y-1,tH+2,tH+2,{fill:S.paper,sw:1.3,layer:'caps',single:true});txt(L,p.costText,fx+CI-1+tH/2+1,y+tH/2,tH*.5,{layer:'caps'})}y+=tH+1.6}
+ if(p.title){const tf=p.titleFill&&S.fill!=='none';shp(L,'square',fx+CI,y,fw-2*CI,tH,{fill:tf?S.accent:undefined,single:true,noShadow:true});/* the title has the band from the cost badge to its far end, whatever the frame leaves, and takes two lines rather than run under the badge */const tl=fx+CI+(p.cost?tH+1.8:1.2),tr=fx+fw-CI-1.2;txt(L,p.titleText,(tl+tr)/2,y+tH/2,tH*.42,{color:tf?onColor(S.accent):S.ink,role:'title',maxW:tr-tl,maxH:tH-1});if(p.cost){shp(L,'circle',fx+CI-1,y-1,tH+2,tH+2,{fill:S.paper,sw:1.3,layer:'caps',single:true});txt(L,p.costText,fx+CI-1+tH/2+1,y+tH/2,tH*.5,{layer:'caps'})}y+=tH+1.6}
  const textH=p.textBox?fh*(+p.textRatio):0,artH=fy+fh-CI-textH-(p.textBox?1.6:0)-y;
  const ax=fx+CI,aw=fw-2*CI,am=p.artMode||'placeholder';
  if(am!=='placeholder'&&am!=='none'&&artH>4){const icons=list(p.artIcons).map(asTok).filter(Boolean),iconRow=icons.length?Math.min(aw*.16,artH*.2):0,cy0=y+(artH-iconRow*(icons.length?1.35:0))/2;
@@ -1006,7 +1007,7 @@ B.card=p=>{const L=lay(),[w,h]=p.format==='custom'?[+p.w,+p.h]:CARD[p.format],bl
   if(icons.length){const n=icons.length,g=iconRow*.45,tw=n*iconRow+(n-1)*g,iy=y+artH-iconRow*.75;icons.forEach((nm,i)=>{const cx=ax+aw/2-tw/2+iconRow/2+i*(iconRow+g),bx=iconRow/.6;cell(L,nm,cx-bx/2,iy-bx/2,bx,bx,iconRow*.7);if(i)txt(L,'/',cx-iconRow/2-g/2,iy,iconRow*.4,{color:faint()})})}
   bb(ax,y,aw,artH)}
  else if(p.artBox&&artH>4){L.guides.push(`<rect x="${r2(fx+CI)}" y="${r2(y)}" width="${r2(fw-2*CI)}" height="${r2(artH)}" fill="${mix(S.ink,.05,S.paper)}" stroke="${faint()}" stroke-width=".25" stroke-dasharray="1.2 .9"/>`);bb(fx+CI,y,fw-2*CI,artH)}
- if(p.textBox){const ty=fy+fh-CI-textH;shp(L,'square',fx+CI,ty,fw-2*CI,textH,{single:true,noShadow:true,surface:true});if(p.textBody){const sz=+p.textSize||2.4,lh=sz*1.55,W=fw-2*CI-3.2,lines=wrapLines(p.textBody,W,sz,'body').slice(0,Math.max(1,Math.floor((textH-2)/lh)));lines.forEach((l,i)=>txt(L,l,fx+fw/2,ty+1.4+lh*(i+.5)+(textH-2.8-lines.length*lh)/2,sz,{role:'body',maxW:W}))}if(p.ruled){const n=Math.floor((textH-2)/4);for(let i=1;i<=n;i++)ln(L,fx+CI+1.4,ty+1+i*4,fx+fw-CI-1.4,ty+1+i*4,{sw:.4,stroke:faint(),exact:true})}}
+ if(p.textBox){const ty=fy+fh-CI-textH;shp(L,'square',fx+CI,ty,fw-2*CI,textH,{single:true,noShadow:true,surface:true});if(p.textBody){const q=cardText(p.textBody,+p.textSize||2.4,fw-2*CI-3.2,textH-2.8,p.cornerIcon==='none'?0:5.4);q.lines.forEach((l,i)=>txt(L,l,fx+fw/2,ty+1.4+q.top+q.lh*(i+.5),q.sz,{role:'body',maxW:q.W,over:q.cut&&i===q.lines.length-1}))}if(p.ruled){const n=Math.floor((textH-2)/4);for(let i=1;i<=n;i++)ln(L,fx+CI+1.4,ty+1+i*4,fx+fw-CI-1.4,ty+1+i*4,{sw:.4,stroke:faint(),exact:true})}}
  if(String(p.deck||'').trim()){/* deck code: small printed set mark, bottom-left; cards with the same code share a back */const dc=String(p.deck).trim().slice(0,6),cz=1.7,tw=textW(dc,cz,'label')+1.6,tg=.4+Math.min(1.2,S.radius*.4);L.caps.push(`<rect x="${r2(fx+CI+tg)}" y="${r2(fy+fh-CI-tg-cz*1.9)}" width="${r2(tw)}" height="${r2(cz*1.9)}" rx=".5" fill="${S.paper}" stroke="${faint()}" stroke-width=".15"/>`);txt(L,dc,fx+CI+tg+tw/2,fy+fh-CI-tg-cz*.95,cz,{role:'label',color:mix(S.ink,.6,S.paper)})}
  if(p.cornerIcon!=='none')[[fx+fw-CI-2.6,fy+fh-CI-2.6]].forEach(([cx,cy])=>icon(L,p.cornerIcon,cx,cy,4,{color:S.accent,layer:'caps'}));
  if(p.safe){const sm=+p.safeMargin;L.guides.push(`<rect x="${sm}" y="${sm}" width="${r2(w-2*sm)}" height="${r2(h-2*sm)}" fill="none" stroke="#00a2ff" stroke-width=".2" stroke-dasharray="1 1"/>`)}
@@ -1763,6 +1764,13 @@ B.checklist=p=>{const L=lay(),rows=String(p.items||'').split('\n').map(l=>l.trim
  return L};
 
 /* word-wrap to a width using measured widths */
+/* Rules text in a card's text box, w by h: centred, or from the top, or in a narrower column, whichever first keeps clear of the
+   icon in the lower right corner; then up to 15% smaller. Text that still does not fit ends in an ellipsis and is marked (cut). */
+function cardText(t,size,w,h,icon){const lo=Math.min(size,Math.max(FIT_FLOOR,size*.85));
+ for(const sz of [size,(size+lo)/2,lo])for(const [W,middle] of [[w,1],[w,0],[w-2*Math.max(0,icon-1.6),1]]){const lh=sz*1.55,lines=wrapLines(t,W,sz,'body'),free=h-lines.length*lh,top=middle?free/2:0;
+  if(free<-.01||icon&&lines.some((l,i)=>top+lh*(i+1)>h+1.4-icon+.4&&textW(l,sz,'body')/2>w/2+1.6-icon))continue;return{sz,lh,W,lines,top}}
+ const lh=lo*1.55,all=wrapLines(t,w,lo,'body'),n=Math.max(1,Math.floor(h/lh+.01)),lines=all.slice(0,n),cut=all.length>n;if(cut)lines[n-1]=lines[n-1].replace(/[\s.,;:]*\S*$/,'')+'…';
+ return{sz:lo,lh,W:w,lines,top:Math.max(0,(h-lines.length*lh)/2),cut}}
 function wrapLines(t,w,sz,role){const out=[];String(t||'').split('\n').forEach(par=>{let cur='';par.split(/\s+/).filter(Boolean).forEach(wd=>{const nx=cur?cur+' '+wd:wd;if(cur&&textW(nx,sz,role)>w){out.push(cur);cur=wd}else cur=nx});out.push(cur)});return out}
 /* Tiers: thresholds and what each tier is worth — stairs, chevrons, podium or stacked bars. */
 B.tiers=p=>{const L=lay(),TH=list(p.thresholds),RW_=list(p.rewards),n=Math.max(1,Math.min(12,Math.max(TH.filter(Boolean).length,RW_.filter(Boolean).length))),w=+p.stepW,g=+p.gap,sz=+p.size,ls=sz*.62,h0=+p.minH,h1=Math.max(h0,+p.maxH),st=p.style;

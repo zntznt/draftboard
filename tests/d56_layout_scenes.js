@@ -1,8 +1,8 @@
-/* Automatic layout on eight sheets in every built-in style: nothing may newly overlap, leave its panel or the page, lose a
+/* Automatic layout on nine sheets in every built-in style: nothing may newly overlap, leave its panel or the page, lose a
    deliberate overlap, move while locked, change its settings or print smaller text; and the way home is exact.
    node tests/d56_layout_scenes.js [scene ids, comma separated] */
 const fs = require('fs'), path = require('path'), { open } = require('./support/browser');
-const NEEDED = 300, only = process.argv[2] && process.argv[2].split(',');
+const NEEDED = 338, only = process.argv[2] && process.argv[2].split(',');
 const scenes = fs.readdirSync(path.join(__dirname, 'scenes')).sort().map(f => JSON.parse(fs.readFileSync(path.join(__dirname, 'scenes', f), 'utf8')))
   .filter(s => !only || only.includes(s.id));
 /* the checks must see faults made on purpose, and nothing else: [scene, what is done, the fault it must give] */
@@ -79,7 +79,7 @@ const SELFTEST = [
       const unsaid = bad.filter(r => r.faults.some(f => f.startsWith('off the page')) && !r.full);
       say(!unsaid.length, `${scene.id}: a sheet that runs off the page is reported ${unsaid.map(r => r.name).join(', ')}`);
     }
-    say(only || clean >= NEEDED, `${clean} of ${total} clean (at least ${NEEDED} of 304 needed); slowest layout ${Math.round(slowest)} ms`);
+    say(only || clean >= NEEDED, `${clean} of ${total} clean (at least ${NEEDED} of 342 needed); slowest layout ${Math.round(slowest)} ms`);
     say(!errors.length, `no page errors ${errors.slice(0, 2).join(' | ')}`);
   } finally { await close(); }
   console.log(failed ? `d56 ${failed} FAILED` : 'd56 all passed');

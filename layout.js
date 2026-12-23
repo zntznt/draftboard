@@ -22,6 +22,7 @@ const TOUCH = .5;   // mm of overlap that does not count
 const SHOWS = .3;   // mm off the paper, or out of a panel, before it is worth saying
 const SAME = .11;   // mm between edges that were meant to line up
 const NARROWEST = { fitted: 25, text: 40 }; // mm: a fitted element, and a text block that has to wrap, get no narrower
+const LINES = ['field', 'divider'], SHORTER = .2; // in a row that is too wide, lines lose up to this share before text wraps
 /* what gives way when a sheet is too full, in order: [share of the breathing room kept, share of the foot margin kept] */
 const TRIES = [[1, 1], [1, .5], [.75, .5], [.5, .5], [.5, 0]];
 
@@ -561,9 +562,16 @@ function fitter(doc, rec, leaves) {
   function layRow(node, W, fill, give) {
     const homeGaps = node.cellGaps || node.gaps, needs = rowNeeds(node);
     let widths = needs.map(n => n.pref), gaps = homeGaps.map(tighten), left = W - sum(widths) - sum(gaps);
+    const shorter = widths.map(() => 0);
     if (left < -.01) {
-      /* spare room in the gaps goes before any item gets narrower */
+      /* spare room in the gaps goes before any item gets narrower, and the length of a line before a text wraps */
       let cut = sum(widths) + sum(homeGaps.map(least)) - W;
+      if (cut > .01 && node.table === undefined) node.items.forEach((item, k) => {
+        if (typeof item !== 'string' || !canStretch(item) || !LINES.includes(live(item).el.type)) return;
+        shorter[k] = Math.max(0, Math.min(cut, widths[k] - Math.max(NARROWEST.fitted, widths[k] * (1 - SHORTER))));
+        widths[k] -= shorter[k];
+        cut -= shorter[k];
+      });
       for (let i = 0; i < 4 && cut > .01; i++) {
         const can = needs.map((n, k) => widths[k] - n.min), total = sum(can);
         if (total <= 0) break;
@@ -586,7 +594,7 @@ function fitter(doc, rec, leaves) {
     const over = sum(widths) + sum(gaps) - W;
     if (over > .1) noteWide(over, give);
 
-    const layItem = (item, k, H) => lay(item, widths[k], { H, fill: typeof item === 'string' ? null : 'core' });
+    const layItem = (item, k, H) => lay(item, widths[k], { H, fill: typeof item === 'string' && !shorter[k] ? null : 'core' });
     const first = node.items.map((item, k) => layItem(item, k, node.align[k].fill && item.kind === 'column' ? .01 : 0));
     const tall = Math.max(...first.map((r, k) => frameFor(r, node.align[k], 'y'))) + node.slack;
     let x = 0;

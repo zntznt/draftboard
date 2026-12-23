@@ -340,7 +340,7 @@ label>input[type=checkbox]{flex:none}
 .cmd input{flex:none}
 .ci{height:auto;min-height:36px;padding:4px 10px}.ci small{flex:none}
 /* fields outside .ctl look like the rest */
-.shr>input:not([type=number]),#sh-new,.libbar input{height:30px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);padding:0 8px;font-size:13px}
+.shr>input:not([type=number]),.shr>select,#sh-new,.libbar input{height:30px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);padding:0 8px;font-size:13px}
 #lib-lic{margin-left:0}#lib-lic a{color:inherit}
 @media(max-width:1180px){#stylepane .f{grid-template-columns:minmax(0,76px) minmax(0,1fr)}#stylepane .ctl input:not([type=checkbox]){padding:0 6px;font-size:12px}}
 @media(max-width:600px){.dock .sep:has(+.coords){display:none}}

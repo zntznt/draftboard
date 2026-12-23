@@ -207,6 +207,45 @@ for (const [name, [edit]] of Object.entries(edits)) test(`${name} in Zellige, th
   const again = await box(name);
   is(near(again.x, now.x) && near(again.y, now.y), 'Zellige is not as it was left');
 }));
+test('a title beside a write-in line stays on one line, and the line gives the length', async () => {
+  const wide = () => run(() => Object.fromEntries(__forge.doc().els.slice(0, 2).map(e => [e.type, __forge.aabb(e)])));
+  await run(() => {
+    const el = (id, type, name, x, y, p) => ({ id, type, name, x, y, rot: 0, op: 1, p: { ...RW.T[type].def, ...p }, style: {}, hidden: false, locked: false });
+    __ed.createProject({ name: 'Crawl', styleName: 'Clean Euro', style: {}, board: 'A5' });
+    __forge.doc().els = [el('e1', 'text', 'Title', 7, 7, { text: 'Dungeon crawl', font: 'title', size: 5, frame: 'none', width: 0 }),
+      el('e2', 'field', 'Name line', 80.9, 7, { labels: 'Name', size: 2.4, width: 60, lineGap: 7 }), el('e3', 'track', 'Track', 7, 24, { count: 10 })];
+    __forge.draw();
+  });
+  await settle();
+  const home = await wide();
+  for (const name of ['Zellige', 'Tocapu Grid', 'Wycinanki']) {
+    await style(name);
+    const now = await wide();
+    is(now.text.h < 1.5 * home.text.h, `${name}: the title wraps, ${home.text.h} to ${now.text.h} mm high`);
+    is(now.field.w >= .79 * home.field.w, `${name}: the line is only ${now.field.w} mm long`);
+    is(now.field.x + now.field.w <= 148, `${name}: the line runs off the page`);
+  }
+  await style('Clean Euro');
+  is(near((await wide()).field.w, home.field.w), 'the line is not as long as it was');
+});
+test('a group inside a group opens in the inspector, and an override reaches the pieces in it', async () => {
+  await select('Health', 'Gold');
+  await run(() => { __forge.group(); const g = __forge.doc().els.find(e => e.type === 'group' && e.children.some(c => c.name === 'Health')); g.name = 'Pair'; __forge.select([g.id, __forge.doc().els.find(e => e.name === 'Round dial').id]); __forge.group(); });
+  const names = await run(() => [...document.querySelectorAll('#inspector [data-act=gchild] option')].slice(1).map(o => o.textContent));
+  is(names.length === 3 && names.includes('Pair \u203a Health'), `the group lists ${names.join(', ')}`);
+  for (let i = 0; i < names.length; i++) {
+    await page.selectOption('#inspector [data-act=gchild]', String(i));
+    is(await run(() => document.querySelectorAll('#inspector [data-src=gp]').length) > 3, `${names[i]} shows no settings`);
+  }
+  await page.selectOption('#inspector [data-act=gchild]', String(names.indexOf('Pair \u203a Health')));
+  await field('#inspector [data-src=gp][data-k=count]', 7);
+  is(await run(() => { const w = L => L.reduce((r, e) => r || (e.name === 'Health' ? e.p.count : e.children && w(e.children)), 0); return w(__forge.doc().els); }) === 7, 'a change to a piece in the inner group is lost');
+  /* the command list's "Style selection" sets the same overrides as the inspector, on every piece of the selection */
+  await run(() => { document.querySelector('#b-cmd').click(); const i = document.querySelector('#cmd-in'); i.value = 'Style selection: Blueprint'; i.dispatchEvent(new Event('input')); document.querySelector('#cmd-list .ci').click(); });
+  const plain = await run(() => { const g = __forge.doc().els.find(e => e.name === 'Group' && e.children.some(c => c.name === 'Pair')), w = L => L.flatMap(e => e.children ? w(e.children) : [e]); return w(g.children).filter(e => !Object.keys(e.style || {}).length).map(e => e.name); });
+  is(!plain.length, `the override misses ${plain.join(', ')}`);
+  is(!errors.length, errors.join(' | '));
+});
 test('drag, undo, change style, go home', async () => {
   await mark('home');
   await style('Zellige');

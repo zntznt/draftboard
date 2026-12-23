@@ -12,11 +12,12 @@ What it covers, among other things:
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks
 - `d33_track.js`: track geometry on hex and route tiles
 - `d55_layout.js`: the automatic layout in the real editor: every way to change style, and edits made in between
-- `d56_layout_scenes.js`: eight sheets (`scenes/`) in every style, with at least 300 of 304 free of new faults
+- `d56_layout_scenes.js`: nine sheets (`scenes/`) in every style, with at least 338 of 342 free of new faults
 - `d57_style_rules.js`: what every built-in style owes the app: light paper, clear writing cells, readable labels
 - `d58_corner_room.js`: pieces keep clear of rounded corners and frames, in every style
 - `d59_visual_room.js`: a column's side marks stand outside its frame in every style, and no inspector or insert label is cut
 - `d60_style_gallery.js`: the sheet in every style: cards match the sheet a pick gives, the project is not touched, one undo goes back
+- `d61_long_text.js`: long text in every piece and style: no word is lost without a warning, and card text keeps clear of the badge and icon
 
 ## Running
 
@@ -27,6 +28,6 @@ bash tests/setup.sh
 bash tests/run_all.sh
 ```
 
-`d55` to `d60` run from any checkout. `d55`, `d56`, `d59` and `d60` drive the editor through Playwright for node: set `PLAYWRIGHT` to the module's path if `require('playwright')` does not find it, and `CHROMIUM` to a browser if Playwright's own is not installed.
+`d55` to `d61` run from any checkout. `d55`, `d56`, `d59` and `d60` drive the editor through Playwright for node: set `PLAYWRIGHT` to the module's path if `require('playwright')` does not find it, and `CHROMIUM` to a browser if Playwright's own is not installed.
 
 Making the other scripts path-independent is an open task.

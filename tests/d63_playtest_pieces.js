@@ -94,12 +94,12 @@ const { open } = require('./support/browser.js');
     r = await print();
     ok(r.pages.map(p => p.pieces.length).sort().join() === '2,3', `two cards and three counters print as ${r.pages.map(p => p.pieces.length).join(' and ')} pieces`);
 
-    /* groups, a turned deck and a deck without data are left to the tiles */
+    /* a turned deck prints by the card too; a group without a deck and a deck without data are left to the tiles */
     const group = await page.evaluate(() => ({ children: [__ed.mk('track', { count: 5 }, { name: 'In a group', x: 0, y: 0 })] }));
     await project(13, 297, 420, {}, [['track', { count: 6 }, 10, 400]]);
     await page.evaluate(({ children }) => { const d = __forge.doc(), deck = d.els[0]; d.els.push({ id: 'gg', type: 'group', name: 'Group', x: 20, y: 385, rot: 0, op: 1, hidden: false, locked: false, children }, { ...JSON.parse(JSON.stringify(deck)), id: 'tt', rot: 90, x: 250, y: 100 }, __ed.mk('merge', { source: '' }, { name: 'Empty', x: 200, y: 390 })); __forge.draw(); }, group);
     r = await print();
-    ok(r.tiles > 0 && r.pages.filter(p => p.pieces.some(c => near(c.w, 63) && near(c.h, 88))).length === 2, 'a sheet with a group, a turned deck and an empty one does not print');
+    ok(r.tiles > 0 && r.pages.filter(p => p.pieces.some(c => near(c.w, 63) && near(c.h, 88))).length === 3, 'a sheet with a group, a turned deck and an empty one does not print');
 
     /* the same without a sheet, and a big sheet with no cards is tiled as it was */
     await project(13, 210, 297, {}, [], false);

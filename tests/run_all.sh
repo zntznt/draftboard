@@ -53,3 +53,4 @@ timeout 300 node /home/claude/rw-forge-tests/d62_measures.js | tail -8
 timeout 300 node /home/claude/rw-forge-tests/d63_playtest_pieces.js | tail -8
 timeout 300 node /home/claude/rw-forge-tests/d64_first_sheet.js | tail -8
 timeout 300 node /home/claude/rw-forge-tests/d65_card_deck.js | tail -8
+timeout 300 node /home/claude/rw-forge-tests/d66_second_round.js | tail -8

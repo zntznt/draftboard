@@ -5,6 +5,7 @@
    - Anything larger than the page is tiled with a 10 mm overlap, alignment crosses and a cut line on each tile. Cards and
      counters on such a sheet are not cut by the tiles: they print whole, side by side, with their backs mirrored on the next page.
      So do decks and counter sheets that lie beside the pages, as a deck is often larger than any page.
+   - After the first print, only the cards and counters that changed since a version, and which old ones to take out.
    - A footer on every page: a 50 mm scale bar to check the print came out at Actual size, and (optionally) the draft stamp:
      version, date (ISO, never the browser's locale), project and, when comparing styles, a blind letter.
    - Compare: the same pages in 2-4 styles under shuffled letters A-D, a feedback page, and a separate key file for the designer
@@ -12,7 +13,7 @@
    - Duplex test pages and a low-ink variant (white paper, no textures, light tints) whose saving is measured, not claimed.
    The editor hands in what this needs (window.DBPlaytest(api)); nothing here reaches into the editor otherwise. */
 window.DBPlaytest=function(api){
-const {sceneSVG,allSheets,toPDF,visRaster,saveSoon,slug,r2,RW,KEY,loadJS,EX,aabb,built}=api,D=api.doc;
+const {sceneSVG,allSheets,toPDF,visRaster,saveSoon,slug,r2,RW,KEY,loadJS,EX,aabb,built,loosen}=api,D=api.doc;
 /* a full footer (two lines) needs 11 mm of free paper inside the margin; the one-line footer needs 5 mm */
 const PT_FOOT1=5;
 const PT_PAPER={letter:{w:215.9,h:279.4,name:'US Letter'},a4:{w:210,h:297,name:'A4'}},PT_M=6.35,PT_FOOT=11,PT_OV=10;
@@ -25,20 +26,44 @@ const ptSave=()=>{try{localStorage.setItem(KEY+'-pt',JSON.stringify(PT))}catch(e
 const ptDate=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`};
 const ptEsc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
+/* the elements to print. A deck inside a group is taken out of it, as decks print by the card; with kinds, so is any of those */
+const CUTS=['merge','card','counter','counters'],ptHas=(e,kinds)=>kinds.includes(e.type)||(e.children||[]).some(c=>ptHas(c,kinds));
+const ptEls=(L=D().els,kinds=['merge','counters'])=>L.filter(e=>!e.hidden).flatMap(e=>e.type==='group'&&ptHas(e,kinds)?ptEls(loosen(e),kinds):[e]);
+/* the pieces of an element, when a print can lift them out: null when it has none, or they are larger than the paper */
+function ptCuts(e){const b=built(e).b,list=b.cuts||(['card','counter'].includes(e.type)&&b.core?[{type:e.type,...b.core,side:'front',key:RW.drawn(b.body),name:e.p.titleText||e.name}]:null);return list&&list.every(p=>!ptLayout(p.w,p.h,PT_PAPER[PT.paper],'fit').tile)?list:null}
+
+/* ---- only what changed ----
+   Each print notes what every card and counter looked like, whatever its place on the sheet, so sorting the list changes nothing. The next print can then hold only the new ones, and name the old ones to take out. */
+/* every physical piece: {id: its element, at: its front and back among the element's pieces, k: what it looks like, name} */
+function ptCards(){const SH=allSheets(),all=ptEls(undefined,CUTS),beside=new Set(ptBeside(all).map(e=>e.id)),out=[];
+ all.forEach(e=>{if(!CUTS.includes(e.type))return;const a=aabb(e);if(SH.length&&!beside.has(e.id)&&!SH.some(q=>a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y))return;const list=ptCuts(e);if(!list)return;
+  const st={...D().theme,...e.style},look=e.type==='counters'?JSON.stringify(Object.keys(st).sort().filter(k=>st[k]!==RW.STYLE_DEF[k]).map(k=>[k,st[k]])):'',side=s=>list.map((p,i)=>[p,i]).filter(([p])=>(p.side==='back')===s),F=side(false),B=side(true);
+  for(let i=0;i<Math.max(F.length,B.length);i++){const P=[F[i],B[i]].filter(Boolean);out.push({id:e.id,at:P.map(p=>p[1]),name:String(P[0][0].name||e.name),k:RW.hash([look,...P.map(([p])=>`${p.w}x${p.h}${p.key}`)].join('|'))})}});return out}
+const ptPrinted=()=>(D().playtest&&D().playtest.decks)||[];
+/* against a printed version: the pieces to print, by element, and the names of those to take out, with how many */
+function ptDiff(v,cards=ptCards()){const was=ptPrinted().find(d=>d.v===v);if(!was)return null;const left=new Map(was.cards.map(([k,name,n])=>[k,{name,n}])),keep=new Map();let n=0;
+ cards.forEach(c=>{const o=left.get(c.k);if(o&&o.n>0){o.n--;return}n++;if(!keep.has(c.id))keep.set(c.id,new Set());c.at.forEach(i=>keep.get(c.id).add(i))});
+ const out=new Map();left.forEach(o=>{if(o.n>0)out.set(o.name,(out.get(o.name)||0)+o.n)});return{keep,n,out:[...out],gone:[...out.values()].reduce((a,b)=>a+b,0)}}
+const ptTakeOut=d=>d.gone?`Take out of the old deck: ${d.out.slice(0,20).map(([name,n])=>name+(n>1?` (${n})`:'')).join(', ')}${d.out.length>20?` and ${d.out.length-20} more`:''}.`:'Nothing to take out of the old deck.';
+/* the version to compare with, for this project only; and, while a print is made, the pieces it holds */
+let since={doc:null,v:0},only=null;
+const ptSince=()=>since.doc===D()&&!PT.compare.length&&ptPrinted().some(d=>d.v===since.v)?since.v:0;
+
 /* what gets printed: each sheet, or the artboard, or everything on the canvas */
-function ptUnits(){const SH=allSheets(),list=D().els.filter(e=>!e.hidden);
+function ptUnits(){const SH=allSheets(),list=ptEls();
+ if(only)return ptPool(ptEls(undefined,CUTS).filter(e=>only.keep.has(e.id)).flatMap(e=>(ptPieces(e,only.keep.get(e.id))||[]).map(s=>({name:e.name,...s}))));
  /* the drawn content of a sheet, relative to it, so a page-sized sheet can keep its stamp clear of the design */
  const inside=q=>{const L=list.map(aabb).filter(a=>a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y);if(!L.length)return null;const x0=Math.min(...L.map(a=>a.x)),y0=Math.min(...L.map(a=>a.y)),x1=Math.max(...L.map(a=>a.x+a.w)),y1=Math.max(...L.map(a=>a.y+a.h));return{x:x0-q.x,y:y0-q.y,w:x1-x0,h:y1-y0}};
  const whole=(q,L)=>({name:q.name,content:inside(q),...sceneSVG(L,{sheet:q,guides:EX.guides,pdf:true,paper:true})});
  const tiled=(w,h)=>ptLayout(w,h,PT_PAPER[PT.paper],PT.copies).tile;
  /* cards and counters come off a sheet that is tiled, and off any sheet they hang over (a deck with its backs is twice as wide);
     each prints once, with the first sheet it lies on */
- const CUTS=['merge','card','counter','counters'],CAPTION=['text','banner','divider','cutmarks'],caption=e=>CAPTION.includes(e.type)&&String((e.p||{}).text||'').length<=80,split=(here,off,name,left)=>{const decks=here.filter(e=>CUTS.includes(e.type)&&off(e)).map(e=>[e,ptPieces(e)]).filter(d=>d[1]);if(!decks.length)return null;
+ const CAPTION=['text','banner','divider','cutmarks'],caption=e=>CAPTION.includes(e.type)&&String((e.p||{}).text||'').length<=80,split=(here,off,name,left)=>{const decks=here.filter(e=>CUTS.includes(e.type)&&off(e)).map(e=>[e,ptPieces(e)]).filter(d=>d[1]);if(!decks.length)return null;
   /* what is left prints as before, unless it is only a caption or cutting marks for the pieces that are gone */
   const rest=here.filter(e=>!decks.some(d=>d[0]===e));return[...decks.flatMap(d=>d[1].map(set=>({name,...set}))),...(rest.some(e=>!caption(e))?[left(rest)]:[])]};
  if(SH.length){const on=(e,q)=>{const a=aabb(e);return a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y};
   const over=(e,q)=>{const a=aabb(e),m=Math.max(0,...(built(e).b.cuts||[]).map(p=>p.bleed))+6;return a.x<q.x-m||a.y<q.y-m||a.x+a.w>q.x+q.w+m||a.y+a.h>q.y+q.h+m};
-  const off=list.filter(e=>CUTS.includes(e.type)&&SH.some(q=>on(e,q)&&(tiled(q.w,q.h)||over(e,q)))),sets=new Map([...off,...ptBeside()].map(e=>[e,ptPieces(e)]).filter(d=>d[1])),left=list.filter(e=>!sets.has(e)),shown=new Set();
+  const off=list.filter(e=>CUTS.includes(e.type)&&SH.some(q=>on(e,q)&&(tiled(q.w,q.h)||over(e,q)))),sets=new Map([...off,...ptBeside(list)].map(e=>[e,ptPieces(e)]).filter(d=>d[1])),left=list.filter(e=>!sets.has(e)),shown=new Set();
   /* the sheet a deck mostly lies on: only there can a line of text be its caption */
   const home=e=>{const a=aabb(e),share=q=>Math.max(0,Math.min(a.x+a.w,q.x+q.w)-Math.max(a.x,q.x))*Math.max(0,Math.min(a.y+a.h,q.y+q.h)-Math.max(a.y,q.y));return SH.reduce((p,q)=>share(q)>share(p)?q:p)};
   const out=SH.flatMap(q=>{const mine=[...sets.keys()].filter(e=>on(e,q)),rest=left.filter(e=>on(e,q)),units=mine.filter(e=>!shown.has(e)).flatMap(e=>{shown.add(e);return sets.get(e).map(s=>({name:q.name,...s}))});
@@ -48,24 +73,24 @@ function ptUnits(){const SH=allSheets(),list=D().els.filter(e=>!e.hidden);
  const all=L=>({name:D().name,content:null,...sceneSVG(L,{margin:0,guides:EX.guides,pdf:true,paper:true})}),one=all(list);
  return ptPool(tiled(one.W,one.H)&&split(list,()=>true,D().name,all)||[one])}
 /* decks and counter sheets on no page. A single loose card is more likely a draft, so it stays out, as everything else does. */
-function ptBeside(){const SH=allSheets();return SH.length?D().els.filter(e=>{if(e.hidden||!['merge','counters'].includes(e.type)||!built(e).b.cuts)return false;const a=aabb(e);return!SH.some(q=>a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y)}):[]}
+function ptBeside(list=ptEls()){const SH=allSheets();return SH.length?list.filter(e=>{if(!['merge','counters'].includes(e.type)||!built(e).b.cuts)return false;const a=aabb(e);return!SH.some(q=>a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y)}):[]}
 /* pieces of one size share their pages, from whichever sheet or deck they come; those with backs stay apart from those without */
 function ptPool(units){const out=[],sets=new Map();units.forEach(u=>{if(!u.pieces)return out.push(u);const both=u.pieces.length&&u.backs.length,k=[u.type,u.W.toFixed(1),u.H.toFixed(1),both?'both':u.pieces.length?'front':'back'].join(),had=sets.get(k);
  if(!had){const n={...u,pieces:[...u.pieces],backs:[...u.backs]};sets.set(k,n);return out.push(n)}had.pieces.push(...u.pieces);had.backs.push(...u.backs);if(u.beside)had.beside=[...(had.beside||[]),...u.beside];if(!had.name.split(', ').includes(u.name))had.name+=', '+u.name});return out}
-/* the cards or counters of an element, each as a drawing of its own: [{pieces: [{svg, x, y}], backs, W, H}], one for each size, or
-   null when it has none, is turned, or its pieces are larger than the paper */
-function ptPieces(e){if(e.rot)return null;const b=built(e).b,list=b.cuts||(['card','counter'].includes(e.type)&&b.core?[{type:e.type,...b.core,side:'front'}]:null);if(!list)return null;
+/* the cards or counters of an element, upright, each as a drawing of its own: [{pieces: [{svg, x, y}], backs, W, H}], one for each
+   size, or null when a print cannot lift them out. keep: the numbers of the pieces wanted; all of them without it */
+function ptPieces(e,keep){const list=ptCuts(e);if(!list)return null;if(e.rot)e={...e,rot:0};const b=built(e).b;
  const doc=new DOMParser().parseFromString(sceneSVG([e],{margin:0,guides:EX.guides,pdf:true}).svg,'image/svg+xml'),ser=new XMLSerializer(),root=doc.documentElement,all=[...root.querySelectorAll('[data-piece]')],sets=new Map();
  /* in the drawing: each piece's own groups, and of the shared definitions only those it uses */
  const defs=new Map([...root.querySelectorAll('defs > [id]')].map(d=>[d.id,d])),used=(s,into)=>{for(const m of s.matchAll(/(?:url\(#|href="#)([^)"]+)/g)){const d=defs.get(m[1]);if(d&&!into.has(m[1])){const t=ser.serializeToString(d);into.set(m[1],t);used(t,into)}}return into};
  const at=[];for(let n=root.querySelector('#artwork'),g=n;g;g=g.firstElementChild){at.push(g.getAttribute('transform')||'');if(g.firstElementChild&&/-[a-z]+$/.test(g.firstElementChild.id||''))break}
  const whole=b.cuts?null:ser.serializeToString(root);
- list.forEach((p,i)=>{const body=whole?'':all.filter(g=>g.dataset?g.dataset.piece===String(i):g.getAttribute('data-piece')===String(i)).map(g=>ser.serializeToString(g)).join('');
+ list.forEach((p,i)=>{if(keep&&!keep.has(i))return;const body=whole?'':all.filter(g=>g.dataset?g.dataset.piece===String(i):g.getAttribute('data-piece')===String(i)).map(g=>ser.serializeToString(g)).join('');
   const svg=whole||`<svg><defs>${[...used(body,new Map()).values()].join('')}</defs>${at.map(t=>`<g${t?` transform="${t}"`:''}>`).join('')}${body}${'</g>'.repeat(at.length)}</svg>`;
   const k=p.w.toFixed(1)+'x'+p.h.toFixed(1);if(!sets.has(k))sets.set(k,{W:p.w,H:p.h,type:p.type,pieces:[],backs:[]});sets.get(k)[p.side==='back'?'backs':'pieces'].push({svg,x:p.x-b.x,y:p.y-b.y})});
- const out=[...sets.values()];return out.every(s=>!ptLayout(s.W,s.H,PT_PAPER[PT.paper],'fit').tile)?out:null}
+ return[...sets.values()]}
 /* pieces that lie on no sheet: they are not in the print, so the dialog says so */
-function ptLeftOut(){const SH=allSheets();if(!SH.length)return'';const prints=new Set(ptBeside().filter(ptPieces)),L=D().els.filter(e=>{if(e.hidden||prints.has(e))return false;const a=aabb(e);return!SH.some(q=>a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y)});if(!L.length)return'';
+function ptLeftOut(){const SH=allSheets();if(!SH.length||only)return'';const prints=new Set(ptBeside().filter(ptCuts).map(e=>e.id)),L=ptEls().filter(e=>{if(prints.has(e.id))return false;const a=aabb(e);return!SH.some(q=>a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y)});if(!L.length)return'';
  const names=L.slice(0,3).map(e=>ptEsc(e.name)).join(', ')+(L.length>3?` and ${L.length-3} more`:'');return`<p class="hint" id="pt-out" style="margin:0 0 8px"><b>Not printed:</b> ${names} ${L.length>1?'lie':'lies'} beside the page.</p>`}
 const ptWhat=()=>{const n=allSheets().length;return n>1?`${n} sheets`:n?'the artboard':'everything on the canvas'};
 function ptPlan(){const paper=PT_PAPER[PT.paper],U=ptUnits();let pg=0,tl=0,pgs=0,cut=[];U.forEach(u=>{if(u.pieces){const n=u.pieces.length||u.backs.length,G=ptGrid(u);cut.push(`${n} ${u.type}${n>1?'s':''}, ${G.n} to a page${u.backs.length&&u.pieces.length?', backs on the next page':''}${u.beside?` (with ${u.beside.map(ptEsc).join(', ')} from beside the page; hide it to leave it out)`:''}`);return}const L=ptLayout(u.W,u.H,paper,PT.copies);if(L.page)pgs++;else if(L.tile)tl+=L.pages;else pg++});
@@ -209,11 +234,11 @@ async function ptWithTheme(theme,low,fn){const st=low?PT_LOW(theme):theme,copy=o
 async function ptCoverage(p){const im=await visRaster(p.svg,p.W,p.H,2);if(!im)return null;let t=0;const D=im.data;for(let i=0;i<D.length;i+=4){const a=D[i+3]/255;t+=a*(1-(.2126*D[i]+.7152*D[i+1]+.0722*D[i+2])/255)}return t/(D.length/4)}
 
 /* build the whole print: returns {main:[pages], key:[pages]|null, info} */
-async function buildPlaytest(){const paper=PT_PAPER[PT.paper]||PT_PAPER.letter,v=((D().playtest&&D().playtest.v)||0)+1,date=ptDate();
+async function buildPlaytest(){const sv=ptSince();mine=sv?ptDiff(sv):null;only=mine;if(only&&!only.n)throw new Error(`no card or counter to print has changed since v${sv}`);const paper=PT_PAPER[PT.paper]||PT_PAPER.letter,v=((D().playtest&&D().playtest.v)||0)+1,date=ptDate();
  const names=[null,...PT.compare.filter(n=>RW.STYLES.some(s=>s.name===n))].slice(0,4),cmp=names.length>1;
  const order=names.map((n,i)=>i);if(cmp)for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
  const sets=[],key=[],full=[];for(let li=0;li<names.length;li++){const n=names[order[li]],letter=cmp?PT_LETTERS[li]:null,theme=n?{...RW.STYLE_DEF,...RW.STYLES.find(s=>s.name===n).style}:D().theme;
-  const units=await ptWithTheme(theme,PT.lowInk,async()=>{if(api.layout.tooFull(D()).length)full.push(n||curStyleName());return ptUnits()});sets.push(...ptPagesFor(units,paper,letter));if(PT.testPage)sets.push(ptStyleTest(paper,PT.lowInk?PT_LOW(theme):theme,{letter,name:n||curStyleName()}));if(cmp)key.push([letter,n||curStyleName()])}
+  const units=await ptWithTheme(theme,PT.lowInk,async()=>{if(api.layout.tooFull(D()).length)full.push(n||curStyleName());only=mine;return ptUnits()});sets.push(...ptPagesFor(units,paper,letter));if(PT.testPage)sets.push(ptStyleTest(paper,PT.lowInk?PT_LOW(theme):theme,{letter,name:n||curStyleName()}));if(cmp)key.push([letter,n||curStyleName()])}
  /* a page with backs behind it starts on a fresh sheet of paper */
  let pages=[];sets.forEach(p=>{if(p.front&&pages.length%2)pages.push({pw:p.pw,ph:p.ph,body:'',blank:true});pages.push(p)});if(cmp)pages=pages.concat([ptFeedback(paper,key.map(k=>k[0]),{v,date})]);
  if(PT.duplex){if(pages.length%2)pages=pages.concat([{pw:paper.w,ph:paper.h,body:'',blank:true}]);pages=pages.concat(ptDuplex(paper))}
@@ -221,26 +246,30 @@ async function buildPlaytest(){const paper=PT_PAPER[PT.paper]||PT_PAPER.letter,v
  let keyPages=null;if(cmp){const pw=paper.w,ph=paper.h;let s=`<text x="${PT_M+6}" y="${PT_M+14}" font-size="5" ${PT_FONT} font-weight="700" fill="${PT_INK}">Key for playtest draft v${v} (${date})</text><text x="${PT_M+6}" y="${PT_M+22}" font-size="2.9" ${PT_FONT} fill="${PT_INK}">For the designer. Keep this away from testers until they have answered.</text>`;
   key.forEach(([L,n],i)=>{s+=`<text x="${PT_M+6}" y="${PT_M+36+i*10}" font-size="4" ${PT_FONT} fill="${PT_INK}"><tspan font-weight="700">Version ${L}</tspan>  ${ptEsc(n)}${PT.lowInk?' (low ink)':''}</text>`});
   keyPages=[ptPage(pw,ph,s+ptFooter(pw,ph,{stamp:PT.stamp,v,date,project:D().name,page:1,pages:1}))]}
- return{main,key:keyPages,v,date,map:key,full,paper,sheets:sets.length,copies:sets[0]&&sets[0].copies,tiles:sets.filter(p=>p.tile).length,nofoot:sets.filter(p=>p.foot==='none').length}}
+ return{main,key:keyPages,only:mine,v,date,map:key,full,paper,sheets:sets.length,copies:sets[0]&&sets[0].copies,tiles:sets.filter(p=>p.tile).length,nofoot:sets.filter(p=>p.foot==='none').length}}
 const curStyleName=()=>(D().styleName||'Project style')+(D().styleEdited?' (edited)':'');
 
-async function exportPlaytest(){const r=await buildPlaytest(),base=(EX.name||slug(D().name))+`-playtest-v${r.v}`;let file,data,note='';
- if(PT.lowInk){const full=await ptWithTheme(D().theme,false,async()=>ptPagesFor(ptUnits(),r.paper,null)),c0=full[0]&&await ptCoverage(ptPage(full[0].pw,full[0].ph,full[0].body)),c1=await ptCoverage(r.main[0]);
+async function exportPlaytest(){const at=D(),from=ptSince(),cards=new Map();ptCards().forEach(c=>{const o=cards.get(c.k);if(o)o[2]++;else cards.set(c.k,[c.k,c.name,1])});const r=await buildPlaytest(),had=r.only,base=(EX.name||slug(D().name))+`-playtest-v${r.v}`;let file,data,note='';
+ if(PT.lowInk){const full=await ptWithTheme(D().theme,false,async()=>{only=had;return ptPagesFor(ptUnits(),r.paper,null)}),c0=full[0]&&await ptCoverage(ptPage(full[0].pw,full[0].ph,full[0].body)),c1=await ptCoverage(r.main[0]);
   if(c0&&c1!=null)note=` Low ink: about ${Math.max(0,Math.round(100*(1-c1/c0)))}% less ink on page 1 (measured).`}
  const pdf=await toPDF(r.main);
  if(r.key){await loadJS('vendor/jszip.min.js');const z=new window.JSZip();z.file(base+'.pdf',pdf);z.file(base+'-key.pdf',await toPDF(r.key));data=await z.generateAsync({type:'blob'});file=base+'.zip'}else{data=pdf;file=base+'.pdf'}
- D().playtest={v:r.v,log:[...((D().playtest&&D().playtest.log)||[]),{v:r.v,date:r.date,paper:PT.paper,lowInk:PT.lowInk,versions:r.map.length?Object.fromEntries(r.map):null}].slice(-50)};saveSoon();
- return{file,data,note:`${r.main.length} page${r.main.length>1?'s':''} on ${r.paper.name}${r.tiles?`, ${r.tiles} tile${r.tiles>1?'s':''}`:''}${r.copies>1?`, ${r.copies} copies a page`:''}.${r.nofoot?` ${r.nofoot} page${r.nofoot>1?'s fill':' fills'} the paper, so ${r.nofoot>1?'they have':'it has'} no stamp or scale bar.`:''}${r.full.length?` A sheet is too full in ${r.full.join(' and ')}: look for overlaps.`:''}${note}${r.key?' The key is a separate file.':''}`,r}}
+ /* the last three prints, and the one being compared with */
+ const kept=[...ptPrinted(),...(cards.size?[{v:r.v,date:r.date,cards:[...cards.values()]}]:[])].filter((d,i,L)=>i>=L.length-3||d.v===from);
+ if(D()===at)D().playtest={v:r.v,decks:kept,log:[...((D().playtest&&D().playtest.log)||[]),{v:r.v,date:r.date,paper:PT.paper,lowInk:PT.lowInk,versions:r.map.length?Object.fromEntries(r.map):null}].slice(-50)};saveSoon();
+ return{file,data,note:`${r.main.length} page${r.main.length>1?'s':''} on ${r.paper.name}${r.tiles?`, ${r.tiles} tile${r.tiles>1?'s':''}`:''}${r.copies>1?`, ${r.copies} copies a page`:''}.${r.nofoot?` ${r.nofoot} page${r.nofoot>1?'s fill':' fills'} the paper, so ${r.nofoot>1?'they have':'it has'} no stamp or scale bar.`:''}${r.full.length?` A sheet is too full in ${r.full.join(' and ')}: look for overlaps.`:''}${note}${r.key?' The key is a separate file.':''}${had?' '+ptTakeOut(had):''}`,r}}
 
-function playtestOptions(){const styles=RW.STYLES.map(s=>s.name).filter(n=>n!==D().styleName),v=((D().playtest&&D().playtest.v)||0)+1;
+function playtestOptions(){const sv=ptSince(),cards=ptPrinted().length&&!PT.compare.length?ptCards():[],diffs=cards.length?[...ptPrinted()].reverse().map(d=>[d,ptDiff(d.v,cards)]):[];only=sv?ptDiff(sv,cards):null;
+ const styles=RW.STYLES.map(s=>s.name).filter(n=>n!==D().styleName),v=((D().playtest&&D().playtest.v)||0)+1;
  const chk=(id,on,t,s)=>`<label style="display:flex;gap:6px;align-items:flex-start"><input type="checkbox" id="${id}"${on?' checked':''}><span><b>${t}</b><br><small style="color:var(--mut)">${s}</small></span></label>`;
  return`<div class="row2" style="grid-template-columns:1fr 1fr;align-items:end"><div><div class="lbl">Paper</div><div class="ctl"><select id="pt-paper"><option value="letter"${PT.paper==='letter'?' selected':''}>US Letter (8.5 \u00d7 11 in)</option><option value="a4"${PT.paper==='a4'?' selected':''}>A4 (210 \u00d7 297 mm)</option></select></div></div>
  <div><div class="lbl">Copies per page</div><div class="ctl"><select id="pt-copies"><option value="fit"${PT.copies==='fit'?' selected':''}>As many as fit</option><option value="one"${PT.copies==='one'?' selected':''}>One</option></select></div></div></div>
- <p class="hint" style="margin:6px 0 8px">Prints ${ptWhat()} at 100% on ${PT_PAPER[PT.paper].name}: ${ptPlan()}. Pieces sit inside 1/4 in margins. Larger sheets are tiled with a 10 mm overlap, and cards or counters on them print whole. Every page gets a 50 mm scale bar to check it printed at Actual size.</p>${ptLeftOut()}
+ ${diffs.length?`<div class="lbl" style="margin-top:8px">What to print</div><div class="ctl"><select id="pt-since"><option value="0">Everything</option>${diffs.map(([d,x])=>`<option value="${d.v}"${d.v===sv?' selected':''}${x.n||d.v===sv?'':' disabled'}>Only what changed since v${d.v}: ${x.n} to print, ${x.gone} to take out</option>`).join('')}</select></div>${only?`<p class="hint" id="pt-takeout" style="margin:6px 0 0">${ptEsc(ptTakeOut(only))}</p>`:''}`:''}
+ <p class="hint" style="margin:6px 0 8px">Prints ${only?`the cards and counters that changed since v${sv}`:ptWhat()} at 100% on ${PT_PAPER[PT.paper].name}: ${ptPlan()}. Pieces sit inside 1/4 in margins. Larger sheets are tiled with a 10 mm overlap, and cards or counters on them print whole. Every page gets a 50 mm scale bar to check it printed at Actual size.</p>${ptLeftOut()}
  <div class="acts" style="flex-direction:column;align-items:stretch;gap:8px">${chk('pt-stamp',PT.stamp,`Draft stamp (this will be v${v})`,'Version, date and project in the footer, with a notes line')}${chk('pt-low',PT.lowInk,'Low ink','White paper, no textures, light fills; text colours are re-picked for each ground')}${chk('pt-duplex',PT.duplex,'Duplex test pages','Two pages to check how well backs line up on your printer')}${chk('pt-test',PT.testPage,'Print test page','Type at 1.6 to 3.2 mm, line weights, pencil on each fill and the palette, to mark up on your own printer and paper')}</div>
  <div class="lbl" style="margin-top:10px">Compare styles (up to 3 more)</div><div class="ctl"><select id="pt-compare" multiple size="5" style="height:auto">${styles.map(n=>`<option${PT.compare.includes(n)?' selected':''}>${ptEsc(n)}</option>`).join('')}</select></div>
  <p class="hint" style="margin:6px 0 0">${PT.compare.length?`${PT.compare.length+1} versions under shuffled letters A\u2013${PT_LETTERS[PT.compare.length]}, a feedback page, and a separate key file saying which letter is which style.`:'Pick styles to print the same pages in each, under blind letters, with a feedback page.'}</p>`}
-function playtestChange(t){if(t.id==='pt-paper')PT.paper=t.value;else if(t.id==='pt-copies')PT.copies=t.value;else if(t.id==='pt-stamp')PT.stamp=t.checked;else if(t.id==='pt-low')PT.lowInk=t.checked;else if(t.id==='pt-duplex')PT.duplex=t.checked;else if(t.id==='pt-test')PT.testPage=t.checked;
+function playtestChange(t){if(t.id==='pt-since')since={doc:D(),v:+t.value};else if(t.id==='pt-paper')PT.paper=t.value;else if(t.id==='pt-copies')PT.copies=t.value;else if(t.id==='pt-stamp')PT.stamp=t.checked;else if(t.id==='pt-low')PT.lowInk=t.checked;else if(t.id==='pt-duplex')PT.duplex=t.checked;else if(t.id==='pt-test')PT.testPage=t.checked;
  else if(t.id==='pt-compare'){PT.compare=[...t.selectedOptions].map(o=>o.value).slice(0,3)}else return false;ptSave();return true}
 return{withTheme:ptWithTheme,playtestOptions,playtestChange,exportPlaytest,buildPlaytest,ptStyleTest,ptLayout,PT_PAPER,PT_LOW,settings:()=>PT,set:o=>{Object.assign(PT,o)},ptCoverage,ptPage}
 

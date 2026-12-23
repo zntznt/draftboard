@@ -240,9 +240,9 @@ function drawRulers(){[['#rh',true],['#rv',false]].forEach(([id,hz])=>{const c=$
 
 /* ---------------- history & persistence ---------------- */
 const H={past:[],future:[],key:null,t:0};
-const state=()=>JSON.stringify({icons:doc.icons||{},els:doc.els,theme:doc.theme,board:doc.board,sheets:doc.sheets||[],swatches:doc.swatches,styleName:doc.styleName,styleEdited:doc.styleEdited,name:doc.name,sizes:doc.sizes||[],presets:doc.presets||{},impose:doc.impose||{},styleBase:doc.styleBase||null,styleProv:doc.styleProv||{},templates:doc.templates||[],layout:doc.layout||null});
+const state=()=>JSON.stringify({icons:doc.icons||{},els:doc.els,theme:doc.theme,board:doc.board,sheets:doc.sheets||[],swatches:doc.swatches,styleName:doc.styleName,styleEdited:doc.styleEdited,name:doc.name,sizes:doc.sizes||[],presets:doc.presets||{},impose:doc.impose||{},styleBase:doc.styleBase||null,styleProv:doc.styleProv||{},templates:doc.templates||[],layout:doc.layout||null,data:doc.data||[]});
 function before(key){const now=Date.now();if(key&&key===H.key&&now-H.t<1000){H.t=now;return}H.past.push(state());if(H.past.length>150)H.past.shift();H.future=[];H.key=key;H.t=now;undoUI()}
-function restore(s){Object.assign(doc,JSON.parse(s));sel=new Set([...sel].filter(id=>byId(id)));H.key=null;draw();renderLayers();renderInspector();renderInsert();renderStyle();projUI()}
+function restore(s){Object.assign(doc,JSON.parse(s));sel=new Set([...sel].filter(id=>byId(id)));H.key=null;draw();renderLayers();renderInspector();renderInsert();renderStyle();renderData();projUI()}
 function undo(){if(!H.past.length)return;H.future.push(state());restore(H.past.pop());undoUI();toast('Undone')}
 function redo(){if(!H.future.length)return;H.past.push(state());restore(H.future.pop());undoUI();toast('Redone')}
 function undoUI(){$('#b-undo').disabled=!H.past.length;$('#b-redo').disabled=!H.future.length}
@@ -414,10 +414,11 @@ function wrapPanel(){const S=selEls().filter(e=>e.type!=='backdrop');if(!S.lengt
  const idx=Math.min(...S.map(e=>doc.els.indexOf(e)));doc.els.splice(idx,0,pan);const all=[pan,...S],uu=union(all);
  const g={id:nid(),type:'group',name:'Panel group',x:r2(uu.x),y:r2(uu.y),rot:0,op:1,hidden:false,locked:false,children:all.map(e=>({...e,x:r2(e.x-uu.x),y:r2(e.y-uu.y)}))};
  const ids=new Set(all.map(e=>e.id));const at=doc.els.indexOf(pan);doc.els=doc.els.filter(e=>!ids.has(e.id));doc.els.splice(Math.min(at,doc.els.length),0,g);gChild={g:g.id,i:0};draw();select([g.id]);toast('Wrapped in a panel — its title is in the inspector')}
+/* a group's children as elements of the page, each where it lies */
+function loosen(g){const {w,h}=size(g),cx=g.x+w/2,cy=g.y+h/2,a=(g.rot||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+ return g.children.map(ch=>{const cs=size(ch),px=g.x+ch.x+cs.w/2,py=g.y+ch.y+cs.h/2,dx=px-cx,dy=py-cy,nx=cx+dx*c-dy*s,ny=cy+dx*s+dy*c;return{...ch,x:r2(nx-cs.w/2),y:r2(ny-cs.h/2),rot:((ch.rot||0)+(g.rot||0))%360,op:(ch.op??1)*(g.op??1)}})}
 function ungroup(){const G=selEls().filter(e=>e.type==='group');if(!G.length)return;before();const out=[];
- G.forEach(g=>{const {w,h}=size(g),cx=g.x+w/2,cy=g.y+h/2,a=(g.rot||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),i=doc.els.indexOf(g);
-  const kids=g.children.map(ch=>{const cs=size(ch),px=g.x+ch.x+cs.w/2,py=g.y+ch.y+cs.h/2,dx=px-cx,dy=py-cy,nx=cx+dx*c-dy*s,ny=cy+dx*s+dy*c;return{...ch,x:r2(nx-cs.w/2),y:r2(ny-cs.h/2),rot:((ch.rot||0)+(g.rot||0))%360,op:(ch.op??1)*(g.op??1)}});
-  doc.els.splice(i,1,...kids);kids.forEach(k=>out.push(k.id))});draw();select(out);toast('Ungrouped')}
+ G.forEach(g=>{const i=doc.els.indexOf(g),kids=loosen(g);doc.els.splice(i,1,...kids);kids.forEach(k=>out.push(k.id))});draw();select(out);toast('Ungrouped')}
 function nudge(dx,dy){if(!sel.size)return;before('nudge');selEls().forEach(e=>{if(!e.locked){e.x=r2(e.x+dx);e.y=r2(e.y+dy)}});draw();updArr()}
 function align(m){const S=selEls().filter(e=>!e.locked);if(!S.length)return;before();const u=S.length>1?unionBy(S,abox):(doc.board.w?{x:0,y:0,w:doc.board.w,h:doc.board.h}:null);if(!u)return;
  if(m==='dh'||m==='dv'){if(S.length<3)return toast('Distribute needs three or more');const hz=m==='dh',A=S.map(e=>({e,a:abox(e)})).sort((p,q)=>hz?p.a.x-q.a.x:p.a.y-q.a.y),tot=A.reduce((s,o)=>s+(hz?o.a.w:o.a.h),0),gap=((hz?u.w:u.h)-tot)/(A.length-1);let pos=hz?u.x:u.y;A.forEach(o=>{const d=pos-(hz?o.a.x:o.a.y);if(hz)o.e.x=r2(o.e.x+d);else o.e.y=r2(o.e.y+d);pos+=(hz?o.a.w:o.a.h)+gap})}
@@ -459,8 +460,8 @@ view.addEventListener('drop',e=>{const t=e.dataTransfer.getData('text/x-rw-type'
 /* ---------------- keyboard ---------------- */
 const typing=e=>/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&e.target.type!=='checkbox';
 addEventListener('keydown',e=>{const mod=e.metaKey||e.ctrlKey,k=e.key.toLowerCase();
- if(mod&&k==='k'){e.preventDefault();openCmd();return}
- if(e.key==='Escape'){if($$('.modal').some(m=>!m.hidden)){closeModals();return}if(!$('#pop').hidden){closePop();return}if(typing(e)){e.target.blur();return}select([]);return}
+ if(mod&&k==='k'){e.preventDefault();if(!gridKeep())openCmd();return}
+ if(e.key==='Escape'){if($$('.modal').some(m=>!m.hidden)){if(gridKeep())return;closeModals();return}if(!$('#pop').hidden){closePop();return}if(typing(e)){e.target.blur();return}select([]);return}
  if(typing(e)||$$('.modal').some(m=>!m.hidden))return;
  if(mod&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return}if(mod&&k==='y'){e.preventDefault();redo();return}
  if(mod&&k==='d'){e.preventDefault();dup();return}if(mod&&k==='c'){copySel();return}if(mod&&k==='x'){copySel();del();return}if(mod&&k==='v'){paste();return}
@@ -656,7 +657,7 @@ $('#cmd-in').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDef
 $('#cmd-list').addEventListener('click',e=>{const r=e.target.closest('[data-ci]');if(r){const c=cmdItems[+r.dataset.ci];closeModals();c&&c.run()}});
 $('#b-cmd').addEventListener('click',openCmd);
 function closeModals(){$$('.modal').forEach(m=>m.hidden=true);$('#gal-body').innerHTML='';delArm=null}
-$$('.modal').forEach(m=>m.addEventListener('pointerdown',e=>{if(e.target===m)closeModals()}));
+$$('.modal').forEach(m=>m.addEventListener('pointerdown',e=>{if(e.target===m&&!gridKeep())closeModals()}));
 function openKeys(){closeModals();const K=[['Command palette',MOD+'K'],['Select / Hand tool','V / H'],['Pan','Space + drag · scroll'],['Zoom','Ctrl + scroll · + / −'],['Zoom to fit / 100% / selection','⇧1 / ⇧0 / ⇧2'],['Multi-select','Shift + click · drag a box'],['Duplicate by dragging','Alt + drag'],['Nudge 1 mm / 10 mm / 0.1 mm','Arrows · ⇧ · Alt'],['Duplicate',MOD+'D'],['Copy / Cut / Paste',MOD+'C / X / V'],['Group / Ungroup',MOD+'G / ⇧'+MOD+'G'],['Forward / Backward','] / ['],['Front / Back','⇧] / ⇧['],['Undo / Redo',MOD+'Z / ⇧'+MOD+'Z'],['Delete','⌫'],['Export',MOD+'E'],['Save project',MOD+'S']];
  $('#keys-body').innerHTML=`<div class="bd"><h2>Keyboard shortcuts</h2><p class="sub">Double-click a layer to rename it, or a group on the canvas to ungroup it.</p><div class="kgrid">${K.map(([a,b])=>`<span>${a}</span><kbd>${esc(b)}</kbd>`).join('')}</div></div><div class="ft"><button class="btn" data-close>Close</button></div>`;$('#m-keys').hidden=false}
 document.addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeModals()});
@@ -741,7 +742,7 @@ function renderExport(){const n=sel.size,all=doc.els.filter(e=>!e.hidden).length
  <p class="hint" style="margin:6px 0 0">Die lines are named as cutting software expects: Die line (through cut), Crease, Perforation, Kiss Cut. Board printers usually want art only plus a separate file with the lines over the art; laser-cut punchouts at The Game Crafter want nicks drawn in, offset printers add their own.</p>
  <p class="hint" style="margin:10px 0 0">PDF and PNG embed the game's fonts (every built-in style font is bundled; uploaded .ttf fonts too). SVG keeps live text in your chosen font, for Illustrator and InDesign to set. Element names become layer ids.</p></div>`}
  <div class="ft"><span class="msg" id="ex-msg" style="margin-right:auto;color:var(--mut);font-size:12.5px;align-self:center"></span><button class="btn" id="ex-copy">Copy SVG</button><button class="btn pri" id="ex-go"${DL?'':' disabled'}>${ico('dl','').replace('class=""','style="width:16px;height:16px;vertical-align:-3px;margin-right:4px"')}Download</button></div>`}
-$('#m-export').addEventListener('change',e=>{const t=e.target;if(playtestChange(t)){if(t.id==='pt-compare'||t.id==='pt-paper')renderExport();return}if(t.name)EX[t.name]=t.value;if(t.id==='ex-dpi')EX.dpi=+t.value;if(t.id==='ex-guides')EX.guides=t.checked;if(t.id==='ex-labels')EX.labels=t.checked;if(t.id==='ex-paper')EX.paper=t.checked;if(t.id==='ex-die')EX.die=t.value;if(t.id==='ex-nicks')EX.nicks=t.checked;if(t.id==='ex-margin')EX.margin=+t.value||0;if(t.id==='ex-name')EX.name=t.value.trim();try{localStorage.setItem(KEY+'-ex',JSON.stringify(EX))}catch(err){}if(t.name)renderExport()});
+$('#m-export').addEventListener('change',e=>{const t=e.target;if(playtestChange(t)){if(['pt-compare','pt-paper','pt-since'].includes(t.id))renderExport();return}if(t.name)EX[t.name]=t.value;if(t.id==='ex-dpi')EX.dpi=+t.value;if(t.id==='ex-guides')EX.guides=t.checked;if(t.id==='ex-labels')EX.labels=t.checked;if(t.id==='ex-paper')EX.paper=t.checked;if(t.id==='ex-die')EX.die=t.value;if(t.id==='ex-nicks')EX.nicks=t.checked;if(t.id==='ex-margin')EX.margin=+t.value||0;if(t.id==='ex-name')EX.name=t.value.trim();try{localStorage.setItem(KEY+'-ex',JSON.stringify(EX))}catch(err){}if(t.name)renderExport()});
 const exList=()=>{const vis=doc.els.filter(e=>!e.hidden);return EX.scope==='sel'||(EX.scope==='each'&&sel.size)?vis.filter(e=>sel.has(e.id)):vis};
 const baseName=()=>EX.name||(EX.scope==='sheets'?slug(doc.name)+'-sheets':EX.scope==='board'?'artboard':EX.scope==='sel'&&sel.size===1?slug(selEls()[0].name):EX.scope==='sel'?'selection':slug(doc.name));
 function single(){const L=exList();return EX.fmt==='sym'?symbolSheet(L,{guides:EX.guides,labels:EX.labels}):sceneSVG(L,{board:EX.scope==='board',margin:EX.margin,guides:EX.guides,paper:EX.paper,pdf:EX.fmt==='pdf'})}
@@ -1031,7 +1032,7 @@ function tg(w){if(w==='snap'){snapOn=!snapOn;$('#t-snap').setAttribute('aria-pre
 $('#t-snap').addEventListener('click',()=>tg('snap'));$('#t-grid').addEventListener('click',()=>tg('grid'));
 $('#z-in').addEventListener('click',()=>zoomAt(1.25));$('#z-out').addEventListener('click',()=>zoomAt(.8));$('#z-fit').addEventListener('click',()=>fit());$('#z-pct').addEventListener('click',()=>zoomAt(3.7795/V.z));
 $('#b-undo').addEventListener('click',undo);$('#b-redo').addEventListener('click',redo);
-function refreshAll(){cache.clear();specCache.clear();thumbKey='';draw();renderLayers();renderInspector();renderInsert();renderStyle();undoUI();projUI()}
+function refreshAll(){cache.clear();syncData.k=null;specCache.clear();thumbKey='';draw();renderLayers();renderInspector();renderInsert();renderStyle();undoUI();projUI()}
 new ResizeObserver(()=>{drawRulers()}).observe(view);
 // ── Account sync: the preset library and "my styles" follow the signed-in person between browsers.
 // localStorage stays the working copy (everything reads it synchronously); each item is also one document under
@@ -1087,12 +1088,55 @@ function syncNote(){if(!SYNC)return'';const t={local:'Saved in this browser only
 /* Data sources live in the project (doc.data: name, columns, rows). Images live in the browser's library (IndexedDB),
    are matched by file name, and travel inside a saved project file. */
 function syncData(){const m={};(doc.data||(doc.data=[])).forEach(d=>m[d.id]={name:d.name,cols:d.cols,rows:d.rows});const k=JSON.stringify(m).length+':'+(doc.data||[]).map(d=>d.id+d.v).join();if(syncData.k!==k){syncData.k=k;RW.setData(m)}}
+function cellsOf(text,del){const rows=[],whole=/"(?:[^"]|"")*"(?=\t|\r?\n|$)/y;let row=[],f='',q=false;for(let i=0;i<text.length;i++){const ch=text[i];if(del==='\t'&&!q&&ch==='"'&&f===''){whole.lastIndex=i;if(!whole.test(text)){f=ch;continue}}if(q){if(ch==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}else if(ch==='"'&&f==='')q=true;else if(ch===del){row.push(f);f=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=ch}
+ if(f!==''||row.length){row.push(f);rows.push(row)}return rows}
 function parseCSV(text){text=String(text).replace(/^﻿/,'');const first=text.split(/\r?\n/)[0]||'',cnt=c=>first.split(c).length-1,del=cnt('\t')>cnt(',')&&cnt('\t')>=cnt(';')?'\t':cnt(';')>cnt(',')?';':',';
- const rows=[];let row=[],f='',q=false;for(let i=0;i<text.length;i++){const ch=text[i];if(q){if(ch==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}else if(ch==='"'&&f==='')q=true;else if(ch===del){row.push(f);f=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=ch}
- if(f!==''||row.length){row.push(f);rows.push(row)}const R=rows.filter(r=>r.some(c=>String(c).trim()!==''));if(!R.length)throw new Error('no rows found');const cols=R[0].map((c,i)=>String(c).trim()||'col'+(i+1));return{cols,rows:R.slice(1).map(r=>cols.map((_,i)=>r[i]??''))}}
+ const R=cellsOf(text,del).filter(r=>r.some(c=>String(c).trim()!==''));if(!R.length)throw new Error('no rows found');const cols=R[0].map((c,i)=>String(c).trim()||'col'+(i+1));return{cols,rows:R.slice(1).map(r=>cols.map((_,i)=>r[i]??''))}}
 const csvOut=d=>[d.cols,...d.rows].map(r=>r.map(c=>/[",\n\r]/.test(String(c))?'"'+String(c).replace(/"/g,'""')+'"':String(c)).join(',')).join('\n');
-function addSource(name,parsed,src,quiet){before();const d={id:'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:String(name||'Data').slice(0,60),cols:parsed.cols,rows:parsed.rows,src:src||{kind:'local'},v:1};(doc.data||(doc.data=[])).push(d);saveSoon();if(!quiet){draw();renderData();toast(`Added “${d.name}”: ${d.rows.length} rows, ${d.cols.length} columns`)}else renderData();return d}
-async function fetchSource(d){if(!d.src||!d.src.url)return;try{const r=await fetch(d.src.url,{mode:'cors'});if(!r.ok)throw new Error('HTTP '+r.status);const p=parseCSV(await r.text());before();d.cols=p.cols;d.rows=p.rows;d.v=(d.v||0)+1;d.src.fetched=new Date().toISOString();saveSoon();draw();renderData();toast(`Refreshed “${d.name}”: ${d.rows.length} rows`)}catch(err){toast(`Could not fetch that address (${err.message||'blocked'}). The site may not allow it, or this page's network rules block it: download the CSV and import the file instead.`)}}
+/* ---- new contents for a table in use ----
+   A card list changes after every playtest. The new list goes into the same table, so decks made from it stay as they are.
+   Links follow a column to its new name; the names are known when the table was edited here, else they are found by content. */
+const colName=c=>String(c??'').trim().toLowerCase().replace(/^@/,''),hasCol=(t,c)=>t.cols.some(x=>colName(x)===colName(c));
+/* the column that tells rows apart: the one with the titles, else the first with a text of its own in nearly every row, else the most varied */
+function keyAt(t){const vals=t.cols.map((_,i)=>t.rows.map(r=>String(r[i]??'').trim()).filter(Boolean)),kinds=vals.map(v=>new Set(v).size),n=t.rows.length,words=i=>vals[i].filter(v=>!isFinite(+v)).length>=n*.8;
+ const title=t.cols.findIndex((c,i)=>COLS.titleText[1].includes(colKey(c))&&vals[i].length>=n/2),text=t.cols.findIndex((_,i)=>words(i)&&kinds[i]>=n*.8);return title>=0?title:text>=0?text:Math.max(0,kinds.indexOf(Math.max(...kinds)))}
+/* the rows of both tables, paired: [old or null, new or null]. Rows that did not change first, then those with the same title.
+   names: {old column name: new header}, when known */
+function pairRows(a,b,names={}){const find=c=>b.cols.findIndex(x=>colName(x)===colName(names[colName(c)]||c)),ia=keyAt(a),at=a.cols.length?find(a.cols[ia]):-1,ib=at<0?keyAt(b):at,cols=a.cols.map((c,i)=>[i,find(c)]).filter(p=>p[1]>=0),cell=(r,i)=>String(r[i]??'').trim();
+ const got=a.rows.map(()=>null),used=new Set(),match=(ka,kb)=>{const m=new Map();b.rows.forEach((r,i)=>{const k=used.has(i)?'':kb(r);if(k)m.set(k,[...(m.get(k)||[]),i])});a.rows.forEach((r,i)=>{const l=got[i]===null&&m.get(ka(r));if(l&&l.length){got[i]=l.shift();used.add(got[i])}})};
+ match(r=>JSON.stringify([cell(r,ia),...cols.map(p=>cell(r,p[0]))]),r=>JSON.stringify([cell(r,ib),...cols.map(p=>cell(r,p[1]))]));match(r=>cell(r,ia).toLowerCase(),r=>cell(r,ib).toLowerCase());
+ return[...a.rows.map((r,i)=>[r,got[i]===null?null:b.rows[got[i]]]),...b.rows.filter((_,i)=>!used.has(i)).map(r=>[null,r])]}
+const sameCols=(a,b)=>{const n=a.cols.filter(c=>hasCol(b,c)).length;return n*2>=a.cols.length&&n*2>=b.cols.length};
+/* a later version of the same list, not another list with the same headers: at least half of its rows are still there. Two lists can
+   both be numbered 1, 2, 3, so a row known by a number must have half of its other cells in common as well */
+function sameTable(a,b){if(!a.rows.length||!sameCols(a,b))return false;const ia=keyAt(a),cols=a.cols.map((c,i)=>[i,b.cols.findIndex(x=>colName(x)===colName(c))]).filter(p=>p[1]>=0&&p[0]!==ia),cell=(r,i)=>String(r[i]??'').trim();
+ const kept=pairRows(a,b).filter(([x,y])=>{if(!x||!y||!cell(x,ia))return false;if(!isFinite(+cell(x,ia)))return true;const full=cols.filter(p=>cell(x,p[0])||cell(y,p[1]));return full.length>0&&full.filter(p=>cell(x,p[0])===cell(y,p[1])).length*2>=full.length});return kept.length*2>=a.rows.length}
+/* a column that is gone and a new one that holds the same: at least two values, and most of them. The value a column mostly holds
+   (one copy, no cost) proves nothing, unless it is a text */
+function newNames(a,b){const gone=a.cols.filter(c=>!hasCol(b,c)),fresh=b.cols.filter(c=>!hasCol(a,c)),P=pairRows(a,b).filter(p=>p[0]&&p[1]),m={},cell=(r,i)=>String(r[i]??'').trim();
+ gone.forEach(c=>{const i=a.cols.indexOf(c),all=P.filter(p=>cell(p[0],i)),count=new Map();all.forEach(p=>count.set(cell(p[0],i),(count.get(cell(p[0],i))||0)+1));const usual=[...count].sort((x,y)=>y[1]-x[1])[0],was=all.filter(p=>cell(p[0],i).length>12||count.size===all.length||cell(p[0],i)!==usual[0]);let best=null,most=1;
+  fresh.forEach(f=>{const j=b.cols.indexOf(f),n=was.filter(p=>cell(p[0],i)===cell(p[1],j)).length;if(n>most&&n>=was.length*.6&&!Object.values(m).includes(f)){most=n;best=f}});if(best)m[colName(c)]=best});return m}
+/* returns what to tell the designer. names: {old column name: new header} */
+function setTable(d,t,names){const old={cols:d.cols,rows:d.rows},m=names||newNames(old,t),to=c=>m[colName(c)]||c,links=p=>[...Object.values(p.bind||{}),p.qtyCol,p.nameCol,...(p.layout==='map'?[p.hexCol,p.colCol,p.rowCol]:[])],moved=new Map(),lost=new Set();
+ d.cols=t.cols;d.rows=t.rows;d.v=(d.v||0)+1;
+ const gone=c=>c&&hasCol(old,c)&&!hasCol(d,c),visit=(o,used)=>{if(!o||typeof o!=='object')return;if(o.p&&o.p.source===d.id)follow(o,used);Object.values(o).forEach(x=>visit(x,used))};
+ function follow(e,used){const p=e.p,was=links(p);
+  p.bind=Object.fromEntries(Object.entries(p.bind||{}).map(([k,c])=>[k,to(c)]));['qtyCol','nameCol','hexCol','colCol','rowCol'].forEach(k=>{if(p[k])p[k]=to(p[k])});
+  if(p.tableCols)p.tableCols=String(p.tableCols).split(',').map(c=>to(c.trim())).join(',');
+  if(p.tp)p.tp=Object.fromEntries(Object.entries(p.tp).map(([k,v])=>[k,typeof v==='string'?v.replace(/\{([^{}]+)\}/g,(s,c)=>m[colName(c)]?`{${m[colName(c)]}}`:s):v]));
+  if(links(p).some(gone))linkDeck(e);if(!used)return;
+  links(p).forEach((c,i)=>{if(gone(c))lost.add(c);else if(was[i]&&hasCol(old,was[i])&&colName(c)!==colName(was[i]))moved.set(was[i],c)});
+  [...(p.layout==='table'?String(p.tableCols||'').split(','):[]),...Object.values(p.tp||{}).flatMap(v=>typeof v==='string'?[...v.matchAll(/\{([^{}]+)\}/g)].map(x=>x[1]):[])].forEach(c=>{if(gone(c))lost.add(c.trim())})}
+ visit(doc.els,true);visit([doc.templates,doc.presets&&doc.presets.merge],false);
+ const P=pairRows(old,d,m),val=(r,c,x)=>{const i=x.cols.findIndex(q=>colName(q)===colName(c));return i<0?'':String(r[i]??'').trim()},n=f=>P.filter(f).length;
+ const diff=n(([a,b])=>a&&b&&(old.cols.some(c=>val(a,c,old)!==val(b,to(c),d))||d.cols.some(c=>!hasCol(old,c)&&!Object.values(m).includes(c)&&val(b,c,d)))),add=n(p=>!p[0]),cut=n(p=>!p[1]),rows=k=>`${k} row${k===1?'':'s'}`;
+ const what=[diff&&`${rows(diff)} changed`,add&&`${add} new`,cut&&`${cut} gone`].filter(Boolean).join(', ')||'no rows changed';
+ saveSoon();draw();renderData();renderInspector();
+ return`${old.rows.length?what:rows(d.rows.length)}.${[...moved].map(([a,b])=>` “${a}” is now “${b}”.`).join('')}${lost.size?` There is no column ${[...lost].map(c=>`“${c}”`).join(' or ')} any more, but a deck still uses it: link another column, or change its text.`:''}`}
+function updateTable(d,t,file){before();const say=setTable(d,t);if(file)d.src={...(d.src||{}),kind:'file',file};else if((d.src||{}).kind==='sample')d.src={kind:'local'};toast(`Updated “${d.name}”: ${say} Undo brings the old rows back.`,8000)}
+const freeName=n=>{const has=x=>(doc.data||[]).some(d=>d.name===x);n=String(n||'Data').slice(0,56);if(!has(n))return n;let i=2;while(has(`${n} ${i}`))i++;return`${n} ${i}`};
+function addSource(name,parsed,src,quiet){before();const like=[...(doc.data||[])].reverse().find(x=>(x.src||{}).kind!=='sample'&&sameCols(x,parsed)),d={id:'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:freeName(name),cols:parsed.cols,rows:parsed.rows,src:src||{kind:'local'},v:1};(doc.data||(doc.data=[])).push(d);saveSoon();if(!quiet){draw();renderData();toast(`Added “${d.name}”: ${d.rows.length} rows, ${d.cols.length} columns${like?`. To replace “${like.name}” with it instead, use Update on that table`:''}`,like?6000:undefined)}else renderData();return d}
+async function fetchSource(d){if(!d.src||!d.src.url)return;const at=doc;try{const r=await fetch(d.src.url,{mode:'cors'});if(!r.ok)throw new Error('HTTP '+r.status);const p=parseCSV(await r.text()),id=d.id;d=doc===at&&doc.data.find(x=>x.id===id);if(!d||!d.src||!d.src.url)return;before();d.src.fetched=new Date().toISOString();toast(`Refreshed “${d.name}”: ${setTable(d,p)}`,6000)}catch(err){toast(`Could not fetch that address (${err.message||'blocked'}). The site may not allow it, or this page's network rules block it: download the CSV and import the file instead.`)}}
 /* image library */
 const IMGS={};let imgReady=false;
 function blobToDataURL(b){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>rej(fr.error);fr.readAsDataURL(b)})}
@@ -1119,9 +1163,9 @@ function duotone(href,q){return new Promise((res,rej)=>{const im=new Image();im.
 /* the Data pane */
 function renderData(){const P=$('#datapane');if(!P)return;const D=doc.data||[];const imgs=Object.values(IMGS).sort((a,b)=>a.name.localeCompare(b.name));
  P.innerHTML=`<div class="dsec"><h3>Data sources</h3><p class="hint">Tables of rows for a <b>Data merge</b>: one counter, card or hex per row. Column headers are field names; a header starting with <b>@</b> holds images or icons (file names, icon names, <code>game:castle</code>, or https addresses). Text fields can use <code>{Column}</code>.</p>
-  ${D.length?D.map(d=>`<div class="drow"><div><b>${esc(d.name)}</b><small>${d.rows.length} rows · ${d.cols.length} columns${d.src&&d.src.url?' · linked':''}</small></div><div class="dacts"><button class="btn sm" data-dact="edit" data-did="${d.id}">Edit</button>${d.src&&d.src.url?`<button class="btn sm" data-dact="refetch" data-did="${d.id}">Refresh</button>`:''}<button class="btn sm" data-dact="csv" data-did="${d.id}">CSV</button><button class="ib" data-dact="del" data-did="${d.id}" title="Delete source" aria-label="Delete ${esc(d.name)}">${ico('trash')}</button></div></div>`).join(''):'<p class="hint">No data yet.</p>'}
+  ${D.length?D.map(d=>`<div class="drow"><div><b>${esc(d.name)}</b><small>${d.rows.length} rows · ${d.cols.length} columns${d.src&&d.src.url?' · linked':''}</small></div><div class="dacts"><button class="btn sm" data-dact="edit" data-did="${d.id}">Edit</button>${d.src&&d.src.url?`<button class="btn sm" data-dact="refetch" data-did="${d.id}">Refresh</button>`:`<button class="btn sm" data-dact="update" data-did="${d.id}" title="Put a new version of this list in its place">Update</button>`}<button class="btn sm" data-dact="csv" data-did="${d.id}">CSV</button><button class="ib" data-dact="del" data-did="${d.id}" title="Delete source" aria-label="Delete ${esc(d.name)}">${ico('trash')}</button></div></div>`).join(''):'<p class="hint">No data yet.</p>'}
   <div class="acts"><button class="btn sm" data-dact="import">Import CSV…</button><button class="btn sm" data-dact="paste">Paste</button><button class="btn sm" data-dact="url">From URL…</button><button class="btn sm" data-dact="blank">Blank table</button><button class="btn sm" data-dact="sample">Sample data</button></div>
-  <div class="dpaste" hidden><textarea id="d-paste" placeholder="Paste CSV or tab-separated rows (from a spreadsheet), header row first"></textarea><input id="d-pname" placeholder="Name" value="Pasted data"><button class="btn sm" data-dact="pasteadd">Add</button></div>
+  <div class="dpaste" hidden><textarea id="d-paste" placeholder="Paste CSV or tab-separated rows (from a spreadsheet), header row first"></textarea>${D.length?`<div class="ctl"><select id="d-into" aria-label="Where these rows go"><option value="">Add as a new table</option>${D.map(d=>`<option value="${d.id}">Update “${esc(d.name)}”</option>`).join('')}</select></div>`:''}<input id="d-pname" placeholder="Name" aria-label="Name of the new table" value="Pasted data"><div class="acts"><button class="btn sm" data-dact="pasteadd">Add</button><button class="btn sm" data-dact="pastefile" hidden>From a file…</button></div></div>
   <div class="durl" hidden><input id="d-url" placeholder="https://… (a CSV address, e.g. a published Google Sheet: File → Share → Publish to web → CSV)"><button class="btn sm" data-dact="urladd">Fetch</button></div></div>
  <div class="dsec"><h3>Image library</h3><p class="hint">Saved in this browser and inside saved project files. Rows match images by file name; any folder path in the data is ignored.</p>
   <div class="acts"><button class="btn sm" data-dact="imgadd">Add images…</button></div>
@@ -1154,9 +1198,17 @@ Forced march,1,One unit moves twice this turn.,star,2
 Supply drop,3,Remove one Out of Supply marker.,coin,2
 Rally,1,Flip a reduced unit to full strength.,crown,1`);
  addSource('Order of battle',oob,{kind:'sample'},true);addSource('Map hexes',map,{kind:'sample'},true);addSource('Cards',cards,{kind:'sample'},true);if(!quiet)toast('Added sample data: Order of battle, Map hexes, Cards')}
+/* where new rows go: into the table they are a new version of, unless the designer says otherwise */
+let fileInto=null;
+const olderTable=t=>[...(doc.data||[])].reverse().find(d=>(d.src||{}).kind!=='sample'&&!(d.src||{}).url&&sameTable(d,t));
+function pasteInto(id){const s=$('#d-into');if(!s)return;s.value=id;$('#d-pname').hidden=!!id;$('#datapane [data-dact=pasteadd]').textContent=id?'Update':'Add';$('#datapane [data-dact=pastefile]').hidden=!id}
+document.addEventListener('input',e=>{if(e.target.id!=='d-paste'||!$('#d-into')||$('#d-into').dataset.by)return;let hit=null;try{hit=olderTable(parseCSV(e.target.value))}catch(err){}pasteInto(hit?hit.id:'')});
+document.addEventListener('change',e=>{if(e.target.id==='d-into'){e.target.dataset.by='1';pasteInto(e.target.value)}});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-dact]');if(!b||!b.closest('#datapane,#m-grid'))return;const a=b.dataset.dact,d=(doc.data||[]).find(x=>x.id===b.dataset.did);
- if(a==='import')$('#f-data').click();else if(a==='paste'){const q=$('#datapane .dpaste');q.hidden=!q.hidden;if(!q.hidden)$('#d-paste').focus()}else if(a==='url'){const q=$('#datapane .durl');q.hidden=!q.hidden;if(!q.hidden)$('#d-url').focus()}
- else if(a==='pasteadd'){try{addSource($('#d-pname').value||'Pasted data',parseCSV($('#d-paste').value))}catch(err){toast('Could not read that: '+err.message)}}
+ if(a==='import'){fileInto=null;$('#f-data').click()}else if(a==='pastefile'){fileInto=$('#d-into').value;$('#f-data').click()}
+ else if(a==='update'&&d){$('#datapane .dpaste').hidden=false;pasteInto(d.id);$('#d-into').dataset.by='1';$('#d-paste').focus();$('#d-paste').scrollIntoView({block:'nearest'})}
+ else if(a==='paste'){const q=$('#datapane .dpaste');q.hidden=!q.hidden;if(!q.hidden)$('#d-paste').focus()}else if(a==='url'){const q=$('#datapane .durl');q.hidden=!q.hidden;if(!q.hidden)$('#d-url').focus()}
+ else if(a==='pasteadd'){try{const into=$('#d-into')&&doc.data.find(x=>x.id===$('#d-into').value);if(into)updateTable(into,parseCSV($('#d-paste').value));else addSource($('#d-pname').value||'Pasted data',parseCSV($('#d-paste').value))}catch(err){toast('Could not read that: '+err.message)}}
  else if(a==='urladd'){const u=$('#d-url').value.trim();if(!/^https:\/\//i.test(u))return toast('Use an https:// address');const dd=addSource(u.split('/').pop().slice(0,40)||'Linked data',{cols:['loading'],rows:[]},{kind:'url',url:u});await fetchSource(dd)}
  else if(a==='blank')addSource('Table '+((doc.data||[]).length+1),{cols:['id','name','value'],rows:[['1','',''],['2','','']]});
  else if(a==='sample')sampleData();else if(a==='refetch'&&d)fetchSource(d);
@@ -1164,19 +1216,33 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-dact
  else if(a==='del'&&d){if(b.dataset.arm!=='1'){b.dataset.arm='1';b.classList.add('arm');toast('Click again to delete this data source');setTimeout(()=>{b.dataset.arm='';b.classList.remove('arm')},2500);return}before();doc.data=doc.data.filter(x=>x!==d);saveSoon();draw();renderData();renderInspector()}
  else if(a==='edit'&&d)openGrid(d);else if(a==='imgadd')$('#f-img').click();else if(a==='imgdel')delImage(b.dataset.iname);
  else if(a==='gadd-r'||a==='gadd-c'||a==='gdel-r'||a==='gdel-c'||a==='gsave'||a==='gcancel')gridAct(a,b)});
-document.addEventListener('change',async e=>{const t=e.target;if(t.id==='f-data'){const f=t.files[0];t.value='';if(!f)return;try{addSource(f.name.replace(/\.[^.]+$/,''),parseCSV(await f.text()),{kind:'file',file:f.name})}catch(err){toast(`${f.name}: ${err.message}`)}}
+document.addEventListener('change',async e=>{const t=e.target;if(t.id==='f-data'){const f=t.files[0];t.value='';if(!f)return;const into=fileInto;fileInto=null;try{const p=parseCSV(await f.text()),name=f.name.replace(/\.[^.]+$/,''),old=into?doc.data.find(d=>d.id===into):olderTable(p);if(old)updateTable(old,p,f.name);else addSource(name,p,{kind:'file',file:f.name})}catch(err){toast(`${f.name}: ${err.message}`)}}
  else if(t.id==='f-img'){const fs=[...t.files];t.value='';if(fs.length)await addImageFiles(fs)}
  else if(t.dataset&&t.dataset.icredit){const r=IMGS[t.dataset.icredit];if(r){r.credit=t.value.slice(0,200);try{const cur=await idbTx('readonly',st=>st.get(r.name),'images');if(cur)await idbTx('readwrite',st=>st.put({...cur,credit:r.credit}),'images')}catch(err){}}}});
 /* grid editor */
 let gridD=null,gridW=null;
-function openGrid(d){gridD=d;gridW={cols:[...d.cols],rows:d.rows.map(r=>[...r]),name:d.name};renderGrid();$('#m-grid').hidden=false}
+const gridNow=()=>JSON.stringify([gridW.name,gridW.cols,gridW.rows]);
+/* true when closing would lose edits the designer was not warned about */
+function gridKeep(){if(!gridW||$('#m-grid').hidden)return false;readGrid();const now=gridNow();if(now===gridW.was||now===gridW.sure)return false;gridW.sure=now;toast('Your changes to this table are not saved. Close it again to discard them.',5000);return true}
+/* from: each column's name before editing, so links can follow it; null once a whole table was pasted over it */
+function openGrid(d){gridD=d;gridW={cols:[...d.cols],rows:d.rows.map(r=>[...r]),name:d.name,from:[...d.cols]};gridW.was=gridNow();renderGrid();$('#m-grid').hidden=false}
 function readGrid(){const G=$('#m-grid');if(!G||!gridW)return;G.querySelectorAll('[data-gc]').forEach(i=>{gridW.cols[+i.dataset.gc]=i.value});G.querySelectorAll('[data-gr]').forEach(i=>{gridW.rows[+i.dataset.gr][+i.dataset.gi]=i.value});const n=$('#g-name');if(n)gridW.name=n.value}
 function renderGrid(){const W=gridW,lim=400;$('#grid-body').innerHTML=`<div class="ghead"><input id="g-name" value="${esc(W.name)}" aria-label="Source name"><span class="hint">${W.rows.length} rows${W.rows.length>lim?` (showing ${lim})`:''}</span></div>
  <div class="gwrap"><table class="dgrid"><thead><tr><th></th>${W.cols.map((c,i)=>`<th><input data-gc="${i}" value="${esc(c)}" aria-label="Column ${i+1} name"><button class="ib" data-dact="gdel-c" data-gi="${i}" title="Delete column" aria-label="Delete column ${esc(c)}">×</button></th>`).join('')}<th><button class="btn sm" data-dact="gadd-c">+ Column</button></th></tr></thead>
  <tbody>${W.rows.slice(0,lim).map((r,ri)=>`<tr><td><button class="ib" data-dact="gdel-r" data-gr2="${ri}" title="Delete row" aria-label="Delete row ${ri+1}">×</button></td>${W.cols.map((_,ci)=>`<td><input data-gr="${ri}" data-gi="${ci}" value="${esc(r[ci]??'')}"></td>`).join('')}<td></td></tr>`).join('')}</tbody></table></div>
  <div class="acts gfoot"><button class="btn sm" data-dact="gadd-r">+ Row</button><span style="flex:1"></span><button class="btn sm" data-dact="gcancel">Cancel</button><button class="btn primary sm" data-dact="gsave">Save</button></div>`}
-function gridAct(a,b){readGrid();const W=gridW;if(!W)return;if(a==='gadd-r')W.rows.push(W.cols.map(()=>''));else if(a==='gadd-c'){W.cols.push('col'+(W.cols.length+1));W.rows.forEach(r=>r.push(''))}else if(a==='gdel-r')W.rows.splice(+b.dataset.gr2,1);else if(a==='gdel-c'){const i=+b.dataset.gi;W.cols.splice(i,1);W.rows.forEach(r=>r.splice(i,1))}
- else if(a==='gsave'){before();gridD.cols=W.cols.map((c,i)=>String(c).trim()||'col'+(i+1));gridD.rows=W.rows.map(r=>gridD.cols.map((_,i)=>r[i]??''));gridD.name=W.name||gridD.name;gridD.v=(gridD.v||0)+1;saveSoon();$('#m-grid').hidden=true;gridD=gridW=null;draw();renderData();renderInspector();return}else if(a==='gcancel'){$('#m-grid').hidden=true;gridD=gridW=null;return}renderGrid()}
+function gridAct(a,b){readGrid();const W=gridW;if(!W)return;if(a==='gadd-r')W.rows.push(W.cols.map(()=>''));else if(a==='gadd-c'){W.cols.push('col'+(W.cols.length+1));if(W.from)W.from.push(null);W.rows.forEach(r=>r.push(''))}else if(a==='gdel-r')W.rows.splice(+b.dataset.gr2,1);else if(a==='gdel-c'){const i=+b.dataset.gi;W.cols.splice(i,1);if(W.from)W.from.splice(i,1);W.rows.forEach(r=>r.splice(i,1))}
+ else if(a==='gsave'){const d=gridD,cols=W.cols.map((c,i)=>String(c).trim()||'col'+(i+1)),same=gridNow()===W.was;$('#m-grid').hidden=true;gridD=gridW=null;if(same)return;before();d.name=W.name||d.name;toast(`Saved “${d.name}”: ${setTable(d,{cols,rows:W.rows.map(r=>cols.map((_,i)=>r[i]??''))},W.from&&Object.fromEntries(W.from.map((c,i)=>[c,cols[i]]).filter(([c,n])=>c!==null&&colName(c)!==colName(n)).map(([c,n])=>[colName(c),n])))}`,6000);return}else if(a==='gcancel'){$('#m-grid').hidden=true;gridD=gridW=null;return}renderGrid()}
+/* as in a spreadsheet: Enter and the arrows go down and up, and a copied block of cells fills the cells from here on */
+const gridAt=(r,c)=>$(r<0?`#m-grid [data-gc="${c}"]`:`#m-grid [data-gr="${r}"][data-gi="${c}"]`),gridCell=t=>t.dataset&&(t.dataset.gc!==undefined?[-1,+t.dataset.gc]:t.dataset.gr!==undefined?[+t.dataset.gr,+t.dataset.gi]:null);
+$('#m-grid').addEventListener('keydown',e=>{const at=gridCell(e.target),by=e.key==='ArrowDown'||(e.key==='Enter'&&!e.shiftKey)?1:e.key==='ArrowUp'||e.key==='Enter'?-1:0;if(!at||!by||e.isComposing)return;e.preventDefault();const next=gridAt(at[0]+by,at[1]);if(next){next.focus();next.select()}});
+$('#m-grid').addEventListener('paste',e=>{const at=gridCell(e.target),text=(e.clipboardData&&e.clipboardData.getData('text/plain')||'').replace(/\r?\n$/,'');if(!at||!/[\t\n]/.test(text))return;e.preventDefault();readGrid();const W=gridW,B=cellsOf(text,'\t'),[r0,c0]=at;
+ /* a whole table with its headers, on the first cell: it takes the place of this one */
+ const head={cols:B[0]},whole=c0===0&&r0<=0&&B.length>1&&B[0].length>1&&sameCols(W,head);
+ if(whole){W.cols=B[0].map((c,i)=>String(c).trim()||'col'+(i+1));W.rows=B.slice(1).filter(r=>r.some(c=>c.trim()!=='')).map(r=>W.cols.map((_,i)=>r[i]??''));W.from=null}
+ else{const wide=c0+Math.max(...B.map(r=>r.length));while(W.cols.length<wide){W.cols.push('col'+(W.cols.length+1));if(W.from)W.from.push(null)}
+  B.forEach((r,i)=>{const y=r0+i;if(y<0){r.forEach((v,j)=>{W.cols[c0+j]=v});return}while(W.rows.length<=y)W.rows.push([]);r.forEach((v,j)=>{W.rows[y][c0+j]=v});W.rows[y]=W.cols.map((_,j)=>W.rows[y][j]??'')});W.rows=W.rows.map(r=>W.cols.map((_,j)=>r[j]??''))}
+ renderGrid();const c=gridAt(r0,c0);if(c)c.focus();toast(whole?`Replaced with the ${W.rows.length} rows you pasted. Save to keep them.`:`Pasted ${B.length} row${B.length>1?'s':''}`)});
 /* merge inspector: the template's own fields, links from fields to columns, and a report */
 function mergeInspector(el){const p=el.p,t=T[p.tpl]||T.counter,d=(doc.data||[]).find(x=>x.id===p.source),cols=d?d.cols:[],tp={...t.def,...(p.tp||{})},bind=p.bind||{};let h='';
  if(p.layout!=='table'){h+=formSections(t.f.filter(f=>f[0]!=='tone'||true),tp,'tp','tp-'+p.tpl+'-',{show:t.show,title:'Template: '+t.name});
@@ -1376,7 +1442,7 @@ const TPL=window.DBTemplates?window.DBTemplates({T,clone,esc,nid,size,ctl,doc:()
 const SK=window.DBStyleKit?window.DBStyleKit({RW,esc,isCustom,ico,checkProbe:(el,theme)=>checkEl({...el,style:theme})}):null;
 loadImages();
 refreshAll();requestAnimationFrame(()=>fit());
-const PTX=window.DBPlaytest?window.DBPlaytest({sceneSVG,allSheets,toPDF,visRaster,saveSoon,slug,r2,RW,KEY,loadJS,EX,aabb,built,doc:()=>doc,layout:LAYOUT,fontsIn}):null;
+const PTX=window.DBPlaytest?window.DBPlaytest({sceneSVG,allSheets,toPDF,visRaster,saveSoon,slug,r2,RW,KEY,loadJS,EX,aabb,built,loosen,doc:()=>doc,layout:LAYOUT,fontsIn}):null;
 const playtestOptions=()=>PTX.playtestOptions(),playtestChange=t=>PTX?PTX.playtestChange(t):false,exportPlaytest=()=>PTX.exportPlaytest();
 window.__playtest=PTX;
 window.__forge={layout:LAYOUT,TPL:()=>TPL,checkEl,runChecks,runBlur,labelScan,clutterScan,blurFindings:()=>BLUR,built,inkBoxes,bundledFontCSS,blAct,blRef,previewFix,applyFix,cancelFix,preview:()=>PREVIEW,history:()=>H,findings:()=>FIND,ensureFonts,setExRun:o=>{EXRUN={...EXRUN,...o}},fmtOf,foldLines,openLibrary,openKeys,addPage,draw,switchProject,cur:()=>curId,doc:()=>doc,coreBox,aabb,tidy,select,add,sceneSVG,symbolSheet,toPDF,toPNG,bundledFont,ORIGINAL_TTF,PDF_FONTS,loadJS,align,group,ungroup,undo,redo,fit,V};

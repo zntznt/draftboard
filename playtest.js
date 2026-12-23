@@ -4,6 +4,7 @@
    - Copies per page, abutting so one cut serves two pieces; cut guides run into the margin for scissors or a trimmer.
    - Anything larger than the page is tiled with a 10 mm overlap, alignment crosses and a cut line on each tile. Cards and
      counters on such a sheet are not cut by the tiles: they print whole, side by side, with their backs mirrored on the next page.
+     So do decks and counter sheets that lie beside the pages, as a deck is often larger than any page.
    - A footer on every page: a 50 mm scale bar to check the print came out at Actual size, and (optionally) the draft stamp:
      version, date (ISO, never the browser's locale), project and, when comparing styles, a blind letter.
    - Compare: the same pages in 2-4 styles under shuffled letters A-D, a feedback page, and a separate key file for the designer
@@ -30,18 +31,27 @@ function ptUnits(){const SH=allSheets(),list=D().els.filter(e=>!e.hidden);
  const inside=q=>{const L=list.map(aabb).filter(a=>a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y);if(!L.length)return null;const x0=Math.min(...L.map(a=>a.x)),y0=Math.min(...L.map(a=>a.y)),x1=Math.max(...L.map(a=>a.x+a.w)),y1=Math.max(...L.map(a=>a.y+a.h));return{x:x0-q.x,y:y0-q.y,w:x1-x0,h:y1-y0}};
  const whole=(q,L)=>({name:q.name,content:inside(q),...sceneSVG(L,{sheet:q,guides:EX.guides,pdf:true,paper:true})});
  const tiled=(w,h)=>ptLayout(w,h,PT_PAPER[PT.paper],PT.copies).tile;
- /* cards and counters come off a sheet that is tiled, and off any sheet they hang over (a deck with its backs is twice as wide) */
- const CUTS=['merge','card','counter','counters'],CAPTION=['text','banner','divider','cutmarks'],split=(here,off,name,left)=>{const decks=here.filter(e=>CUTS.includes(e.type)&&off(e)).map(e=>[e,ptPieces(e)]).filter(d=>d[1]);if(!decks.length)return null;
+ /* cards and counters come off a sheet that is tiled, and off any sheet they hang over (a deck with its backs is twice as wide);
+    each prints once, with the first sheet it lies on */
+ const CUTS=['merge','card','counter','counters'],CAPTION=['text','banner','divider','cutmarks'],caption=e=>CAPTION.includes(e.type)&&String((e.p||{}).text||'').length<=80,split=(here,off,name,left)=>{const decks=here.filter(e=>CUTS.includes(e.type)&&off(e)).map(e=>[e,ptPieces(e)]).filter(d=>d[1]);if(!decks.length)return null;
   /* what is left prints as before, unless it is only a caption or cutting marks for the pieces that are gone */
-  const rest=here.filter(e=>!decks.some(d=>d[0]===e));return[...decks.flatMap(d=>d[1].map(set=>({name,...set}))),...(rest.some(e=>!CAPTION.includes(e.type))?[left(rest)]:[])]};
- if(SH.length)return ptPool(SH.flatMap(q=>{const big=tiled(q.w,q.h),here=list.filter(e=>{const a=aabb(e);return a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y});
-  const over=e=>{const a=aabb(e),m=Math.max(0,...(built(e).b.cuts||[]).map(p=>p.bleed))+6;return a.x<q.x-m||a.y<q.y-m||a.x+a.w>q.x+q.w+m||a.y+a.h>q.y+q.h+m};
-  return split(here,e=>big||over(e),q.name,rest=>whole(q,rest))||[whole(q,list)]}));
+  const rest=here.filter(e=>!decks.some(d=>d[0]===e));return[...decks.flatMap(d=>d[1].map(set=>({name,...set}))),...(rest.some(e=>!caption(e))?[left(rest)]:[])]};
+ if(SH.length){const on=(e,q)=>{const a=aabb(e);return a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y};
+  const over=(e,q)=>{const a=aabb(e),m=Math.max(0,...(built(e).b.cuts||[]).map(p=>p.bleed))+6;return a.x<q.x-m||a.y<q.y-m||a.x+a.w>q.x+q.w+m||a.y+a.h>q.y+q.h+m};
+  const off=list.filter(e=>CUTS.includes(e.type)&&SH.some(q=>on(e,q)&&(tiled(q.w,q.h)||over(e,q)))),sets=new Map([...off,...ptBeside()].map(e=>[e,ptPieces(e)]).filter(d=>d[1])),left=list.filter(e=>!sets.has(e)),shown=new Set();
+  /* the sheet a deck mostly lies on: only there can a line of text be its caption */
+  const home=e=>{const a=aabb(e),share=q=>Math.max(0,Math.min(a.x+a.w,q.x+q.w)-Math.max(a.x,q.x))*Math.max(0,Math.min(a.y+a.h,q.y+q.h)-Math.max(a.y,q.y));return SH.reduce((p,q)=>share(q)>share(p)?q:p)};
+  const out=SH.flatMap(q=>{const mine=[...sets.keys()].filter(e=>on(e,q)),rest=left.filter(e=>on(e,q)),units=mine.filter(e=>!shown.has(e)).flatMap(e=>{shown.add(e);return sets.get(e).map(s=>({name:q.name,...s}))});
+   /* what is left prints as before, unless it is only a caption or cutting marks for pieces that are gone, or nothing while decks print */
+   const empty=mine.some(e=>home(e)===q)?!rest.some(e=>!caption(e)):sets.size&&!rest.length;return empty?units:[...units,whole(q,left)]});
+  return ptPool([...out,...[...sets.keys()].filter(e=>!shown.has(e)).flatMap(e=>sets.get(e).map(s=>({name:e.name,beside:[e.name],...s})))])}
  const all=L=>({name:D().name,content:null,...sceneSVG(L,{margin:0,guides:EX.guides,pdf:true,paper:true})}),one=all(list);
  return ptPool(tiled(one.W,one.H)&&split(list,()=>true,D().name,all)||[one])}
+/* decks and counter sheets on no page. A single loose card is more likely a draft, so it stays out, as everything else does. */
+function ptBeside(){const SH=allSheets();return SH.length?D().els.filter(e=>{if(e.hidden||!['merge','counters'].includes(e.type)||!built(e).b.cuts)return false;const a=aabb(e);return!SH.some(q=>a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y)}):[]}
 /* pieces of one size share their pages, from whichever sheet or deck they come; those with backs stay apart from those without */
 function ptPool(units){const out=[],sets=new Map();units.forEach(u=>{if(!u.pieces)return out.push(u);const both=u.pieces.length&&u.backs.length,k=[u.type,u.W.toFixed(1),u.H.toFixed(1),both?'both':u.pieces.length?'front':'back'].join(),had=sets.get(k);
- if(!had){const n={...u,pieces:[...u.pieces],backs:[...u.backs]};sets.set(k,n);return out.push(n)}had.pieces.push(...u.pieces);had.backs.push(...u.backs);if(!had.name.split(', ').includes(u.name))had.name+=', '+u.name});return out}
+ if(!had){const n={...u,pieces:[...u.pieces],backs:[...u.backs]};sets.set(k,n);return out.push(n)}had.pieces.push(...u.pieces);had.backs.push(...u.backs);if(u.beside)had.beside=[...(had.beside||[]),...u.beside];if(!had.name.split(', ').includes(u.name))had.name+=', '+u.name});return out}
 /* the cards or counters of an element, each as a drawing of its own: [{pieces: [{svg, x, y}], backs, W, H}], one for each size, or
    null when it has none, is turned, or its pieces are larger than the paper */
 function ptPieces(e){if(e.rot)return null;const b=built(e).b,list=b.cuts||(['card','counter'].includes(e.type)&&b.core?[{type:e.type,...b.core,side:'front'}]:null);if(!list)return null;
@@ -55,10 +65,10 @@ function ptPieces(e){if(e.rot)return null;const b=built(e).b,list=b.cuts||(['car
   const k=p.w.toFixed(1)+'x'+p.h.toFixed(1);if(!sets.has(k))sets.set(k,{W:p.w,H:p.h,type:p.type,pieces:[],backs:[]});sets.get(k)[p.side==='back'?'backs':'pieces'].push({svg,x:p.x-b.x,y:p.y-b.y})});
  const out=[...sets.values()];return out.every(s=>!ptLayout(s.W,s.H,PT_PAPER[PT.paper],'fit').tile)?out:null}
 /* pieces that lie on no sheet: they are not in the print, so the dialog says so */
-function ptLeftOut(){const SH=allSheets();if(!SH.length)return'';const L=D().els.filter(e=>{if(e.hidden)return false;const a=aabb(e);return!SH.some(q=>a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y)});if(!L.length)return'';
+function ptLeftOut(){const SH=allSheets();if(!SH.length)return'';const prints=new Set(ptBeside().filter(ptPieces)),L=D().els.filter(e=>{if(e.hidden||prints.has(e))return false;const a=aabb(e);return!SH.some(q=>a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y)});if(!L.length)return'';
  const names=L.slice(0,3).map(e=>ptEsc(e.name)).join(', ')+(L.length>3?` and ${L.length-3} more`:'');return`<p class="hint" id="pt-out" style="margin:0 0 8px"><b>Not printed:</b> ${names} ${L.length>1?'lie':'lies'} beside the page.</p>`}
 const ptWhat=()=>{const n=allSheets().length;return n>1?`${n} sheets`:n?'the artboard':'everything on the canvas'};
-function ptPlan(){const paper=PT_PAPER[PT.paper],U=ptUnits();let pg=0,tl=0,pgs=0,cut=[];U.forEach(u=>{if(u.pieces){const n=u.pieces.length||u.backs.length,G=ptGrid(u);cut.push(`${n} ${u.type}${n>1?'s':''}, ${G.n} to a page${u.backs.length&&u.pieces.length?', backs on the next page':''}`);return}const L=ptLayout(u.W,u.H,paper,PT.copies);if(L.page)pgs++;else if(L.tile)tl+=L.pages;else pg++});
+function ptPlan(){const paper=PT_PAPER[PT.paper],U=ptUnits();let pg=0,tl=0,pgs=0,cut=[];U.forEach(u=>{if(u.pieces){const n=u.pieces.length||u.backs.length,G=ptGrid(u);cut.push(`${n} ${u.type}${n>1?'s':''}, ${G.n} to a page${u.backs.length&&u.pieces.length?', backs on the next page':''}${u.beside?` (with ${u.beside.map(ptEsc).join(', ')} from beside the page; hide it to leave it out)`:''}`);return}const L=ptLayout(u.W,u.H,paper,PT.copies);if(L.page)pgs++;else if(L.tile)tl+=L.pages;else pg++});
  return[pgs?`${pgs} as full page${pgs>1?'s':''}`:'',pg?`${pg} page${pg>1?'s':''} with copies laid out`:'',tl?`${tl} tile${tl>1?'s':''} (larger than the paper)`:'',...cut].filter(Boolean).join(', ')}
 
 /* layout of one unit (W x H mm) on a paper: copies that fit, or tiles */

@@ -517,6 +517,8 @@ function formSections(fields,vals,src,prefix,o={}){const out=[];let cur=null;fie
  return out.filter(s=>s.b).map(s=>sec(prefix+s.t,s.t,s.b)).join('')}
 /* the elements in a group, also those in groups inside it: [element, name shown] */
 const kidsOf=(g,path='')=>g.children.flatMap(c=>c.type==='group'?kidsOf(c,path+c.name+' › '):[[c,path+c.name]]);
+/* a style given to the selection is given whole: what a style leaves out is Draftboard's default, not the project's style */
+function styleSelection(name){before();styleTargets().forEach(e=>e.style={...RW.STYLE_DEF,...RW.STYLE_PRE[name]});ensureFonts(RW.STYLE_PRE[name]);draw();renderInspector();toast(`${name} style applied`)}
 const styleTargets=()=>selEls().flatMap(e=>e.type==='group'?kidsOf(e).map(k=>k[0]):[e]);
 function renderInspector(){const I=$('#inspector'),S=selEls();
  if(!S.length){I.innerHTML=`<div class="ins"><div class="ihead">${ico('file')}<input data-src="pj" data-k="name" value="${esc(doc.name)}" aria-label="Project name"></div>`+
@@ -569,7 +571,7 @@ $('#inspector').addEventListener('input',e=>{const t=e.target;if(t.id==='sw-new'
 $('#inspector').addEventListener('change',e=>{const t=e.target;
  if(t.dataset.act==='gchild'){const g=selEls()[0];gChild=+t.value>=0?{g:g.id,i:+t.value}:null;renderInspector();return}
  if(t.dataset.act==='pre'&&t.value!==''){const el=selEls()[0];before();const v=t.value;if(v.startsWith('u:')||v.startsWith('l:')){const u=v[0]==='u'?presetById(el.type,v.slice(2)):adoptLib(el.type,v.slice(2));if(u){linkEl(el,u);toast(`Linked to “${u.name}”`)}}else{delete el.pre;Object.assign(el.p,clone(T[el.type].pre[+v][1]));toast('Preset applied')}draw();renderInspector();renderInsert();return}
- if(t.dataset.act==='stylepre'&&t.value){before();styleTargets().forEach(e=>e.style={...e.style,...RW.STYLE_PRE[t.value]});draw();renderInspector();toast(`${t.value} style applied`);return}
+ if(t.dataset.act==='stylepre'&&t.value){styleSelection(t.value);return}
  
  if(t.dataset.src==='p'&&(t.tagName==='SELECT'||t.type==='checkbox'))updArr()});
 $('#inspector').addEventListener('click',e=>{const b=e.target.closest('button,.sh');if(!b)return;
@@ -615,7 +617,7 @@ function commands(){const c=[];const S=sel.size;
  Object.entries(T).forEach(([k,t])=>{c.push({l:`Insert ${t.name}`,g:'Insert',i:t.ui,run:()=>add(k)});t.pre.forEach((p,i)=>c.push({l:`Insert ${t.name}: ${p[0]}`,g:'Preset',i:t.ui,run:()=>add(k,p[1])}))});
  RW.STYLES.forEach(st=>c.push({l:`Game style: ${st.name}`,g:'Style',run:()=>applyStyle(st.name,st.style)}));
  c.push({l:'New project…',g:'Project',run:openNew},{l:'Switch project…',g:'Project',run:openProjects},{l:'Wrap selection in panel',g:'Arrange',run:wrapPanel},{l:'Stack selection with gap',g:'Arrange',run:()=>tidy('v')},{l:'Line up selection in a row with gap',g:'Arrange',run:()=>tidy('h')},{l:'Align by edges / bounds',g:'Arrange',run:()=>{alignBy=alignBy==='edges'?'bounds':'edges';try{localStorage.setItem('rwforge-alignby',alignBy)}catch(e){}toast('Aligning by '+alignBy);renderInspector()}},{l:'Add style specimen to canvas',g:'Style',run:addSpecimen},{l:'Add page texture behind artboard',g:'Style',run:addPage},{l:'Edit game style',g:'Style',run:()=>showTab('style')},{l:'See my sheet in every style',g:'Style',run:openGallery});
- if(S)Object.keys(RW.STYLE_PRE).forEach(n=>c.push({l:`Style selection: ${n}`,g:'Style',run:()=>{before();styleTargets().forEach(e=>e.style={...e.style,...RW.STYLE_PRE[n]});draw();renderInspector()}}));
+ if(S)Object.keys(RW.STYLE_PRE).forEach(n=>c.push({l:`Style selection: ${n}`,g:'Style',run:()=>styleSelection(n)}));
  [['Undo',undo,MOD+'Z'],['Redo',redo,'⇧'+MOD+'Z'],['Duplicate',()=>dup(),MOD+'D'],['Delete selection',del,'⌫'],['Group selection',group,MOD+'G'],['Ungroup',ungroup,'⇧'+MOD+'G'],['Select all',()=>select(doc.els.filter(o=>!o.hidden&&!o.locked).map(o=>o.id)),MOD+'A'],
   ['Bring to front',()=>order('front'),'⇧]'],['Send to back',()=>order('back'),'⇧['],['Zoom to fit',()=>fit(),'⇧1'],['Zoom to 100%',()=>zoomAt(3.7795/V.z),'⇧0'],['Zoom to selection',()=>{const u=union(selEls());u&&fit(u)},'⇧2'],
   ['Toggle snapping',()=>tg('snap'),''],['Toggle grid',()=>tg('grid'),''],['Export…',openExport,MOD+'E'],['Save project file',saveProject,MOD+'S'],['Open project file…',()=>$('#f-open').click(),''],['Keyboard shortcuts',openKeys,'?'],

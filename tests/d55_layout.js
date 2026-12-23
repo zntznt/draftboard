@@ -246,6 +246,25 @@ test('a group inside a group opens in the inspector, and an override reaches the
   is(!plain.length, `the override misses ${plain.join(', ')}`);
   is(!errors.length, errors.join(' | '));
 });
+test('a style given to one piece is that style whole, whatever the project uses', async () => {
+  const drawn = () => run(() => { const e = __forge.doc().els.find(e => e.name === 'Round dial'); return __forge.built(e).b.body; });
+  const give = name => run(name => {
+    const e = __forge.doc().els.find(e => e.name === 'Round dial');
+    __forge.select([e.id]);
+    const s = document.querySelector('#inspector [data-act=stylepre]'); s.value = name; s.dispatchEvent(new Event('change', { bubbles: true }));
+  }, name);
+  for (const name of ['Clean Euro', 'Blueprint']) {
+    await style(name);
+    const own = await drawn();
+    await style('Zellige');
+    is(await drawn() !== own, `Zellige draws the dial like ${name}`);
+    await give(name);
+    await settle();
+    is(await drawn() === own, `a piece given ${name} in Zellige is not drawn as ${name}`);
+    await run(() => __forge.undo());
+    is(await run(() => !Object.keys(__forge.doc().els.find(e => e.name === 'Round dial').style).length), 'undo leaves overrides behind');
+  }
+});
 test('drag, undo, change style, go home', async () => {
   await mark('home');
   await style('Zellige');

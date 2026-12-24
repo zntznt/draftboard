@@ -23,6 +23,23 @@ const { open } = require('./support/browser.js');
     const page4 = await page.evaluate(() => { const b = RW.build('hexmap', RW.T.hexmap.def, RW.STYLE_DEF); RW.takeDefs(); return { w: b.w, h: b.h, warn: b.report.warn }; });
     ok(page4.w <= 190 && page4.h <= 190 && !page4.warn.length, `the ready-made map: ${JSON.stringify(page4)}`);
 
+    /* each ready-made map named after a counter holds that counter, cut line and all, either way up: measured on the drawn lines */
+    const named = await page.evaluate(() => {
+      const { T } = RW, NS = 'http://www.w3.org/2000/svg', svg = document.body.appendChild(document.createElementNS(NS, 'svg')), draw = (t, p) => { const b = RW.build(t, { ...T[t].def, ...p }, RW.STYLE_DEF); RW.takeDefs(); svg.innerHTML = b.body; return b; };
+      const out = T.hexmap.pre.filter(p => /counters/.test(p[0])).map(([name, p]) => {
+        const [, inch, mm] = name.match(/^(\S+)-inch counters \(([\d.]+) mm hexes\)$/) || [], opt = T.counter.f.find(f => f[0] === 'size')[3].find(o => o[1].startsWith(inch + ' in')), holds = {};
+        draw('counter', { size: opt[0] }); const cut = svg.querySelector('[data-die=cut]'), k = cut.getBBox(), half = k.width / 2 + parseFloat(cut.getAttribute('stroke-width')) / 2;
+        for (const orient of ['flat', 'pointy']) {
+          const b = draw('hexmap', { ...p, orient, edge: 'whole', terrain: '' }), grid = [...svg.querySelectorAll('path[fill=none]')].sort((a, b) => b.getAttribute('d').length - a.getAttribute('d').length)[0], one = document.createElementNS(NS, 'path');
+          svg.append(one); one.setAttribute('d', grid.getAttribute('d').match(/M[^M]*Z/g)[b.hexes.at.length >> 1]); const [x, y] = b.hexes.at[b.hexes.at.length >> 1];
+          holds[orient] = [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([u, v]) => { const q = svg.createSVGPoint(); q.x = x + u * half; q.y = y + v * half; return one.isPointInFill(q); });
+        }
+        return { name, label: +mm === p.hex, square: Math.abs(k.width - k.height) < .02 && Math.abs(k.width - opt[0]) < .02, ...holds };
+      });
+      svg.remove(); return out;
+    });
+    ok(named.length === 3 && named.every(n => n.label && n.square && n.flat && n.pointy), `ready-made maps and their counters: ${JSON.stringify(named)}`);
+
     /* ---- dragged near the middle of a hex, it lies in it ---- */
     for (const [name, map, more] of [
       ['a new map', ['hexmap', {}]], ['pointy hexes', ['hexmap', { orient: 'pointy', edge: 'whole' }]], ['odd columns up', ['hexmap', { offset: 'up' }]],
@@ -58,9 +75,10 @@ const { open } = require('./support/browser.js');
     await start([['hexmap', {}, 40, 40]]); await page.evaluate(q => __forge.add('counter', null, { x: q[0] + 2, y: q[1] + 1 }), q); ok(near(await mid(), q), 'a counter dropped on a hex is not in its middle');
 
     /* ---- what is saved stays ---- */
-    await start([['hexmap', { hex: 16, cols: 12, rows: 9 }, 40, 40]]); const was = await page.evaluate(() => JSON.stringify([__forge.doc().els[0].p, __forge.built(__forge.doc().els[0]).b.w]));
-    await page.waitForTimeout(600); await page.reload(); await page.waitForFunction(() => window.__forge && window.RW && __forge.doc());
-    ok(await page.evaluate(() => JSON.stringify([__forge.doc().els[0].p, __forge.built(__forge.doc().els[0]).b.w])) === was, 'a saved map of 16 mm hexes changes');
+    const saved = () => page.evaluate(() => JSON.stringify(__forge.doc().els.map(e => [e.p, __forge.built(e).b.w, RW.drawn(__forge.built(e).b.body)])));
+    await start([['hexmap', { hex: 16, cols: 12, rows: 9 }, 40, 40], ['hexmap', { hex: 19, cols: 10, rows: 8 }, 210, 40]]); await page.waitForTimeout(400); const was = await saved();
+    await page.waitForTimeout(600); await page.reload(); await page.waitForFunction(() => window.__forge && window.RW && __forge.doc()); await page.waitForTimeout(900);
+    ok(await saved() === was, 'saved maps of 16 and 19 mm hexes change');
     ok(!errors.length, 'page errors: ' + errors.slice(0, 3).join(' | '));
   } catch (e) { fails.push('stuck: ' + String(e.stack || e).split('\n').slice(0, 6).join(' ')); }
   await close();

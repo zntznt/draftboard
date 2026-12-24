@@ -20,14 +20,13 @@ with sync_playwright() as p:
     if r['fails']: fails.append(f'sample sheet: {r["fails"]} flagged ' + json.dumps([x['msg'] for v in pg.evaluate("()=>[...window.__forge.blurFindings().values()]") for x in v]))
     ocr = [u for u in ext if 'tesseract' in u or 'traineddata' in u or 'jsdelivr' in u]
     if ocr: fails.append('OCR files fetched from outside the repo: ' + str(ocr[:3]))
-    # controls: a style whose figures don't survive blur (Comic Pop's grid letters, flagged by every run) must be flagged;
+    # controls: figures that don't survive blur (outlined, on a dot screen) must be flagged;
     # plain dark text must not. Pale text is not a control: OCR thresholds each crop, so contrast is the size and colour checks' job.
-    res = pg.evaluate("""async()=>{const F=window.__forge,RW=window.RW,d=F.doc();d.els.splice(0,d.els.length);const st=RW.STYLES.find(s=>s.name==='Comic Pop').style;
-      F.ensureFonts({...RW.STYLE_DEF,...st});await new Promise(r=>setTimeout(r,1500));await document.fonts.ready;
-      F.add('grid',JSON.parse(JSON.stringify(RW.T.grid.def)));const hard=d.els[d.els.length-1];hard.style=st;
+    res = pg.evaluate("""async()=>{const F=window.__forge,RW=window.RW,d=F.doc();d.els.splice(0,d.els.length);const st={numStyle:'outline',texture:'halftone',fill:'tint',tint:60};
+      F.add('track',{...JSON.parse(JSON.stringify(RW.T.track.def)),count:12});const hard=d.els[d.els.length-1];hard.style=st;
       F.add('text',{text:'SCORE TRACK',size:3,weight:400,width:0});const dark=d.els[d.els.length-1];F.draw();
       const r=await F.runBlur();const f=F.blurFindings();return{r,hard:(f.get(hard.id)||[]).map(x=>x.msg),dark:(f.get(dark.id)||[]).map(x=>x.msg)}}""")
-    if not res['hard']: fails.append("Comic Pop grid: no blur finding (every earlier run flagged its letters)")
+    if not res['hard']: fails.append('outlined numerals on a dot screen: no blur finding')
     if res['dark']: fails.append('plain dark text was flagged: ' + str(res['dark']))
     info['controls'] = res
     # the button: report section and canvas badge
@@ -39,4 +38,4 @@ with sync_playwright() as p:
     if errs: fails.append('page errors: ' + str(errs[:3]))
     b.close()
 srv.shutdown()
-print('d40 blur OCR:', 'pass ' + json.dumps({'sample': info['sample'], 'comic pop grid': info['controls']['hard'][:1]}) if not fails else 'FAIL\n ' + '\n '.join(fails))
+print('d40 blur OCR:', 'pass ' + json.dumps({'sample': info['sample'], 'outlined numerals': info['controls']['hard'][:1]}) if not fails else 'FAIL\n ' + '\n '.join(fails))

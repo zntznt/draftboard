@@ -1416,11 +1416,11 @@ function applyVision(){applySeat();const g=$('#vis'),on=VSN.c!=='normal'||VSN.a>
  const sg=visSigmaMM(VSN.a,vDist());if(VSN.c==='normal'&&!(sg>0)){g.removeAttribute('filter');$('#visdefs').innerHTML='';return}/* an empty filter would hide the drawing */$('#visdefs').innerHTML=`<filter id="visf" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="linearRGB">${VSN.c!=='normal'?`<feColorMatrix type="matrix" values="${visMat(VSN.c)}"/>`:''}${sg>0?`<feGaussianBlur stdDeviation="${sg.toFixed(3)}"/>`:''}</filter>`;g.setAttribute('filter','url(#visf)')}
 function visSeg(id,key,num){$(id).addEventListener('click',ev=>{const b=ev.target.closest('button[data-v]');if(!b)return;$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));VSN[key]=num?+b.dataset.v:b.dataset.v;applyVision();if($('#vis-rep').dataset.done)visCheck()})}
 visSeg('#vis-c','c');visSeg('#vis-a','a',1);visSeg('#vis-d','d',1);visSeg('#vis-s','s');
-$('#vis-blur').addEventListener('click',async()=>{const bt=$('#vis-blur'),rep=$('#vis-rep');if(bt.dataset.busy){blurRun++;delete bt.dataset.busy;bt.textContent='Blur test';return}
- bt.dataset.busy='1';bt.textContent='Stop';let box=$('#vis-blurrep');if(!box){box=document.createElement('div');box.id='vis-blurrep';rep.appendChild(box)}box.innerHTML='<p>Loading the reader (about 15 MB, once)…</p>';
- try{const r=await runBlur((i,n)=>{box.innerHTML=`<p>Reading label ${i} of ${n}…</p>`});if(r){box.innerHTML=blurReport(r);BLUR.forEach((f,id)=>{FIND.set(id,[...(FIND.get(id)||[]).filter(x=>x.check!=='blur'),...f])});drawOverlay()}}
- catch(e){box.innerHTML=`<p>The blur test could not start: ${esc(String(e&&e.message||e))}</p>`}
- delete bt.dataset.busy;bt.textContent='Blur test'});
+$('#vis-blur').addEventListener('click',async()=>{const bt=$('#vis-blur'),free=()=>{delete bt.dataset.busy;bt.textContent='Blur test'};
+ if(bt.dataset.busy){blurRun++;free();blurBox().remove();showBlur();return}
+ const run=bt.dataset.busy=String(blurRun+1);bt.textContent='Stop';blurBox().innerHTML='<p>Loading the reader (about 15 MB, once)…</p>';
+ try{if(!await runBlur((i,n)=>{blurBox().innerHTML=`<p>Reading label ${i} of ${n}…</p>`})){/* stopped, or another project was opened */if(bt.dataset.busy===run){free();blurBox().remove();showBlur()}return}free();FIND=withBlur(FIND);drawOverlay();showBlur()}
+ catch(e){free();blurBox().innerHTML=`<p>The blur test could not start: ${esc(String(e&&e.message||e))}</p>`}});
 $('#t-vis').addEventListener('click',()=>{const p=$('#vispop');p.hidden=!p.hidden;$('#t-vis').setAttribute('aria-expanded',String(!p.hidden));applyVision()});
 $('#vis-off').addEventListener('click',()=>{VSN.c='normal';VSN.a=20;VSN.s='held';['#vis-c','#vis-a','#vis-s'].forEach(id=>$(id).querySelectorAll('button').forEach((x,i)=>x.setAttribute('aria-pressed',i?'false':'true')));applyVision()});
 $('#vis-check').addEventListener('click',()=>visCheck());
@@ -1465,7 +1465,7 @@ async function visCheck(){const rep=$('#vis-rep');rep.innerHTML='<p>Checking…<
  let h=`<p>${out.length} labels and numbers checked on ${leaves.length} elements. Size target: a 20/${Xs} reader ${seatOf()?`seated, reading ${seatOf().label} (${Math.round(vDist()/10)} cm away, seen at ${Math.round(vElev()*180/Math.PI)}\u00b0, so heights read at ${Math.round(fore*100)}%)`:`at ${VSN.d/10} cm`}, which needs capitals of ${need.toFixed(1)} mm${VSN.a>20?'':' (20/40 is the usual line between typical and impaired sight)'}. Smallest text is ${minCap.toFixed(1)} mm, readable to about 20/${lim} at that distance.</p>`;
  h+=bad.length?`<h4>${byEl.size} element${byEl.size>1?'s':''} with text that fails</h4>`+[...byEl.values()].map(L=>{const o=L[0],ex=L.slice(0,3).map(x=>`“${esc(x.s.slice(0,18))}”`).join(', ');return`<div class="vi" data-vid="${o.el.id}"><b>${esc(o.el.name||o.el.type)}</b><span>${L.length}</span><small>${ex}: ${esc(o.probs.join('; '))}</small></div>`}).join(''):`<p class="ok">Every label and number passes for this reader.</p>`;
  h+=await clutterReport();
- h+=`<div id="vis-print">${printReport()}</div>`+visPalette();rep.innerHTML=h;rep.dataset.done='1';
+ h+=`<div id="vis-print">${printReport()}</div>`+visPalette();rep.innerHTML=h;rep.dataset.done='1';showBlur();
  rep.onclick=e=>{const fb=e.target.closest('[data-fix]');if(fb){previewFix(fb.dataset.fid,fb.dataset.fix);return}const fg=e.target.closest('[data-fixgo]');if(fg){fg.dataset.fixgo==='apply'?applyFix():cancelFix();return}const d=e.target.closest('[data-vid]');if(d)select([d.dataset.vid])}}
 
 /* ---------------- checks (checks.js): print-and-play findings per element, cached per build, run shortly after edits ---------------- */
@@ -1504,7 +1504,15 @@ async function checkEl(el){const c=built(el);if(CHK.has(c))return CHK.get(c);con
    so a label that still reads at 2.83 passes on one OCR pass; only the rest climb the whole ladder, and those at 1.9x or more are
    confirmed with jittered crops before they count. */
 const BL_LEV=[null,8,5.66,4,2.83,2,1.41,1],BL_XH=28,BL_PEN=2.8,BL_WL='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-%/',BL_WD='0123456789+-%/x';
-let OCRW=null,BLUR=new Map(),blurRun=0;
+let OCRW=null,BLUR=new Map(),blurRun=0,BL=null;
+/* The test runs on demand, the other checks after every edit. What it found holds for as long as the element is drawn as it was read,
+   so each finding keeps that drawing. BL: the last test, with its project, how many labels it read, and every element's drawing */
+const LOOK=new WeakMap(),lookOf=el=>{const c=built(el);if(!LOOK.has(c))LOOK.set(c,RW.drawn(c.b.body+c.defs));return LOOK.get(c)+eff(el).paper};
+const blurHere=()=>!!BL&&BL.cur===curId;
+const blurNow=()=>{const F=blurHere()?[...BLUR.values()].flat():[];return F.length?leafList(doc.els).flatMap(([el,top])=>F.filter(x=>x.el.id===el.id&&x.look===lookOf(el)).map(x=>[top,{...x,el}])):[]};
+const withBlur=F=>{const out=new Map([...F].map(([id,f])=>[id,f.filter(x=>x.check!=='blur')]).filter(([,f])=>f.length));blurNow().forEach(([top,x])=>out.set(top.id,[...(out.get(top.id)||[]),x]));return out};
+const blurBox=()=>{let b=$('#vis-blurrep');if(!b){b=document.createElement('div');b.id='vis-blurrep';$('#vis-rep').appendChild(b)}return b};
+function showBlur(){if($('#vis-blur').dataset.busy||!BL)return;if(blurHere())blurBox().innerHTML=blurReport();else blurBox().remove()}
 async function ocrWorker(){if(OCRW)return OCRW;await loadJS('vendor/tesseract/tesseract.min.js');
  OCRW=await Tesseract.createWorker('eng',1,{workerPath:'vendor/tesseract/worker.min.js',corePath:'vendor/tesseract/',langPath:'vendor/tesseract',gzip:true,workerBlobURL:false,cacheMethod:'none',logger:()=>{}});return OCRW}
 const blNorm=t=>t.toLowerCase().replace(/[^a-z0-9]/g,''),blNum=t=>/^[\s0-9+\-\u2212\u2013%/x\u00d7]+$/.test(t);
@@ -1523,23 +1531,24 @@ function blRef(q,m,K){const W=Math.ceil((q.R-q.L+2*m.x)*K),H=Math.ceil((q.B-q.T+
 async function blAct(c,q,m,K,css,paper){const vb={x:q.L-m.x,y:q.T-m.y,w:q.R-q.L+2*m.x,h:q.B-q.T+2*m.y},b=c.b;
  const im=await visRaster(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w}mm" height="${vb.h}mm"><style>${css}</style><defs>${c.defs}</defs><rect x="${vb.x}" y="${vb.y}" width="${vb.w}" height="${vb.h}" fill="${paper}"/>${b.body}</svg>`,vb.w,vb.h,K);
  if(!im)return null;const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;cv.getContext('2d').putImageData(im,0,0);return cv}
-async function runBlur(onProgress){const my=++blurRun,w=await ocrWorker(),out=new Map(),jobs=[];
- for(const [el,top] of leafList(doc.els)){const c=built(el),b=c.b,vb={x:b.x-1,y:b.y-1,w:b.w+2,h:b.h+2},host=document.createElement('div');host.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden';document.body.appendChild(host);
+async function runBlur(onProgress){const my=++blurRun,w=await ocrWorker(),out=new Map(),jobs=[],cur=curId,looks=new Map();
+ for(const [el,top] of leafList(doc.els)){looks.set(el.id,lookOf(el));const st=eff(el),paper=hexOk(st.paper)?st.paper:'#ffffff',c=built(el),b=c.b,vb={x:b.x-1,y:b.y-1,w:b.w+2,h:b.h+2},host=document.createElement('div');host.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden';document.body.appendChild(host);
   try{host.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w}" height="${vb.h}"><defs>${c.defs}</defs>${b.body}</svg>`;
-   const seen=new Set();inkBoxes(host.firstChild).forEach(q=>{if(q.halo||q.rot||!blNorm(q.s)||q.s.length>30||!(q.xh>0))return;const k=q.s+'|'+q.fam+'|'+q.wt+'|'+q.fs.toFixed(2);if(seen.has(k))return;seen.add(k);jobs.push({el,top,c,q})})}finally{host.remove()}}
- const css=new Map(),st0=el=>{const st=eff(el);return hexOk(st.paper)?st.paper:'#ffffff'};let i=0;
- for(const j of jobs){if(my!==blurRun)return null;onProgress&&onProgress(++i,jobs.length);const {el,top,c,q}=j,K=BL_XH/q.xh,m={x:.4*q.cap,y:.3*q.cap};/* the suite's crop: 0.4 cap height either side, 0.3 above and below */
-  if(!css.has(c))css.set(c,await bundledFontCSS(c.b.body));const act=await blAct(c,q,m,K,css.get(c),st0(el));if(!act)continue;
+   const seen=new Set();inkBoxes(host.firstChild).forEach(q=>{if(q.halo||q.rot||!blNorm(q.s)||q.s.length>30||!(q.xh>0))return;const k=q.s+'|'+q.fam+'|'+q.wt+'|'+q.fs.toFixed(2);if(seen.has(k))return;seen.add(k);jobs.push({el,top,c,q,paper})})}finally{host.remove()}}
+ const css=new Map();let i=0;
+ for(const j of jobs){if(my!==blurRun||cur!==curId)return null;onProgress&&onProgress(++i,jobs.length);const {el,top,c,q,paper}=j,K=BL_XH/q.xh,m={x:.4*q.cap,y:.3*q.cap};/* the suite's crop: 0.4 cap height either side, 0.3 above and below */
+  if(!css.has(c))css.set(c,await bundledFontCSS(c.b.body));const act=await blAct(c,q,m,K,css.get(c),paper);if(!act)continue;
   if(await blAny(w,act,2.83,q.s,true)&&await blAny(w,act,4,q.s,true))continue;/* reads where clean text needs about half the size: passes */
   const ref=await blLimit(w,blRef(q,m,K),q.s,false);if(ref===null||ref===99)continue;/* the plain version reads only sharp, or not at all: OCR gives no verdict (as in tests/blur) */
   const lim=await blLimit(w,act,q.s,true);if(lim===null)continue;/* unreadable even sharp: an OCR limit (symbols, single strokes), not a verdict */
   let pen=lim===99?999:lim/ref;if(pen<1.9||pen>=999)continue;
   {const r2=await blConfirm(w,blRef(q,m,K),q.s,false),l2=await blConfirm(w,act,q.s,true);if(r2===null||r2===99||l2===null)continue;pen=l2===99?999:l2/r2}
   if(pen<BL_PEN||pen>=999)continue;
-  if(!out.has(top.id))out.set(top.id,[]);out.get(top.id).push({check:'blur',gate:false,model:'reading through blur (Legge et al. 1985: plain text reads to about 1.5 cycles per letter)',condition:`no more than ${BL_PEN}\u00d7 the size the same text needs in black on white`,msg:`\u201c${q.s.slice(0,18)}\u201d needs about ${pen.toFixed(1)}\u00d7 the size of plain black text to read as well${blNorm(q.s).length===1&&pen<4?' (a single character just past the line, where OCR is least sure)':''}`,fix:'raise its contrast with the ground, thicken it, or make it larger',el})}
- if(my!==blurRun)return null;BLUR=out;return{labels:jobs.length,fails:[...out.values()].flat().length}}
-function blurReport(r){if(!r)return'';const rows=[...BLUR.entries()].map(([id,f])=>[byId(id),f]).filter(([e])=>e);
- return`<h4>Blur legibility</h4><p>${r.labels} label${r.labels===1?'':'s'} read by OCR as the sheet blurs. This tests how well each label\u2019s shape survives blur (thin strokes, screens, outlines, crowding); contrast is in the size and colour checks above. ${rows.length?`${r.fails} need${r.fails===1?'s':''} much more size than plain black text to read as well.`:'All read about as well as plain black text.'}</p>`+rows.map(([e,f])=>`<div class="vi" data-vid="${e.id}"><b>${esc(e.name||e.type)}</b><span>${f.length}</span>${f.map(x=>`<small>${findingLine(x)}</small>`).join('')}</div>`).join('')}
+  if(!out.has(top.id))out.set(top.id,[]);out.get(top.id).push({check:'blur',gate:false,model:'reading through blur (Legge et al. 1985: plain text reads to about 1.5 cycles per letter)',condition:`no more than ${BL_PEN}\u00d7 the size the same text needs in black on white`,msg:`\u201c${q.s.slice(0,18)}\u201d needs about ${pen.toFixed(1)}\u00d7 the size of plain black text to read as well${blNorm(q.s).length===1&&pen<4?' (a single character just past the line, where OCR is least sure)':''}`,fix:'raise its contrast with the ground, thicken it, or make it larger',el,look:looks.get(el.id)})}
+ if(my!==blurRun||cur!==curId)return null;BLUR=out;BL={cur,labels:jobs.length,looks};return{labels:jobs.length,fails:[...out.values()].flat().length}}
+function blurReport(){const by=new Map();blurNow().forEach(([top,x])=>by.set(top,[...(by.get(top)||[]),x]));const rows=[...by],n=rows.flatMap(([,f])=>f).length,
+  /* drawn otherwise since, or new: nothing is known about these */odd=leafList(doc.els).filter(([el])=>BL.looks.get(el.id)!==lookOf(el)&&/<text/.test(built(el).b.body)).length;
+ return`<h4>Blur legibility</h4><p>${BL.labels} label${BL.labels===1?'':'s'} read by OCR as the sheet blurs. This tests how well each label\u2019s shape survives blur (thin strokes, screens, outlines, crowding); contrast is in the size and colour checks above. ${n?`${n} need${n===1?'s':''} much more size than plain black text to read as well.`:odd?'':BLUR.size?'What it flagged is not on the sheet any more.':'All read about as well as plain black text.'}</p>${odd?`<p>${odd} element${odd===1?' changed or was':'s changed or were'} added since this test. Run it again to check ${odd===1?'it':'them'}.</p>`:''}`+rows.map(([e,f])=>`<div class="vi" data-vid="${e.id}"><b>${esc(e.name||e.type)}</b><span>${f.length}</span>${f.map(x=>`<small>${findingLine(x)}</small>`).join('')}</div>`).join('')}
 function scheduleChecks(){clearTimeout(chkT);chkT=setTimeout(runChecks,700)}
 async function runChecks(){const my=++chkRun;try{await document.fonts.ready}catch(e){}const out=new Map();
  for(const [el,top] of leafList(doc.els)){if(my!==chkRun)return;let f=[];try{f=await checkEl(el)}catch(e){}if(f.length){if(!out.has(top.id))out.set(top.id,[]);out.get(top.id).push(...f.map(x=>({...x,el})))}await new Promise(r=>setTimeout(r,0))}
@@ -1551,7 +1560,7 @@ async function runChecks(){const my=++chkRun;try{await document.fonts.ready}catc
   for(const [el,top] of flat(doc.els)){const c=built(el),b=c.b,w=b.w/2,h=b.h/2,a=(el.rot||0)*Math.PI/180,cos=Math.cos(a),sin=Math.sin(a);if(b.cuts||['card','counter'].includes(el.type))continue;/* cut pieces print on their own */if(!c.texts)await checkEl(el);/* a font that came in meanwhile */if(!c.texts)continue;
    const texts=c.texts.map(t=>{const P=[[t.L,t.T],[t.R,t.T],[t.L,t.B],[t.R,t.B]].map(([x,y])=>{x-=b.x+w;y-=b.y+h;return[el.x+w+x*cos-y*sin,el.y+h+x*sin+y*cos]}),X=P.map(p=>p[0]),Y=P.map(p=>p[1]);return{s:t.s,L:Math.min(...X),R:Math.max(...X),T:Math.min(...Y),B:Math.max(...Y)}});
    const f=window.DBChecks.foldChecks(texts,folds);if(f.length)out.set(top.id,[...(out.get(top.id)||[]),...f.map(x=>({...x,el}))])}}
- if(my!==chkRun)return;FIND=out;drawOverlay();if(!$('#vispop').hidden&&$('#vis-rep').dataset.done)$('#vis-print').innerHTML=printReport()}
+ if(my!==chkRun)return;FIND=withBlur(out);drawOverlay();if(!$('#vispop').hidden&&$('#vis-rep').dataset.done&&$('#vis-print'))$('#vis-print').innerHTML=printReport();showBlur()}
 /* fixes that are mechanical and safe to apply without guessing intent; the rest stay advice. A preview applies the change and
    rechecks; Apply keeps it as one undo step, Cancel restores the snapshot taken before it. */
 const FIXES={
@@ -1567,7 +1576,7 @@ const cap1=t=>t.charAt(0).toUpperCase()+t.slice(1);
 function findingLine(x){return`${esc(cap1(x.msg))}. ${esc(cap1(x.model))} needs ${esc(x.condition)}. <i>${esc(cap1(x.fix))}.</i>`}
 function previewBar(){if(!PREVIEW)return'';const e=byId(PREVIEW.id),left=[...FIND.values()].flat().some(x=>x.el&&x.el.id===PREVIEW.id&&x.check===PREVIEW.check);
  return`<div class="fixbar"><div><b>Previewing on ${esc(e?e.name||e.type:'')}:</b> ${esc(PREVIEW.label)}. ${left?'This does not clear the finding yet.':'This clears the finding.'}</div><span><button type="button" class="btn sm" data-fixgo="apply">Apply</button><button type="button" class="btn sm ghost" data-fixgo="cancel">Cancel</button></span></div>`}
-function printReport(){/* overflow is listed with readability above, so it is badged on the canvas but not repeated here */const rows=[...FIND.entries()].map(([id,f])=>[byId(id),f.filter(x=>x.check!=='overflow')]).filter(([e,f])=>e&&f.length);const g=rows.reduce((n,[,f])=>n+f.filter(x=>x.gate).length,0),bd=rows.reduce((n,[,f])=>n+f.filter(x=>!x.gate).length,0);
+function printReport(){/* overflow is listed with readability above, and blur in its own report, so they are badged on the canvas but not repeated here */const rows=[...FIND.entries()].map(([id,f])=>[byId(id),f.filter(x=>!['overflow','blur'].includes(x.check))]).filter(([e,f])=>e&&f.length);const g=rows.reduce((n,[,f])=>n+f.filter(x=>x.gate).length,0),bd=rows.reduce((n,[,f])=>n+f.filter(x=>!x.gate).length,0);
  if(!rows.length)return`<h4>Print and play</h4>${previewBar()}<p class="ok">Nothing to report: lines print, pencil marks show, text clears the cut and the drawing.</p>`;
  return`<h4>Print and play</h4>${previewBar()}<p>${g?`${g} problem${g>1?'s':''} that won\u2019t show on screen but will in print (export asks before going on)`:'No print failures'}${bd?`; ${bd} thing${bd>1?'s':''} to look at`:''}.</p>`+rows.sort((a,b)=>b[1].filter(x=>x.gate).length-a[1].filter(x=>x.gate).length).map(([e,f])=>`<div class="vi${f.some(x=>x.gate)?' gate':''}" data-vid="${e.id}"><b>${esc(e.name||e.type)}</b><span>${f.length}</span>${f.map(x=>`<small>${x.gate?'<span class="gtag">Print</span> ':''}${findingLine(x)}${FIXES[x.check]&&!PREVIEW?` <button type="button" class="fixb" data-fix="${x.check}" data-fid="${x.el.id}">Preview: ${esc(FIXES[x.check].label)}</button>`:''}</small>`).join('')}</div>`).join('')}
 /* the six palette colours as small marks (a 4 mm swatch at 40 cm): Szafir (2018) noticeable-difference model for point marks */

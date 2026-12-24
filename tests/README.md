@@ -7,6 +7,7 @@ What it covers, among other things:
 - `eng.js`: builds every element in every style and checks the output is valid
 - `audit.py`: text placement and collisions in every element and style
 - `d26_vision.py`, `d28_blur.py`: reading at distance and with low acuity (blur model plus OCR)
+- `d75_blur_findings.js`: what the blur test in the editor found keeps its badge and report through edits elsewhere, the sheet check and undo, and goes when the element is drawn otherwise (runs from any checkout, as `d55` and later do)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

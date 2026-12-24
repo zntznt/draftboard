@@ -383,7 +383,7 @@ function add(type,p,at,preId){if(type==='merge'&&!(doc.data||[]).length)sampleDa
   /* goes round the sheet when nothing is in its way. The standard track has 44 spaces; where those would be for giants it runs from 0 to 99 */
   const q=seen||allSheets()[0],was={...el.p},n=ringCount(el.p),own=ringSize(q,el.p,n),long=n===44&&(!own||own.cell>14)&&ringSize(q,el.p,100),to=long?{...long,every:10}:own;if(to){putRound(el,q,to);const S=solid(el),R=doc.els.filter(e=>!e.hidden&&e.type!=='backdrop').flatMap(solid);if(R.some(a=>S.some(b=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y))){el.p=was;el.x=el.y=0}else{ring=q;pos={x:el.x,y:el.y}}}}
  if(!pos)pos=freeSpot(w,h);
- if(!ring){el.x=Math.round(pos.x*2)/2;el.y=Math.round(pos.y*2)/2}if(type==='backdrop'){el.x=0;el.y=0;el.locked=true;doc.els.unshift(el)}else if(ring)doc.els.splice(doc.els.filter(e=>e.type==='backdrop').length,0,el);else doc.els.push(el);draw();select([el.id]);
+ if(!ring){el.x=Math.round(pos.x*2)/2;el.y=Math.round(pos.y*2)/2;const mid=at&&snapOn&&toHex(el,hexSpots(doc.els));if(mid){el.x=r2(el.x+mid.dx);el.y=r2(el.y+mid.dy)}}if(type==='backdrop'){el.x=0;el.y=0;el.locked=true;doc.els.unshift(el)}else if(ring)doc.els.splice(doc.els.filter(e=>e.type==='backdrop').length,0,el);else doc.els.push(el);draw();select([el.id]);
  /* on another sheet than the one being looked at: go there and say so */
  const a=aabb(el),on=!pos.off&&!at&&allSheets().find(q=>a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y),away=on&&seen&&on.id!==seen.id?`Added ${T[type].name} to ${on.name}: ${w>seen.w-10||h>seen.h-10?'it is larger than':'no free space on'} ${seen.name}`:'';if(away)fit({x:on.x,y:on.y,w:on.w,h:on.h});
  if(ring)toast(`Added a score track round ${ring.name}: ${ringText(el)}`,4000);else if(away)toast(away,5000);else if(pos.off){const B=doc.board,x1=Math.max(B.w,el.x+w),y1=Math.max(B.h,el.y+h);fit({x:0,y:0,w:x1,h:y1});const big=allSheets().every(q=>w>q.w-10||h>q.h-10);toast(`Added ${T[type].name} beside the page: ${big?'it is larger than the page':'no free space on it'}`)}else toast(`Added ${T[type].name}`);
@@ -524,6 +524,12 @@ function align(m){const S=selEls().filter(e=>!e.locked);if(!S.length)return;befo
  draw();updArr();if(S.length===1)toast('Aligned to artboard')}
 
 /* ---------------- pointer interaction ---------------- */
+/* the middles of all hexes on the page, also of a map that is turned or in a group; the topmost map comes last */
+const hexSpots=L=>L.filter(o=>!o.hidden).flatMap(o=>{if(o.type==='group')return hexSpots(loosen(o));if(!['hexmap','merge'].includes(o.type))return[];const b=built(o).b;if(!b.hexes)return[];
+ const a=(o.rot||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),mx=o.x+b.w/2,my=o.y+b.h/2;return b.hexes.at.map(([x,y])=>{const dx=x-b.x-b.w/2,dy=y-b.y-b.h/2;return{H:b.hexes.H,x:mx+dx*c-dy*s,y:my+dx*s+dy*c}})});
+/* how far a piece has to move to lie in the middle of the hex it is nearly in the middle of. Farther out it goes where it is put, as in a stack */
+function toHex(el,spots){if(!['counter','icon','image','group'].includes(el.type))return null;const k=coreBox(el),x=k.x+k.w/2,y=k.y+k.h/2;let best=null;
+ for(const q of spots){if(Math.max(k.w,k.h)>q.H*1.5)continue;const d=Math.hypot(q.x-x,q.y-y);if(d<=Math.max(q.H*.2,6/V.z)&&(!best||d<=best.d))best={d,dx:q.x-x,dy:q.y-y,x:q.x,y:q.y}}return best}
 let drag=null,spaceDown=false;
 view.addEventListener('pointerdown',e=>{const cb=e.target.closest&&e.target.closest('.chkb');if(cb){e.preventDefault();select([cb.dataset.chk]);const p=$('#vispop');if(p.hidden)$('#t-vis').click();visCheck();return}view.setPointerCapture(e.pointerId);const w=toWorld(e);closePop();
  if(e.button===1||tool==='hand'||spaceDown||(e.pointerType==='touch'&&!e.target.closest('#els [data-id]'))){drag={k:'pan',sx:e.clientX,sy:e.clientY,tx:V.tx,ty:V.ty};view.classList.add('panning');return}
@@ -531,13 +537,14 @@ view.addEventListener('pointerdown',e=>{const cb=e.target.closest&&e.target.clos
  if(g){const id=g.dataset.id;if(e.shiftKey||e.metaKey||e.ctrlKey){const s=new Set(sel);s.has(id)?s.delete(id):s.add(id);select([...s]);return}
   if(!sel.has(id))select([id]);
   let ids=[...sel];if(e.altKey){ids=dup(0)}
-  drag={k:'move',sx:w.x,sy:w.y,start:ids.map(id=>{const el=byId(id);return{el,x:el.x,y:el.y}}).filter(o=>!o.el.locked),u:union(ids.map(byId)),uc:unionBy(ids.map(byId),coreBox),moved:false};return}
+  drag={k:'move',sx:w.x,sy:w.y,start:ids.map(id=>{const el=byId(id);return{el,x:el.x,y:el.y}}).filter(o=>!o.el.locked),u:union(ids.map(byId)),uc:unionBy(ids.map(byId),coreBox),moved:false};drag.hold=drag.start.find(o=>{const a=aabb(o.el);return w.x>=a.x&&w.x<=a.x+a.w&&w.y>=a.y&&w.y<=a.y+a.h});return}
  if(!e.shiftKey&&sel.size)select([]);drag={k:'marq',sx:w.x,sy:w.y,base:new Set(sel)}});
 view.addEventListener('pointermove',e=>{const w=toWorld(e);$('#coords').textContent=`${r2(w.x).toFixed(1)}, ${r2(w.y).toFixed(1)} mm`;
  if(!drag){const g=e.target.closest('#els [data-id]'),id=g?g.dataset.id:null;if(id!==hoverId){hoverId=id;drawOverlay()}return}
  if(drag.k==='pan'){V.tx=drag.tx+e.clientX-drag.sx;V.ty=drag.ty+e.clientY-drag.sy;applyView();return}
- if(drag.k==='move'){let dx=w.x-drag.sx,dy=w.y-drag.sy;if(!drag.moved){if(Math.hypot(dx,dy)*V.z<3)return;drag.moved=true;before()}
-  guides=[];if(snapOn&&drag.u){const thr=6/V.z,u=drag.u,others=doc.els.filter(o=>!o.hidden&&!sel.has(o.id)&&o.type!=='backdrop').flatMap(o=>[aabb(o),coreBox(o)]);if(doc.board.show&&doc.board.w)others.push({x:0,y:0,w:doc.board.w,h:doc.board.h});
+ if(drag.k==='move'){let dx=w.x-drag.sx,dy=w.y-drag.sy;if(!drag.moved){if(Math.hypot(dx,dy)*V.z<3)return;drag.moved=true;before();if(drag.hold)drag.spots=hexSpots(doc.els.filter(o=>!sel.has(o.id)))}
+  guides=[];const hold=drag.hold,mid=snapOn&&hold&&drag.spots.length&&toHex({...hold.el,x:hold.x+dx,y:hold.y+dy},drag.spots);if(mid){dx+=mid.dx;dy+=mid.dy;guides.push({v:mid.x},{h:mid.y})}
+  else if(snapOn&&drag.u){const thr=6/V.z,u=drag.u,others=doc.els.filter(o=>!o.hidden&&!sel.has(o.id)&&o.type!=='backdrop').flatMap(o=>[aabb(o),coreBox(o)]);if(doc.board.show&&doc.board.w)others.push({x:0,y:0,w:doc.board.w,h:doc.board.h});
    const cx=[];const cy=[];others.forEach(a=>{cx.push(a.x,a.x+a.w/2,a.x+a.w);cy.push(a.y,a.y+a.h/2,a.y+a.h)});
    const best=(mv,cand)=>{let b=null;mv.forEach(m=>cand.forEach(c=>{const d=c-m;if(Math.abs(d)<thr&&(!b||Math.abs(d)<Math.abs(b.d)))b={d,c}}));return b};
    const uc=drag.uc||u,bx=best([u.x+dx,u.x+u.w/2+dx,u.x+u.w+dx,uc.x+dx,uc.x+uc.w+dx],cx),by=best([u.y+dy,u.y+u.h/2+dy,u.y+u.h+dy,uc.y+dy,uc.y+uc.h+dy],cy);

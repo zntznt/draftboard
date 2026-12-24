@@ -60,3 +60,4 @@ timeout 300 node /home/claude/rw-forge-tests/d69_texture_bleed.js | tail -8
 timeout 300 node /home/claude/rw-forge-tests/d70_screens.js | tail -8
 timeout 300 node /home/claude/rw-forge-tests/d71_saving.js | tail -8
 timeout 300 node /home/claude/rw-forge-tests/d72_wargame.js | tail -8
+timeout 300 node /home/claude/rw-forge-tests/d73_counters_on_hexes.js | tail -8

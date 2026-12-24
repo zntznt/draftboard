@@ -18,9 +18,9 @@ const { open } = require('./support/browser.js');
       __forge.draw();
     }, [n, w, h, p, others, sheet]);
     /* the pages: which card titles are on each, where each piece lies, and whether a piece is a back */
-    const print = (paper = 'a4') => page.evaluate(async paper => {
+    const print = (paper = 'a4', empty = false) => page.evaluate(async ([paper, empty]) => {
       const before = JSON.stringify(__forge.doc().els);
-      __playtest.set({ paper, compare: [], lowInk: false, copies: 'fit', duplex: false, testPage: false, stamp: true });
+      __playtest.set({ paper, compare: [], lowInk: false, copies: 'fit', duplex: false, testPage: false, stamp: true, empty });
       const r = await __playtest.buildPlaytest(), pdf = await __ed.toPDF(r.main);
       return {
         same: before === JSON.stringify(__forge.doc().els), tiles: r.tiles, bytes: pdf.byteLength || pdf.size || pdf.length,
@@ -32,7 +32,7 @@ const { open } = require('./support/browser.js');
           };
         }),
       };
-    }, paper);
+    }, [paper, empty]);
     const near = (a, b) => Math.abs(a - b) < .02;
     const wholeOnce = (r, n, what) => {
       const cards = r.pages.flatMap(p => p.pieces.filter(c => c.card));
@@ -105,8 +105,10 @@ const { open } = require('./support/browser.js');
     await project(13, 210, 297, {}, [], false);
     wholeOnce(await print(), 13, 'a deck without a sheet');
     await project(0, 420, 297, {}, [['hexmap', {}, 10, 10]]);
-    r = await print();
+    r = await print('a4', true);
     ok(r.tiles === 4, `a map on A3 takes ${r.tiles} tiles`);
+    r = await print();
+    ok(r.tiles === 1, `a map in one corner of A3 takes ${r.tiles} tiles without the empty ones`);
     errors.forEach(e => fails.push(e));
   } finally { await close(); }
   fails.slice(0, 20).forEach(f => console.log('  FAIL', f));

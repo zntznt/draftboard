@@ -4,7 +4,7 @@ A browser tool for making game surfaces for tabletop prototypes: roll-and-write 
 
 It makes templates for testing and prototyping, not finished art. Final art happens in other tools.
 
-For playtests, Export → Playtest print lays the sheets out on A4 or US Letter at 100% (copies per page, tiles for anything bigger, cut guides), stamps each page with a draft version and a 50 mm scale bar, and can print the same pages in two to four styles under blind letters with a feedback page and a separate key. A print test page puts type at 1.6 to 3.2 mm, line weights, pencil grounds and the palette on your own printer and paper, since only a real print shows what toner saving or a copier does.
+For playtests, Export → Playtest print lays the sheets out on A4 or US Letter at 100% (copies per page, tiles for anything bigger, cut guides), stamps each page with a draft version and a 50 mm scale bar, and can print the same pages in two to four styles under blind letters with a feedback page and a separate key. After an edit it can print only the pages, cards and counters that changed since an earlier version. Tiles with nothing but white paper stay out unless you ask for them, and are named. A print test page puts type at 1.6 to 3.2 mm, line weights, pencil grounds and the palette on your own printer and paper, since only a real print shows what toner saving or a copier does.
 
 For a playtest at a distance, Export → Play online saves the game as pictures: each sheet, each deck in a grid with its back, and the counters, with a text file that says what to fill in for each in Tabletop Simulator and Screentop.
 

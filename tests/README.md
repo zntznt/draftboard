@@ -30,6 +30,7 @@ What it covers, among other things:
 - `d71_saving.js`: every edit is saved, also as the page closes; two tabs, full storage and damaged files lose nothing; pictures and icons travel with a project file
 - `d72_wargame.js`: units and hexes from the designer's own lists arrive with sides, copies and reduced backs, what cannot be read is named, and the print has every letter, cut line and cross in place
 - `d73_counters_on_hexes.js`: a new counter fits whole inside a new map's hexes, and a counter dragged or dropped near the middle of a hex lies exactly in it, on every kind of map; saved maps keep their size
+- `d74_map_pages.js`: after an edit to a map larger than the paper, exactly the pages that look different print again (judged by their pixels), empty pages stay out and are named, and letters, scale and alignment stay as in the full print
 
 ## Running
 
@@ -40,6 +41,6 @@ bash tests/setup.sh
 bash tests/run_all.sh
 ```
 
-`d55` to `d73` run from any checkout. `d55`, `d56`, `d59`, `d60` and `d62` to `d73` drive the editor through Playwright for node: set `PLAYWRIGHT` to the module's path if `require('playwright')` does not find it, and `CHROMIUM` to a browser if Playwright's own is not installed.
+`d55` to `d74` run from any checkout. `d55`, `d56`, `d59`, `d60` and `d62` to `d74` drive the editor through Playwright for node: set `PLAYWRIGHT` to the module's path if `require('playwright')` does not find it, and `CHROMIUM` to a browser if Playwright's own is not installed.
 
 Making the other scripts path-independent is an open task.

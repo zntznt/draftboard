@@ -11,12 +11,12 @@ const { open } = require('./support/browser.js');
   const search = async w => { await page.keyboard.press('Control+k'); await page.keyboard.type(w); const l = await page.evaluate(() => [...document.querySelectorAll('#cmd-list .ci span')].map(s => s.textContent)); await page.keyboard.press('Escape'); return l; };
   /* pieces that lie over a fold, or closer to one than room mm */
   await page.evaluate(() => { window.offPanel = room => { const D = __forge.doc(), P = __ed.panelsOf({ ...D.board, x: 0, y: 0 }); return D.els.filter(e => { const a = __forge.aabb(e); return !P.some(q => a.x >= q.x + room && a.y >= q.y + room && a.x + a.w <= q.x + q.w - room && a.y + a.h <= q.y + q.h - room); }).map(e => e.name); }; });
-  const print = (paper, since = 0) => page.evaluate(async ([paper, since]) => {
-    __ed.PTX.set({ paper, compare: [], lowInk: false, copies: 'fit', duplex: false, testPage: false, stamp: true });
+  const print = (paper, since = 0, empty = false) => page.evaluate(async ([paper, since, empty]) => {
+    __ed.PTX.set({ paper, compare: [], lowInk: false, copies: 'fit', duplex: false, testPage: false, stamp: true, empty });
     __ed.PTX.playtestChange({ id: 'pt-since', value: String(since) });
     const { note, r } = await __ed.PTX.exportPlaytest();
     return { note, pages: r.main.map(p => ({ w: p.W, h: p.H, words: [...new DOMParser().parseFromString(p.svg, 'image/svg+xml').querySelectorAll('text')].map(t => t.textContent) })) };
-  }, [paper, since]);
+  }, [paper, since, empty]);
   try {
     /* ---- adding pieces ---- */
     for (const [board, n] of [[SCREEN, 3], ['Screen, 3 Letter panels', 3], ['Screen, 4 tall Letter panels', 4], ['Quad-fold board 18×18 in', 4], ['A4', 1]]) {
@@ -91,8 +91,14 @@ const { open } = require('./support/browser.js');
     r = await print('a4');
     ok(r.pages.length === 4 && r.pages[0].words.join().match(/Lantern/i), `a card on a panel that is a page prints elsewhere: ${r.pages.length} pages`);
     await page.evaluate(() => { __forge.doc().els.pop(); __forge.draw(); });
-    r = await print('letter');
+    r = await print('letter', 0, true);
     ok(r.pages.length === 8 && r.pages.every(p => p.w === 215.9 || p.w === 279.4), `on Letter ${r.pages.length} pages`);
+    /* a panel keeps its full width, even where a strip of it is empty; the sheet beside the screen does without its empty end */
+    r = await print('letter');
+    ok(r.pages.length === 7 && /Left out 1 empty page: (?!.*panel).* tile [AB]\d\./.test(r.note), `on Letter without empty pages: ${r.pages.length} pages, "${r.note}"`);
+    await page.evaluate(() => { const D = __forge.doc(); window.__els = D.els; const P = __ed.panelsOf({ ...D.board, x: 0, y: 0 }); D.els = [__ed.mk('text', { text: 'Rumours' }, { x: P[0].x + 12, y: P[0].y + 12 })]; __forge.draw(); });
+    r = await print('letter'); ok(r.pages.length >= 6 && !/Left out[^.]*panel/.test(r.note), `a screen with one word on it: ${r.pages.length} pages, "${r.note}"`);
+    await page.evaluate(() => { __forge.doc().els = window.__els; __forge.draw(); });
 
     /* ---- a copy stands beside its original, then on the next row; it stays on its panel and in its frame ---- */
     const copies = (code, n) => page.evaluate(([code, n]) => { new Function('D', 'mk', code)(__forge.doc(), __ed.mk); __forge.draw(); const D = __forge.doc(); __forge.select([D.els.at(-1).id]); const k = D.els.length - 1; for (let i = 0; i < n; i++) __ed.dup(); return D.els.slice(k).map(e => [e.x, e.y].map(Math.round).join()).join(' '); }, [code, n]);

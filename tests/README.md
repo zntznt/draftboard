@@ -8,6 +8,7 @@ What it covers, among other things:
 - `audit.py`: text placement and collisions in every element and style
 - `d26_vision.py`, `d28_blur.py`: reading at distance and with low acuity (blur model plus OCR)
 - `d75_blur_findings.js`: what the blur test in the editor found keeps its badge and report through edits elsewhere, the sheet check and undo, and goes when the element is drawn otherwise (runs from any checkout, as `d55` and later do)
+- `d76_library_loading.js`: when a file loaded on demand fails or never comes (the reader of the blur test, the PDF and ZIP libraries, fonts), a message says so and the next try works; nothing asked for in one project lands in another (runs from any checkout; `blur` or `export` runs half of it)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

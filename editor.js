@@ -180,7 +180,7 @@ const lnDone=new Map();function lnFace(f,wt){if(!RW.OLDSTYLE.includes(f)||!PDF_F
 const blDone=new Map();
 function loadBundled(f){if(!PDF_FONTS[f]||isCustom(f))return Promise.resolve(false);
  if(!blDone.has(f))blDone.set(f,Promise.all(PDF_FONTS[f].map(w=>(ORIGINAL_TTF.has(f)?Promise.resolve(`url(fonts/${f.replace(/ /g,'_')}-${w}.ttf)`):bundledFont(f,w).then(b=>b&&Uint8Array.from(atob(b),c=>c.charCodeAt(0)).buffer))
-  .then(src=>{if(!src)return false;return new FontFace(f,src,{weight:String(w)}).load().then(x=>{document.fonts.add(x);return true})}).catch(()=>false))).then(r=>{RW.clearWidths();return r.every(Boolean)}));
+  .then(src=>{if(!src)return false;return new FontFace(f,src,{weight:String(w)}).load().then(x=>{document.fonts.add(x);return true})}).catch(()=>{fontOut.add(f+'|'+w);return false}))).then(r=>{RW.clearWidths();return r.every(Boolean)}));
  return blDone.get(f)}
 function ensureFace(f,ital,wt){if(!f)return;const key=f+'|'+(ital?'i':'n')+'|'+wt;if(measured.has(key)||measuring.has(key))return;
  /* deferred one tick: the bundle's tables are declared further down this file. Google serves only what the bundle lacks: other families, and true italics. */
@@ -188,7 +188,7 @@ function ensureFace(f,ital,wt){if(!f)return;const key=f+'|'+(ital?'i':'n')+'|'+w
 const roleFaces=st=>{const lw=st.labelWeight,ls=st.labelStyle;return[[st.font,st.fontStyle,st.weight],[st.labelFont,ls,lw],[st.titleFont||st.labelFont,st.titleStyle||ls,st.titleWeight||lw],[st.bodyFont,st.bodyStyle,st.bodyWeight||500],...(st.numSmall?[[st.numSmall,'normal',700]]:[])]};
 function ensureFont(f){if(!f)return;ensureFace(f,false,700)}
 const ensureFonts=st=>roleFaces({...RW.STYLE_DEF,...st}).forEach(([f,it,w])=>ensureFace(f,it==='italic',Math.round((+w||400)/100)*100));
-const fontsIn=st=>{ensureFonts(st);return Promise.all([...measuring.values()])};
+const fontsIn=st=>{ensureFonts(st);return inTime(Promise.all([...measuring.values()])).catch(()=>{})};/* one that never comes is named when it is embedded */
 /* uploaded fonts live in IndexedDB so they survive reloads; they never leave the viewer's browser except inside a saved project file */
 const IDB={db:null};function idb(){return new Promise((res,rej)=>{if(IDB.db)return res(IDB.db);try{const r=indexedDB.open('rwforge',2);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('fonts'))r.result.createObjectStore('fonts',{keyPath:'id'});if(!r.result.objectStoreNames.contains('images'))r.result.createObjectStore('images',{keyPath:'name'})};r.onsuccess=()=>{IDB.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
 const idbTx=(mode,fn,store='fonts')=>idb().then(db=>new Promise((res,rej)=>{const t=db.transaction(store,mode),st=t.objectStore(store);const q=fn(st);t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
@@ -810,17 +810,24 @@ function symbolSheet(list,o){const cols=Math.ceil(Math.sqrt(list.length)),gap=8,
   if(i&&i%cols===0){x=0;y+=rowH+gap+lab;rowH=0}uses+=`<use href="#${s}" x="${r2(x)}" y="${r2(y)}" width="${r2(a.w+2)}" height="${r2(a.h+2)}"/>`+(o.labels?`<text x="${r2(x)}" y="${r2(y+a.h+2+3.2)}" font-family="Geist, Arial, sans-serif" font-size="2.8" fill="#71717a">${esc(slug(e.name))}</text>`:'');x+=a.w+2+gap;rowH=Math.max(rowH,a.h+2)});
  const d=defsOf(defs);const W=r2(Math.max(...(()=>{let xx=0,mx=0;list.forEach((e,i)=>{if(i&&i%cols===0)xx=0;const a=aabb(e);xx+=a.w+2+gap;mx=Math.max(mx,xx-gap)});return[mx]})())+2),Hh=r2(y+rowH+lab+2);
  return{W,H:Hh,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${Hh}mm" viewBox="-1 -1 ${W} ${Hh}"><defs>${d}${syms}</defs>${uses}</svg>`}}
-const loadJS=src=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('could not load a library from '+new URL(src).host));document.head.appendChild(s)});
+/* Files loaded on demand. Each is asked for once, also when several wait for it; one that fails, or does not come in PATIENCE ms, is
+   forgotten, so the next try asks again */
+const PATIENCE=6e4,noLoad=what=>new Error(what+' did not load. Check the connection and try again'),loads=new Map();
+const inTime=p=>new Promise((ok,no)=>{const t=setTimeout(()=>no(new Error('no answer')),PATIENCE);p.then(v=>{clearTimeout(t);ok(v)},e=>{clearTimeout(t);no(e)})});
+const loadJS=src=>{if(!loads.has(src))loads.set(src,new Promise((ok,no)=>{const s=document.createElement('script'),fail=()=>{clearTimeout(t);loads.delete(src);s.remove();no(noLoad(`a part of Draftboard (${src.split('/').pop()})`))},t=setTimeout(fail,PATIENCE);
+ s.src=src;s.onload=()=>{clearTimeout(t);ok()};s.onerror=fail;document.head.appendChild(s)}));return loads.get(src)};
 /* PDF fonts: Draftboard bundles every built-in style font (fonts/, loaded only when an export needs them);
    uploaded TrueType fonts are embedded from the project. Anything else falls back to Helvetica and is reported. */
 const PDF_FONTS={"Comic Neue":[400,700],"Alegreya":[400,500,600,700,800],"Alegreya SC":[400,500,700,800],"Archivo":[400,500,600,700,800],"Baloo 2":[400,500,600,700,800],"Bangers":[400],"Barlow":[400,500,600,700,800],"Barlow Condensed":[400,500,600,700,800],"Bebas Neue":[400],"Bungee":[400],"Caveat":[400,500,600,700],"Chakra Petch":[400,500,600,700],"Cinzel":[400,500,600,700,800,900],"Fraunces":[400,500,600,700,800],"IBM Plex Mono":[400,500,600,700],"IBM Plex Serif":[400,500,600,700],"IM Fell English":[400],"IM Fell English SC":[400],"Inter Tight":[400,500,600,700,800],"Josefin Sans":[400,600,700],"Limelight":[400],"Nunito":[400,500,600,700,800],"Oswald":[400,500,600,700],"Patrick Hand":[400],"Pirata One":[400],"Poiret One":[400],"Press Start 2P":[400],"Righteous":[400],"Roboto Slab":[400,500,600,700,800],"Rye":[400],"Shippori Mincho":[400,500,600,700,800],"Silkscreen":[400,700],"Space Grotesk":[400,500,600,700],"Space Mono":[400,700],"Special Elite":[400],"Stardos Stencil":[400,700],"VT323":[400],"Zen Kaku Gothic New":[400,500,700],"Young Serif":[400],"Alfa Slab One":[400],"DotGothic16":[400],"Uncial Antiqua":[400],"Overpass":[400,500,600,700,800],"Fira Sans Condensed":[400,500,600,700,800]};Object.assign(PDF_FONTS,window.RW_PDF_EXTRA||{});
 /* Families whose OFL licence reserves the font name ship as the designer's original, unmodified .ttf files (a cut-down copy
    could not keep the name); every other family ships as a Latin subset in fonts/*.js. Either way this returns the font as base64. */
 const ORIGINAL_TTF=new Set(['Alfa Slab One','IBM Plex Mono','IBM Plex Serif','Josefin Sans','Limelight','Pirata One','Press Start 2P','Righteous','Rye','Stardos Stencil','Uncial Antiqua']);
-const fontB64=new Map();
+const fontB64=new Map(),fontOut=new Set();
+/* weights that did not load, as family|weight. They are asked for again by the next export or blur test: not by every edit, nor by every element of one export */
+const fontsAgain=()=>fontOut.forEach(k=>fontB64.delete(k));
 function bundledFont(fam,w){const key=fam+'|'+w,base='fonts/'+fam.replace(/ /g,'_')+'-'+w;if(fontB64.has(key))return fontB64.get(key);
- const pr=(ORIGINAL_TTF.has(fam)?fetch(base+'.ttf').then(r=>r.ok?r.arrayBuffer():null).then(d=>d?b64(d):null)
-  :loadJS(base+'.js').then(()=>(window.RW_FONTFILES||{})[key]||null)).catch(()=>null);fontB64.set(key,pr);return pr}
+ const pr=(ORIGINAL_TTF.has(fam)?inTime(fetch(base+'.ttf').then(r=>r.ok?r.arrayBuffer():null)).then(d=>d?b64(d):null)
+  :loadJS(base+'.js').then(()=>(window.RW_FONTFILES||{})[key]||null)).catch(()=>null).then(d=>{if(!d)fontOut.add(key);else if(fontOut.delete(key)){/* the screen can have it now, too */blDone.delete(fam);for(const M of [lnDone,measured])[...M.keys()].forEach(k=>k.startsWith(fam+'|')&&M.delete(k))}return d});fontB64.set(key,pr);return pr}
 const nearW=(ws,w)=>ws.reduce((b,x)=>Math.abs(x-w)<Math.abs(b-w)||(Math.abs(x-w)===Math.abs(b-w)&&x>b)?x:b,ws[0]);
 const isTT=d=>{try{const v=new DataView(d instanceof ArrayBuffer?d:d.buffer);const t=v.getUint32(0);return t===0x00010000||t===0x74727565}catch(e){return false}};
 async function pdfFontB64(fam,wt,it){const up=CF.filter(c=>c.family===fam&&c.data&&isTT(c.data));if(up.length){const pick=up.filter(c=>(c.style==='italic')===!!it);const L=pick.length?pick:up,w=nearW(L.map(c=>+c.weight||400),wt);return b64((L.find(c=>(+c.weight||400)===w)||L[0]).data)}
@@ -833,14 +840,14 @@ async function pdfFonts(pdf,svg,miss){const need=new Map();svg.querySelectorAll(
 async function pdfGlyphs(pdf,svg){const lacks=t=>{const fam=(t.getAttribute('font-family')||'').split(',')[0].replace(/['"]/g,'').trim(),wt=+(t.getAttribute('font-weight')||400)||400,it=t.getAttribute('font-style')==='italic',style=wt==400?(it?'italic':'normal'):wt==700?(it?'bolditalic':'bold'):wt+(it?'italic':'normal'),have=pdf.getFontList();let m=null;
   for(const s of [style,wt==700&&it?'bolditalic':style])if(have[fam]&&have[fam].includes(s))m=pdf.internal.getFont(fam,s).metadata;return[...t.textContent].some(c=>/\S/.test(c)&&(m&&m.characterToGlyph?!m.characterToGlyph(c.codePointAt(0)):c.codePointAt(0)>255))};
  for(const t of [...svg.querySelectorAll('text')].filter(lacks)){const b=t.getBBox(),pad=.3+(+t.getAttribute('stroke-width')||0),x=b.x-pad,y=b.y-pad,w=b.width+2*pad,h=b.height+2*pad,c=t.cloneNode(true);if(!(b.width>0&&b.height>0))continue;c.removeAttribute('transform');
-  const body=`<svg xmlns="http://www.w3.org/2000/svg" width="${r2(w)}mm" height="${r2(h)}mm" viewBox="${x} ${y} ${w} ${h}">${new XMLSerializer().serializeToString(c)}</svg>`,png=await toPNG({W:r2(w),H:r2(h),svg:body},600),im=document.createElementNS('http://www.w3.org/2000/svg','image');
+  const body=`<svg xmlns="http://www.w3.org/2000/svg" width="${r2(w)}mm" height="${r2(h)}mm" viewBox="${x} ${y} ${w} ${h}">${new XMLSerializer().serializeToString(c)}</svg>`,png=await toPNG0({W:r2(w),H:r2(h),svg:body,css:await bundledFontCSS(body).catch(()=>'')/* then it is named with the others */},600),im=document.createElementNS('http://www.w3.org/2000/svg','image');
   for(const [k,v] of Object.entries({x,y,width:w,height:h,preserveAspectRatio:'none',href:await blobToDataURL(png)}))im.setAttribute(k,v);im.setAttributeNS('http://www.w3.org/1999/xlink','xlink:href',im.getAttribute('href'));for(const k of ['transform','opacity'])if(t.getAttribute(k))im.setAttribute(k,t.getAttribute(k));t.replaceWith(im)}}
 async function toPDF(pages){await loadJS('vendor/jspdf.umd.min.js');await loadJS('vendor/svg2pdf.umd.min.js');
  const {jsPDF}=window.jspdf;let doc_=null;const miss=new Set();for(const p of pages){const o=p.W>p.H?'landscape':'portrait';if(!doc_)doc_=new jsPDF({unit:'mm',format:[p.W,p.H],orientation:o});else doc_.addPage([p.W,p.H],o);
   const el=new DOMParser().parseFromString(p.svg,'image/svg+xml').documentElement,host=document.createElement('div');host.style.cssText='position:absolute;left:-99999px;top:0';host.appendChild(document.importNode(el,true));document.body.appendChild(host);
-  try{await pdfFonts(doc_,host.firstChild,miss);await pdfGlyphs(doc_,host.firstChild);/* a pattern is drawn in points, whatever the page's unit */host.querySelectorAll('pattern').forEach(q=>q.setAttribute('patternTransform',`${q.getAttribute('patternTransform')||''} scale(${72/25.4})`));await window.svg2pdf.svg2pdf(host.firstChild,doc_,{x:0,y:0,width:p.W,height:p.H})}finally{host.remove()}}if(miss.size)setTimeout(()=>toast(location.protocol==='file:'&&[...miss].some(f=>ORIGINAL_TTF.has(f))?`PDF: ${[...miss].join(', ')} print in Helvetica because Draftboard was opened as a file, and the browser blocks font files there. Open it from a web server (or its GitHub Pages site) to embed ${miss.size>1?'them':'it'}.`:`PDF: ${[...miss].join(', ')} could not be embedded and print in Helvetica. Upload a .ttf of ${miss.size>1?'them':'it'} in Style → Fonts to embed.`),400);return doc_.output('arraybuffer')}
+  try{await pdfFonts(doc_,host.firstChild,miss);await pdfGlyphs(doc_,host.firstChild);/* a pattern is drawn in points, whatever the page's unit */host.querySelectorAll('pattern').forEach(q=>q.setAttribute('patternTransform',`${q.getAttribute('patternTransform')||''} scale(${72/25.4})`));await window.svg2pdf.svg2pdf(host.firstChild,doc_,{x:0,y:0,width:p.W,height:p.H})}finally{host.remove()}}if(miss.size)setTimeout(()=>toast(location.protocol==='file:'&&[...miss].some(f=>ORIGINAL_TTF.has(f))?`PDF: ${[...miss].join(', ')} print in Helvetica because Draftboard was opened as a file, and the browser blocks font files there. Open it from a web server (or its GitHub Pages site) to embed ${miss.size>1?'them':'it'}.`:[...miss].every(f=>PDF_FONTS[f])?`PDF: ${[...miss].join(', ')} did not load, so the text prints in Helvetica. Check the connection and export again.`:`PDF: ${[...miss].join(', ')} could not be embedded and print in Helvetica. Upload a .ttf of ${miss.size>1?'them':'it'} in Style → Fonts to embed.`),400);return doc_.output('arraybuffer')}
 async function bundledFontCSS(svgText){const host=document.createElement('div');host.innerHTML=svgText;const seen=new Map();host.querySelectorAll('text').forEach(t=>{const fam=(t.getAttribute('font-family')||'').split(',')[0].replace(/['"]/g,'').trim(),wt=+(t.getAttribute('font-weight')||400)||400;if(PDF_FONTS[fam]&&!CF.some(c=>c.family===fam))seen.set(fam+'|'+nearW(PDF_FONTS[fam],wt),[fam,nearW(PDF_FONTS[fam],wt),wt])});
- let css='';for(const [fam,w] of seen.values()){const d=await pdfFontB64(fam,w,false);if(d)css+=`@font-face{font-family:'${fam}';font-weight:${w};src:url(data:font/ttf;base64,${d})}`}return css}
+ let css='';for(const [fam,w] of seen.values()){const d=await pdfFontB64(fam,w,false);if(d)css+=`@font-face{font-family:'${fam}';font-weight:${w};src:url(data:font/ttf;base64,${d})}`;else if(location.protocol!=='file:')/* there the browser never hands them out */throw noLoad('the font '+fam)}return css}
 async function toPNG(p,dpi){p={...p,css:await bundledFontCSS(p.svg)};return toPNG0(p,dpi)}
 function toPNG0(p,dpi){return new Promise((ok,no)=>{const px=v=>Math.max(1,Math.round(v/25.4*dpi)),c=document.createElement('canvas');c.width=px(p.W);c.height=px(p.H);if(c.width*c.height>60e6)return no(new Error('image too large at this DPI'));
  const css=fontCSS(usedFamilies(doc))+(p.css||''),img=new Image(),url=URL.createObjectURL(new Blob([p.svg.replace(/width="[\d.]+mm" height="[\d.]+mm"/,`width="${c.width}" height="${c.height}"`).replace(/(<svg[^>]*>)/,css?`$1<style>${css}</style>`:'$1')],{type:'image/svg+xml'}));
@@ -868,8 +875,9 @@ $('#m-export').addEventListener('click',async e=>{const b=e.target.closest('butt
  if(b.id==='ex-copy'){try{const s=EX.scope==='each'?sceneSVG(exList(),{margin:EX.margin,guides:EX.guides}):single();await navigator.clipboard.writeText(s.svg);msg.textContent='SVG copied. In Illustrator, paste onto an artboard.'}catch(err){msg.textContent='Copy was blocked by the browser.'}return}
  if(b.id!=='ex-go'||!DL)return;
  {const G=gatesFor(exList().flatMap(e=>e.type==='group'?[e]:[e]));if(G.length&&!b.dataset.ok){b.dataset.ok='1';b.textContent='Export anyway';msg.innerHTML=`<b>${G.length} print problem${G.length>1?'s':''}:</b> ${G.slice(0,3).map(x=>`${esc(x.el.name||x.el.type)}: ${esc(x.msg)}`).join('; ')}${G.length>3?'; and more (see Check this sheet)':''}.`;return}}
- delete b.dataset.ok;b.disabled=true;const o=b.innerHTML;b.textContent='Working…';
- try{if(EX.scope==='play'||EX.scope==='online'){const r=await(EX.scope==='play'?exportPlaytest():PTX.exportOnline());await DL.save({filename:r.file,data:r.data});msg.textContent=`${DL.kind==='browser'?'Downloaded':'Saved'} ${r.file}: ${r.note}`;return}
+ delete b.dataset.ok;b.disabled=true;const o=b.innerHTML,at=doc,save=f=>{if(doc!==at)throw new Error('another project was opened meanwhile');return DL.save(f)};b.textContent='Working…';fontsAgain();
+ /* the window may have been drawn again, or closed, in the meantime */const say=t=>{$('#ex-msg').textContent=t};
+ try{if(EX.scope==='play'||EX.scope==='online'){const r=await(EX.scope==='play'?exportPlaytest():PTX.exportOnline());await save({filename:r.file,data:r.data});say(`${DL.kind==='browser'?'Downloaded':'Saved'} ${r.file}: ${r.note}`);return}
   const produce=async()=>{let file,data;
   if(EX.scope==='sheets'){const SH=allSheets(),pages=SH.map(q=>({...sceneSVG(exList(),{sheet:q,guides:EX.guides,pdf:EX.fmt==='pdf',paper:EX.paper}),name:q.name}));
    if(EX.fmt==='pdf'){data=await toPDF(pages);file=baseName()+'.pdf'}else{await loadJS('vendor/jszip.min.js');const z=new window.JSZip(),used={};
@@ -883,8 +891,8 @@ $('#m-export').addEventListener('click',async e=>{const b=e.target.closest('butt
   let file,data;if(EX.die==='separate'){EXRUN={die:'none',nicks:EX.nicks};const A=await produce();EXRUN={die:'with',nicks:EX.nicks};const B=await produce();EXRUN={die:'with',nicks:false};
    await loadJS('vendor/jszip.min.js');const z=new window.JSZip(),sfx=(f,s)=>f.replace(/(\.[a-z]+)$/,s+'$1');z.file(sfx(A.file,'-art'),A.data);z.file(sfx(B.file,'-dielines'),B.data);data=await z.generateAsync({type:'blob'});file=baseName()+'-print.zip'}
   else{EXRUN={die:EX.die,nicks:EX.nicks};({file,data}=await produce());EXRUN={die:'with',nicks:false}}
-  await DL.save({filename:file,data});msg.textContent=`${DL.kind==='browser'?'Downloaded':'Saved'} ${file}`}
- catch(err){msg.textContent=err&&err.code==='declined'?'Download cancelled.':err&&err.code==='rate_limited'?'A save prompt is already open.':'Export failed: '+((err&&err.message)||err)}
+  await save({filename:file,data});say(`${DL.kind==='browser'?'Downloaded':'Saved'} ${file}`)}
+ catch(err){say(err&&err.code==='declined'?'Download cancelled.':err&&err.code==='rate_limited'?'A save prompt is already open.':'Export failed: '+((err&&err.message)||err));if($('#m-export').hidden)toast($('#ex-msg').textContent)}
  finally{EXRUN={die:'with',nicks:false};b.disabled=false;b.innerHTML=o}});
 $('#b-export').addEventListener('click',openExport);
 
@@ -1416,11 +1424,13 @@ function applyVision(){applySeat();const g=$('#vis'),on=VSN.c!=='normal'||VSN.a>
  const sg=visSigmaMM(VSN.a,vDist());if(VSN.c==='normal'&&!(sg>0)){g.removeAttribute('filter');$('#visdefs').innerHTML='';return}/* an empty filter would hide the drawing */$('#visdefs').innerHTML=`<filter id="visf" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="linearRGB">${VSN.c!=='normal'?`<feColorMatrix type="matrix" values="${visMat(VSN.c)}"/>`:''}${sg>0?`<feGaussianBlur stdDeviation="${sg.toFixed(3)}"/>`:''}</filter>`;g.setAttribute('filter','url(#visf)')}
 function visSeg(id,key,num){$(id).addEventListener('click',ev=>{const b=ev.target.closest('button[data-v]');if(!b)return;$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));VSN[key]=num?+b.dataset.v:b.dataset.v;applyVision();if($('#vis-rep').dataset.done)visCheck()})}
 visSeg('#vis-c','c');visSeg('#vis-a','a',1);visSeg('#vis-d','d',1);visSeg('#vis-s','s');
-$('#vis-blur').addEventListener('click',async()=>{const bt=$('#vis-blur'),free=()=>{delete bt.dataset.busy;bt.textContent='Blur test'};
- if(bt.dataset.busy){blurRun++;free();blurBox().remove();showBlur();return}
- const run=bt.dataset.busy=String(blurRun+1);bt.textContent='Stop';blurBox().innerHTML='<p>Loading the reader (about 15 MB, once)…</p>';
- try{if(!await runBlur((i,n)=>{blurBox().innerHTML=`<p>Reading label ${i} of ${n}…</p>`})){/* stopped, or another project was opened */if(bt.dataset.busy===run){free();blurBox().remove();showBlur()}return}free();FIND=withBlur(FIND);drawOverlay();showBlur()}
- catch(e){free();blurBox().innerHTML=`<p>The blur test could not start: ${esc(String(e&&e.message||e))}</p>`}});
+const blurStop=()=>{blurRun++;blurErr=null;const bt=$('#vis-blur');delete bt.dataset.busy;bt.textContent='Blur test';blurBox().remove()};
+$('#vis-blur').addEventListener('click',async()=>{const bt=$('#vis-blur');if(bt.dataset.busy){blurStop();showBlur();return}
+ const run=bt.dataset.busy=String(blurRun+1);blurAt=curId;blurErr=null;fontsAgain();bt.textContent='Stop';blurBox().innerHTML='<p>Loading the reader (about 15 MB, once)…</p>';let r=null,err=null;
+ try{r=await runBlur((i,n)=>{blurBox().innerHTML=`<p>Reading label ${i} of ${n}…</p>`})}catch(e){err=e}
+ if(bt.dataset.busy!==run)return;/* stopped */blurStop();
+ if(r){FIND=withBlur(FIND);drawOverlay()}else if(err)blurErr=err;
+ showBlur()});
 $('#t-vis').addEventListener('click',()=>{const p=$('#vispop');p.hidden=!p.hidden;$('#t-vis').setAttribute('aria-expanded',String(!p.hidden));applyVision()});
 $('#vis-off').addEventListener('click',()=>{VSN.c='normal';VSN.a=20;VSN.s='held';['#vis-c','#vis-a','#vis-s'].forEach(id=>$(id).querySelectorAll('button').forEach((x,i)=>x.setAttribute('aria-pressed',i?'false':'true')));applyVision()});
 $('#vis-check').addEventListener('click',()=>visCheck());
@@ -1504,7 +1514,7 @@ async function checkEl(el){const c=built(el);if(CHK.has(c))return CHK.get(c);con
    so a label that still reads at 2.83 passes on one OCR pass; only the rest climb the whole ladder, and those at 1.9x or more are
    confirmed with jittered crops before they count. */
 const BL_LEV=[null,8,5.66,4,2.83,2,1.41,1],BL_XH=28,BL_PEN=2.8,BL_WL='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-%/',BL_WD='0123456789+-%/x';
-let OCRW=null,BLUR=new Map(),blurRun=0,BL=null;
+let OCRW=null,BLUR=new Map(),blurRun=0,blurAt=null,blurErr=null,BL=null;
 /* The test runs on demand, the other checks after every edit. What it found holds for as long as the element is drawn as it was read,
    so each finding keeps that drawing. BL: the last test, with its project, how many labels it read, and every element's drawing */
 const LOOK=new WeakMap(),lookOf=el=>{const c=built(el);if(!LOOK.has(c))LOOK.set(c,RW.drawn(c.b.body+c.defs));return LOOK.get(c)+eff(el).paper};
@@ -1512,14 +1522,21 @@ const blurHere=()=>!!BL&&BL.cur===curId;
 const blurNow=()=>{const F=blurHere()?[...BLUR.values()].flat():[];return F.length?leafList(doc.els).flatMap(([el,top])=>F.filter(x=>x.el.id===el.id&&x.look===lookOf(el)).map(x=>[top,{...x,el}])):[]};
 const withBlur=F=>{const out=new Map([...F].map(([id,f])=>[id,f.filter(x=>x.check!=='blur')]).filter(([,f])=>f.length));blurNow().forEach(([top,x])=>out.set(top.id,[...(out.get(top.id)||[]),x]));return out};
 const blurBox=()=>{let b=$('#vis-blurrep');if(!b){b=document.createElement('div');b.id='vis-blurrep';$('#vis-rep').appendChild(b)}return b};
-function showBlur(){if($('#vis-blur').dataset.busy||!BL)return;if(blurHere())blurBox().innerHTML=blurReport();else blurBox().remove()}
-async function ocrWorker(){if(OCRW)return OCRW;await loadJS('vendor/tesseract/tesseract.min.js');
- OCRW=await Tesseract.createWorker('eng',1,{workerPath:'vendor/tesseract/worker.min.js',corePath:'vendor/tesseract/',langPath:'vendor/tesseract',gzip:true,workerBlobURL:false,cacheMethod:'none',logger:()=>{}});return OCRW}
+function showBlur(){if($('#vis-blur').dataset.busy){if(blurAt===curId)return;blurStop()/* another project was opened */}if(blurErr&&blurAt!==curId)blurErr=null;
+ if(blurErr)blurBox().innerHTML=`<p>The blur test could not finish: ${esc(String(blurErr.message||blurErr))}.</p>`;else if(blurHere())blurBox().innerHTML=blurReport();else blurBox().remove()}
+/* one reader for every test, started once. A start that fails, or stays silent for twice PATIENCE, is forgotten as above */
+async function ocrWorker(){if(OCRW&&(await OCRW).gone)OCRW=null;if(!OCRW){const p=OCRW=startReader();p.catch(()=>{if(OCRW===p)OCRW=null})}return OCRW}
+async function startReader(){await loadJS('vendor/tesseract/tesseract.min.js');
+ return new Promise((ok,no)=>{let t,over=false;const end=()=>{clearTimeout(t);over=true},fail=()=>{if(over)return;end();no(noLoad('the reader'))},wait=()=>{clearTimeout(t);if(!over)t=setTimeout(fail,2*PATIENCE)};wait();
+  Tesseract.createWorker('eng',1,{workerPath:'vendor/tesseract/worker.min.js',corePath:'vendor/tesseract/',langPath:'vendor/tesseract',gzip:true,workerBlobURL:false,cacheMethod:'none',logger:wait,errorHandler:fail}).then(w=>{if(over)return w.terminate();end();ok(w)},fail)})}
 const blNorm=t=>t.toLowerCase().replace(/[^a-z0-9]/g,''),blNum=t=>/^[\s0-9+\-\u2212\u2013%/x\u00d7]+$/.test(t);
+let blTurn=Promise.resolve();
 async function blReads(w,src,c,str,invert,jit=0){const k=jit===2?1.04:1,cv=document.createElement('canvas');cv.width=Math.round(src.width*k);cv.height=Math.round(src.height*k);const g=cv.getContext('2d');g.fillStyle=invert?'#000':'#fff';g.fillRect(0,0,cv.width,cv.height);
  g.filter=`grayscale(1)${invert?' invert(1)':''}${c?` blur(${(BL_XH*k/(Math.PI*Math.SQRT2*c)).toFixed(3)}px)`:''}`;g.drawImage(src,jit===1?1:0,0,cv.width,cv.height);
- await w.setParameters({tessedit_pageseg_mode:blNorm(str).length===1?'10':(str.trim().includes(' ')?'7':'8'),tessedit_char_whitelist:blNum(str)?BL_WD:BL_WL});
- const r=await w.recognize(cv);return blNorm(r.data.text).includes(blNorm(str))}
+ /* a test that was stopped may still be reading its last label */const before=blTurn;let done;blTurn=new Promise(ok=>done=ok);await before;
+ try{if(w.gone)throw 0;await inTime(w.setParameters({tessedit_pageseg_mode:blNorm(str).length===1?'10':(str.trim().includes(' ')?'7':'8'),tessedit_char_whitelist:blNum(str)?BL_WD:BL_WL}));
+  const r=await inTime(w.recognize(cv));return blNorm(r.data.text).includes(blNorm(str))}
+ catch(e){if(!w.gone){w.gone=true;w.terminate()}throw new Error('the reader stopped. Try again')}finally{done()}}
 const blAny=async(w,src,c,str,act,jit=0)=>await blReads(w,src,c,str,false,jit)||(act&&await blReads(w,src,c,str,true,jit));
 /* tests/blur/confirm.py: OCR on a single noisy character can stop the ladder early, so a flagged label is re-read with three
    jittered crops (as is, 1 px shift, 4% larger); a step reads when two of the three do, and the ladder ends after two missed steps */
@@ -1531,7 +1548,7 @@ function blRef(q,m,K){const W=Math.ceil((q.R-q.L+2*m.x)*K),H=Math.ceil((q.B-q.T+
 async function blAct(c,q,m,K,css,paper){const vb={x:q.L-m.x,y:q.T-m.y,w:q.R-q.L+2*m.x,h:q.B-q.T+2*m.y},b=c.b;
  const im=await visRaster(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w}mm" height="${vb.h}mm"><style>${css}</style><defs>${c.defs}</defs><rect x="${vb.x}" y="${vb.y}" width="${vb.w}" height="${vb.h}" fill="${paper}"/>${b.body}</svg>`,vb.w,vb.h,K);
  if(!im)return null;const cv=document.createElement('canvas');cv.width=im.width;cv.height=im.height;cv.getContext('2d').putImageData(im,0,0);return cv}
-async function runBlur(onProgress){const my=++blurRun,w=await ocrWorker(),out=new Map(),jobs=[],cur=curId,looks=new Map();
+async function runBlur(onProgress){const my=++blurRun,cur=curId,w=await ocrWorker(),out=new Map(),jobs=[],looks=new Map();if(my!==blurRun||cur!==curId)return null;
  for(const [el,top] of leafList(doc.els)){looks.set(el.id,lookOf(el));const st=eff(el),paper=hexOk(st.paper)?st.paper:'#ffffff',c=built(el),b=c.b,vb={x:b.x-1,y:b.y-1,w:b.w+2,h:b.h+2},host=document.createElement('div');host.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden';document.body.appendChild(host);
   try{host.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w}" height="${vb.h}"><defs>${c.defs}</defs>${b.body}</svg>`;
    const seen=new Set();inkBoxes(host.firstChild).forEach(q=>{if(q.halo||q.rot||!blNorm(q.s)||q.s.length>30||!(q.xh>0))return;const k=q.s+'|'+q.fam+'|'+q.wt+'|'+q.fs.toFixed(2);if(seen.has(k))return;seen.add(k);jobs.push({el,top,c,q,paper})})}finally{host.remove()}}

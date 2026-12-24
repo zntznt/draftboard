@@ -15,7 +15,7 @@
    - Play online: the same pieces as pictures, for a table on the screen (at the end of this file).
    The editor hands in what this needs (window.DBPlaytest(api)); nothing here reaches into the editor otherwise. */
 window.DBPlaytest=function(api){
-const {sceneSVG,allSheets,toPDF,visRaster,saveSoon,slug,r2,RW,KEY,loadJS,EX,aabb,built,loosen,toPNG}=api,D=api.doc;
+const {sceneSVG,allSheets,toPDF,visRaster,saveSoon,slug,r2,RW,KEY,loadJS,EX,aabb,built,loosen,toPNG,fmtOf,panelsOf}=api,D=api.doc;
 /* a full footer (two lines) needs 11 mm of free paper inside the margin; the one-line footer needs 5 mm */
 const PT_FOOT1=5;
 const PT_PAPER={letter:{w:215.9,h:279.4,name:'US Letter'},a4:{w:210,h:297,name:'A4'}},PT_M=6.35,PT_FOOT=11,PT_OV=10;
@@ -60,7 +60,7 @@ const ptPrinted=()=>(D().playtest&&D().playtest.decks)||[];
    known: whether that version noted its pages */
 function ptDiff(v,units=ptAll(),cards=ptCards(units),keys=ptPageKeys(units)){const was=ptPrinted().find(d=>d.v===v);if(!was)return null;const left=new Map(was.cards.map(([k,name,n])=>[k,{name,n}])),keep=new Map();let n=0;
  cards.forEach(c=>{const o=left.get(c.k);if(o&&o.n>0){o.n--;return}n++;if(!keep.has(c.id))keep.set(c.id,new Set());c.at.forEach(i=>keep.get(c.id).add(i))});
- const out=new Map();left.forEach(o=>{if(o.n>0)out.set(o.name,(out.get(o.name)||0)+o.n)});const had=new Map((was.pages||[]).map(([id,k,name])=>[id,{k,name}])),sheet=id=>id.replace(/\/.*/,''),now=new Set([...keys.keys()].map(sheet)),then=new Set([...had.keys()].map(sheet));
+ const out=new Map();left.forEach(o=>{if(o.n>0)out.set(o.name,(out.get(o.name)||0)+o.n)});const had=new Map((was.pages||[]).map(([id,k,name])=>[id,{k,name}])),sheet=id=>id.replace(/\/[^/]*$/,''),now=new Set([...keys.keys()].map(sheet)),then=new Set([...had.keys()].map(sheet));
  return{keep,n,known:!!was.pages,pages:new Map(was.pages?[...keys].filter(([id,p])=>(had.get(id)||{}).k!==p.k).map(([id,p])=>[id,{...p,fresh:!then.has(sheet(id))}]):[]),lost:[...new Set([...had].filter(([id])=>!now.has(sheet(id))).map(([,p])=>String(p.name).replace(/ tile .*/,'')))],out:[...out],gone:[...out.values()].reduce((a,b)=>a+b,0)}}
 const ptMany=(n,s)=>`${n} ${s}${n===1?'':'s'}`,ptCount=d=>[d.pages.size&&ptMany(d.pages.size,'page'),d.n&&ptMany(d.n,'piece')].filter(Boolean).join(' and ')||'nothing';
 const ptNames=L=>L.slice(0,12).join(', ')+(L.length>12?` and ${L.length-12} more`:''),ptTakeOut=d=>{const P=[...d.pages.values()],swap=P.filter(p=>!p.fresh).map(p=>p.name),fresh=P.filter(p=>p.fresh).map(p=>p.name);
@@ -75,7 +75,10 @@ const ptUnits=()=>only?[...(only.pages.size?ptAll().filter(u=>u.src):[]),...ptPo
 function ptAll(){const SH=allSheets(),list=ptEls();
  /* the drawn content of a sheet, relative to it, so a page-sized sheet can keep its stamp clear of the design */
  const inside=q=>{const L=list.map(aabb).filter(a=>a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y);if(!L.length)return null;const x0=Math.min(...L.map(a=>a.x)),y0=Math.min(...L.map(a=>a.y)),x1=Math.max(...L.map(a=>a.x+a.w)),y1=Math.max(...L.map(a=>a.y+a.h));return{x:x0-q.x,y:y0-q.y,w:x1-x0,h:y1-y0}};
- const from=(id,q,s,els)=>({id,src:{q,W:s.W,els},...s}),whole=(q,L)=>({name:q.name,content:inside(q),...from(q.id||'main',q,sceneSVG(L,{sheet:q,guides:EX.guides,pdf:true,paper:true}),L)});
+ const from=(id,q,s,els)=>({id,src:{q,W:s.W,els},...s});
+ /* a player screen prints panel by panel, each on its own page: taped side by side they fold where the screen does */
+ const pages=(q,L)=>{const all=whole(q,L),bl=fmtOf(q).bleed;return fmtOf(q).screen?panelsOf(q).map((p,i)=>({...from(`${all.id}/panel${i+1}`,p,{W:p.w,H:p.h,svg:`<svg><g transform="translate(${r2(q.x-p.x-bl)} ${r2(q.y-p.y-bl)})">${all.svg.replace(/^[\s\S]*?<svg[^>]*>/,'').replace(/<\/svg>\s*$/,'')}</g></svg>`},L),name:`${q.name} panel ${i+1}`,content:inside(p)})):[all]};
+ const whole=(q,L)=>({name:q.name,content:inside(q),...from(q.id||'main',q,sceneSVG(L,{sheet:q,guides:EX.guides,pdf:true,paper:true}),L)});
  const tiled=(w,h)=>ptLayout(w,h,PT_PAPER[PT.paper],PT.copies).tile;
  /* cards and counters come off a sheet that is tiled, and off any sheet they hang over (a deck with its backs is twice as wide);
     each prints once, with the first sheet it lies on */
@@ -84,12 +87,12 @@ function ptAll(){const SH=allSheets(),list=ptEls();
   const rest=here.filter(e=>!decks.some(d=>d[0]===e));return[...decks.flatMap(d=>d[1].map(set=>({name,...set}))),...(rest.some(e=>!caption(e))?[left(rest)]:[])]};
  if(SH.length){const on=(e,q)=>{const a=aabb(e);return a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y};
   const over=(e,q)=>{const a=aabb(e),m=Math.max(0,...(built(e).b.cuts||[]).map(p=>p.bleed))+6;return a.x<q.x-m||a.y<q.y-m||a.x+a.w>q.x+q.w+m||a.y+a.h>q.y+q.h+m};
-  const off=list.filter(e=>CUTS.includes(e.type)&&SH.some(q=>on(e,q)&&(tiled(q.w,q.h)||over(e,q)))),sets=new Map([...off,...ptBeside(list)].map(e=>[e,ptPieces(e)]).filter(d=>d[1])),left=list.filter(e=>!sets.has(e)),shown=new Set();
+  const off=list.filter(e=>CUTS.includes(e.type)&&SH.some(q=>on(e,q)&&((p=>tiled(p.w,p.h))(fmtOf(q).screen?panelsOf(q)[0]:q)||over(e,q)))),sets=new Map([...off,...ptBeside(list)].map(e=>[e,ptPieces(e)]).filter(d=>d[1])),left=list.filter(e=>!sets.has(e)),shown=new Set();
   /* the sheet a deck mostly lies on: only there can a line of text be its caption */
   const home=e=>{const a=aabb(e),share=q=>Math.max(0,Math.min(a.x+a.w,q.x+q.w)-Math.max(a.x,q.x))*Math.max(0,Math.min(a.y+a.h,q.y+q.h)-Math.max(a.y,q.y));return SH.reduce((p,q)=>share(q)>share(p)?q:p)};
   const out=SH.flatMap(q=>{const mine=[...sets.keys()].filter(e=>on(e,q)),rest=left.filter(e=>on(e,q)),units=mine.filter(e=>!shown.has(e)).flatMap(e=>{shown.add(e);return sets.get(e).map(s=>({name:q.name,...s}))});
    /* what is left prints as before, unless it is only a caption or cutting marks for pieces that are gone, or nothing while decks print */
-   const empty=mine.some(e=>home(e)===q)?!rest.some(e=>!caption(e)):sets.size&&!rest.length;return empty?units:[...units,whole(q,left)]});
+   const empty=mine.some(e=>home(e)===q)?!rest.some(e=>!caption(e)):sets.size&&!rest.length;return empty?units:[...units,...pages(q,left)]});
   return ptPool([...out,...[...sets.keys()].filter(e=>!shown.has(e)).flatMap(e=>sets.get(e).map(s=>({name:e.name,beside:[e.name],...s})))])}
  const all=L=>{const A=L.map(aabb),x=Math.min(...A.map(a=>a.x)),y=Math.min(...A.map(a=>a.y)),s=sceneSVG(L,{margin:0,guides:EX.guides,pdf:true,paper:true});return{name:D().name,content:null,...from('canvas',{x,y,w:s.W,h:s.H,loose:true},s,L)}},one=all(list);
  return ptPool(tiled(one.W,one.H)&&split(list,()=>true,D().name,all)||[one])}

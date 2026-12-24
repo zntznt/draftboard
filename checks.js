@@ -126,5 +126,10 @@ function edgeDensity(img,K,tile){const W=img.width,H=img.height,D=img.data,N=W*H
  let tiles=null;if(tile){const tp=Math.max(1,Math.round(tile*K)),tw=Math.ceil(W/tp),th=Math.ceil(H/tp),v=new Float32Array(tw*th),c=new Float32Array(tw*th);
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const ti=Math.floor(y/tp)*tw+Math.floor(x/tp);c[ti]++;if(out[y*W+x]===2)v[ti]++}for(let i=0;i<v.length;i++)v[i]=c[i]?v[i]/c[i]:0;tiles={tw,th,mm:tile,v:[...v]}}
  return{density:e/N,tiles}}
-window.DBChecks={edgeDensity,CLUTTER_REF,refPct,markChecks,lineChecks,pieceChecks,collisionChecks,cueChecks,toneGroups,duplexChecks,NOWRITE,constants:{DUPLEX,CUE_CR,LINE_MIN,BLEED,SAFE,PENCIL_Y,MARK_CR,BOX_MIN}};
+/* Text on a fold. Board printers ask for type and key art to stay off the folds (PrintNinja); on a screen made from separate pages
+   the fold is a cut. Art may cross one, as maps do. texts: ink boxes on the sheet; folds: [x0, y0, x1, y1], upright or level. */
+const FOLD=.5;
+function foldChecks(texts,folds){const on=texts.filter(t=>folds.some(([a,b,c,d])=>a===c?t.L<a+FOLD&&t.R>a-FOLD&&t.B>b&&t.T<d:t.T<b+FOLD&&t.B>b-FOLD&&t.R>a&&t.L<c));
+ return on.length?[{check:'fold',gate:false,model:'folding the sheet',condition:'text clear of the folds',msg:`a fold runs through \u201c${on[0].s.trim().slice(0,18)}\u201d${on.length>1?` and ${on.length-1} more`:''}`,fix:'move it into one panel',at:null}]:[]}
+window.DBChecks={foldChecks,edgeDensity,CLUTTER_REF,refPct,markChecks,lineChecks,pieceChecks,collisionChecks,cueChecks,toneGroups,duplexChecks,NOWRITE,constants:{DUPLEX,CUE_CR,LINE_MIN,BLEED,SAFE,PENCIL_Y,MARK_CR,BOX_MIN}};
 })();

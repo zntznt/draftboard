@@ -13,7 +13,7 @@
    - A turned group is one piece on its sheet. What is in it is laid out first, as a small sheet of its own (rec.turned).
    The editor calls window.DBLayout(api) once. */
 window.DBLayout = function (api) {
-const { RW, clone, aabb, coreBox } = api;
+const { RW, clone, aabb, coreBox, panels = () => null } = api;
 
 /* the length each type can be fitted by; other types keep the size the style and their settings give */
 const STRETCH = { panel: 'w', divider: 'length', text: 'width', field: 'width', checklist: 'width', banner: 'w' };
@@ -66,8 +66,24 @@ const inFrame = doc => sheet => {
   }
   return sheet;
 };
-const sheets = doc => (doc.board.show && doc.board.w ? [{ id: 'main', x: 0, y: 0, w: doc.board.w, h: doc.board.h }] : [])
-  .concat((doc.sheets || []).map(({ id, x, y, w, h }) => ({ id, x, y, w, h }))).map(inFrame(doc));
+/* each panel of a player screen is a sheet of its own, so nothing is moved over a fold; the panels of 's2' are 's2#0', 's2#1' ... */
+const sheets = doc => (doc.board.show && doc.board.w ? [{ ...doc.board, id: 'main', x: 0, y: 0 }] : []).concat(doc.sheets || [])
+  .flatMap(({ id, x, y, w, h, fmt }) => {
+    const inner = inFrame(doc)({ id, x, y, w, h }), split = panels({ x, y, w, h, fmt });
+    if (!split) return [inner];
+    return split.map((p, i) => {
+      const own = inFrame(doc)({ id: `${id}#${i}`, ...p }); // a track round this panel alone, else the part of the screen's own inside
+      if (holds(toBox(p), toBox(own))) return { ...own, ...(own.w === p.w ? within(p, inner) : {}) };
+      return { id: own.id, ...within(p, inner) };
+    });
+  });
+const within = (a, b) => {
+  const x = Math.max(a.x, b.x), y = Math.max(a.y, b.y);
+  return { x, y, w: Math.min(a.x + a.w, b.x + b.w) - x, h: Math.min(a.y + a.h, b.y + b.h) - y };
+};
+/* what is laid over a fold on purpose, such as a title across the whole screen, stays as it is */
+const acrossFold = (pages, b) => pages.some(s => s.id.includes('#') && overlap(toBox(s), b) > SHOWS && pages.some(t =>
+  t !== s && t.id.split('#')[0] === s.id.split('#')[0] && overlap(toBox(t), b) > SHOWS));
 const sheetUnder = (list, b) => (list.find(s => centreIn(toBox(s), b)) || { id: null }).id;
 
 /* Every element that can be placed on its own, by id. Plain groups are looked through; a turned group, and a group inside
@@ -304,7 +320,7 @@ function read(doc, old) {
     boxesOf.set(id, { ...b, el: leaf.el });
     rec.home[id] = { outer: roundBox(b.outer), core: roundBox(b.core), sheet, settings: settingsOf(leaf.el) };
     if (stretchField(leaf.el)) rec.own[id] = fitted(leaf.el);
-    if (leaf.el.type !== 'backdrop' && !isFrame(leaf.el)) pieces.push({ id, ...b, sheet, panel: leaf.el.type === 'panel' && !leaf.el.rot, type: leaf.el.type });
+    if (leaf.el.type !== 'backdrop' && !isFrame(leaf.el) && !acrossFold(pages, b.core)) pieces.push({ id, ...b, sheet, panel: leaf.el.type === 'panel' && !leaf.el.rot, type: leaf.el.type });
   });
   remember(doc, rec);
 
@@ -693,7 +709,7 @@ function layOut(doc, rec) {
       if (!sheets(doc).some(s => s.id === root.sheet)) return;
       const { laid, off } = fit.fitRoot(root);
       put(laid);
-      if (off.mm > SHOWS) full.push({ sheet: root.sheet, over: off.mm, id: neediest(rec, leaves, fit, root, off.axis) });
+      if (off.mm > SHOWS) full.push({ sheet: root.sheet.split('#')[0], over: off.mm, id: neediest(rec, leaves, fit, root, off.axis) });
     });
     rec.loose.forEach(node => put(fit.layLoose(node)));
     rec.pins.forEach(({ id, on, x, y }) => {

@@ -357,7 +357,7 @@ test('a duplicate made in Zellige is the same as its original at home', async ()
   await run(() => { __ed.addSheet('A4'); });
   await style('Zellige');
   await select('Expeditions');
-  await run(() => { __ed.dup(); const e = __forge.doc().els.at(-1); e.name = 'Copy'; e.x += 229; __forge.draw(); });
+  await run(() => { __ed.dup(5); const e = __forge.doc().els.at(-1); e.name = 'Copy'; e.x += 229; __forge.draw(); });
   await style(HOME);
   await isHome('home', ['Track panel', 'Track A', 'Track B']);
   const [a, b] = await run(() => ['Expeditions', 'Copy'].map(n => __forge.doc().els.find(e => e.name === n).children.map(c => [c.x, c.y, c.p.w || 0, c.p.h || 0])));
@@ -376,7 +376,7 @@ test('a copy dragged beside another element in Zellige stays beside it', async (
   await style('Zellige');
   await select('Health');
   await run(() => {
-    __ed.dup();
+    __ed.dup(5);
     const F = __forge, e = F.doc().els.at(-1), notes = F.aabb(F.doc().els.find(e => e.name === 'Notes')), a = F.aabb(e);
     e.name = 'Copy'; e.x += notes.x - a.x; e.y += notes.y + notes.h + 4 - a.y; F.draw();
   });

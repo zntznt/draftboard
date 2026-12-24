@@ -24,6 +24,7 @@ What it covers, among other things:
 - `d65_card_deck.js`: a deck from a designer's own spreadsheet finds its columns, keeps links that work, and prints every card once wherever it lies
 - `d66_second_round.js`: a changed card list goes into the table in use, links follow renamed columns, undo covers the data, and a print can hold only the cards that changed
 - `d67_board_game.js`: a score track runs round its board, counters come from a designer's own list, everyday words find elements, and a print of what changed holds the changed tiles
+- `d68_play_online.js`: the pictures for Tabletop Simulator and Screentop hold every sheet, card and counter once, in grids those can cut, and the text file with them says the true numbers
 
 ## Running
 
@@ -34,6 +35,6 @@ bash tests/setup.sh
 bash tests/run_all.sh
 ```
 
-`d55` to `d67` run from any checkout. `d55`, `d56`, `d59`, `d60` and `d62` to `d67` drive the editor through Playwright for node: set `PLAYWRIGHT` to the module's path if `require('playwright')` does not find it, and `CHROMIUM` to a browser if Playwright's own is not installed.
+`d55` to `d68` run from any checkout. `d55`, `d56`, `d59`, `d60` and `d62` to `d68` drive the editor through Playwright for node: set `PLAYWRIGHT` to the module's path if `require('playwright')` does not find it, and `CHROMIUM` to a browser if Playwright's own is not installed.
 
 Making the other scripts path-independent is an open task.

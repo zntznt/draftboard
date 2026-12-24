@@ -12,9 +12,10 @@
    - Compare: the same pages in 2-4 styles under shuffled letters A-D, a feedback page, and a separate key file for the designer
      (Tohidi et al. 2006: testers criticise more freely when shown alternatives).
    - Duplex test pages and a low-ink variant (white paper, no textures, light tints) whose saving is measured, not claimed.
+   - Play online: the same pieces as pictures, for a table on the screen (at the end of this file).
    The editor hands in what this needs (window.DBPlaytest(api)); nothing here reaches into the editor otherwise. */
 window.DBPlaytest=function(api){
-const {sceneSVG,allSheets,toPDF,visRaster,saveSoon,slug,r2,RW,KEY,loadJS,EX,aabb,built,loosen}=api,D=api.doc;
+const {sceneSVG,allSheets,toPDF,visRaster,saveSoon,slug,r2,RW,KEY,loadJS,EX,aabb,built,loosen,toPNG}=api,D=api.doc;
 /* a full footer (two lines) needs 11 mm of free paper inside the margin; the one-line footer needs 5 mm */
 const PT_FOOT1=5;
 const PT_PAPER={letter:{w:215.9,h:279.4,name:'US Letter'},a4:{w:210,h:297,name:'A4'}},PT_M=6.35,PT_FOOT=11,PT_OV=10;
@@ -31,7 +32,7 @@ const ptEsc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g
 const CUTS=['merge','card','counter','counters'],ptHas=(e,kinds)=>kinds.includes(e.type)||(e.children||[]).some(c=>ptHas(c,kinds));
 const ptEls=(L=D().els,kinds=['merge','counters'])=>L.filter(e=>!e.hidden).flatMap(e=>e.type==='group'&&ptHas(e,kinds)?ptEls(loosen(e),kinds):[e]);
 /* the pieces of an element, when a print can lift them out: null when it has none, or they are larger than the paper */
-function ptCuts(e){const b=built(e).b,list=b.cuts||(['card','counter'].includes(e.type)&&b.core?[{type:e.type,...b.core,side:'front',key:RW.drawn(b.body),name:e.p.titleText||e.name}]:null);return list&&list.every(p=>!ptLayout(p.w,p.h,PT_PAPER[PT.paper],'fit').tile)?list:null}
+function ptCuts(e,any){const b=built(e).b,list=b.cuts||(['card','counter'].includes(e.type)&&b.core?[{type:e.type,...b.core,side:'front',key:RW.drawn(b.body),name:e.p.titleText||e.name}]:null);return list&&(any||list.every(p=>!ptLayout(p.w,p.h,PT_PAPER[PT.paper],'fit').tile))?list:null}
 
 /* ---- only what changed ----
    Each print notes what every card and counter looked like, whatever its place on the sheet, so sorting the list changes nothing. The next print can then hold only the new ones, and name the old ones to take out. */
@@ -42,10 +43,11 @@ function ptCards(units=ptAll()){const SH=allSheets(),all=ptEls(undefined,CUTS),d
   for(let i=0;i<Math.max(F.length,B.length);i++){const P=[F[i],B[i]].filter(Boolean);out.push({id:e.id,at:P.map(p=>p[1]),name:String(P[0][0].name||e.name),k:RW.hash([look+faint,...P.map(([p])=>`${p.w}x${p.h}${p.key}`)].join('|'))})}});return out}
 /* what a page of the print draws. cut: the cards and counters in it. loose: the page is only there to be cut up, a deck or several
    cards with nothing but a caption, so its pieces are compared one by one. On any other page they are part of the drawing */
-const CAPTION=['text','banner','divider','cutmarks'],caption=e=>CAPTION.includes(e.type)&&String((e.p||{}).text||'').length<=80;
+const CAPTION=['text','banner','divider','cutmarks'],caption=e=>CAPTION.includes(e.type)&&String((e.p||{}).text||'').length<=80,
+ meet=(a,b)=>a.x<b.x+b.w-.5&&a.x+a.w>b.x+.5&&a.y<b.y+b.h-.5&&a.y+a.h>b.y+.5,pieceBoxes=e=>e.rot?[aabb(e)]:(built(e).b.cuts||[built(e).b.core]).map(p=>({x:e.x+p.x-built(e).b.x,y:e.y+p.y-built(e).b.y,w:p.w,h:p.h}));
 const ptLeaves=L=>L.filter(e=>!e.hidden).flatMap(e=>e.type==='group'?ptLeaves(loosen(e)).map(c=>(e.op??1)<1?{...c,faded:e.id}:c):[e]); /* a see-through group fades as one */
 function ptOnPage(u){if(u.on)return u.on;const {q,els}=u.src,all=ptLeaves(els).map(e=>({e,a:aabb(e)})).filter(({a})=>a.x<q.x+q.w+5&&a.x+a.w>q.x-5&&a.y<q.y+q.h+5&&a.y+a.h>q.y-5),cut=all.map(o=>o.e).filter(e=>CUTS.includes(e.type)&&ptCuts(e));
- return u.on={all,cut,loose:cut.reduce((n,e)=>n+ptCuts(e).length,0)>1&&all.every(o=>cut.includes(o.e)||caption(o.e))}}
+ return u.on={all,cut,loose:cut.reduce((n,e)=>n+ptCuts(e).length,0)>1&&all.every(o=>cut.includes(o.e)||(caption(o.e)&&(o.e.type==='cutmarks'||!cut.some(c=>pieceBoxes(c).some(b=>meet(o.a,b))))))}}
 /* every page or tile: id -> {k: what is drawn on it, name}. A tile is known by the elements on its part of the sheet, so a change in
    one corner of a board is one tile */
 function ptPageKeys(units){const sheets=new Map(),ink=new Map(),out=new Map(),of=new Map(units.filter(u=>u.src).map(u=>[u.src,ptOnPage(u)]));
@@ -97,19 +99,20 @@ function ptBeside(list=ptEls()){const SH=allSheets();return SH.length?list.filte
 function ptPool(units){const out=[],sets=new Map();units.forEach(u=>{if(!u.pieces)return out.push(u);const both=u.pieces.length&&u.backs.length,k=[u.type,u.W.toFixed(1),u.H.toFixed(1),both?'both':u.pieces.length?'front':'back'].join(),had=sets.get(k);
  if(!had){const n={...u,pieces:[...u.pieces],backs:[...u.backs]};sets.set(k,n);return out.push(n)}had.pieces.push(...u.pieces);had.backs.push(...u.backs);if(u.beside)had.beside=[...(had.beside||[]),...u.beside];if(!had.name.split(', ').includes(u.name))had.name+=', '+u.name});return out}
 /* the cards or counters of an element, upright, each as a drawing of its own: [{pieces: [{svg, x, y}], backs, W, H}], one for each
-   size, or null when a print cannot lift them out. keep: the numbers of the pieces wanted; all of them without it */
-function ptPieces(e,keep){const list=ptCuts(e);if(!list)return null;if(e.rot)e={...e,rot:0};const b=built(e).b;
- const doc=new DOMParser().parseFromString(sceneSVG([e],{margin:0,guides:EX.guides,pdf:true}).svg,'image/svg+xml'),ser=new XMLSerializer(),root=doc.documentElement,all=[...root.querySelectorAll('[data-piece]')],sets=new Map();
+   size, or null when a print cannot lift them out. keep: the numbers of the pieces wanted; all of them without it. screen: for a
+   picture, so of any size, without guides, and with every sign a PDF font may lack */
+function ptPieces(e,keep,screen){const list=ptCuts(e,screen);if(!list)return null;if(e.rot)e={...e,rot:0};const b=built(e).b;
+ const doc=new DOMParser().parseFromString(sceneSVG([e],{margin:0,guides:EX.guides&&!screen,art:screen,pdf:!screen}).svg,'image/svg+xml'),ser=new XMLSerializer(),root=doc.documentElement,all=[...root.querySelectorAll('[data-piece]')],sets=new Map();
  /* in the drawing: each piece's own groups, and of the shared definitions only those it uses */
  const defs=new Map([...root.querySelectorAll('defs > [id]')].map(d=>[d.id,d])),used=(s,into)=>{for(const m of s.matchAll(/(?:url\(#|href="#)([^)"]+)/g)){const d=defs.get(m[1]);if(d&&!into.has(m[1])){const t=ser.serializeToString(d);into.set(m[1],t);used(t,into)}}return into};
- const at=[];for(let n=root.querySelector('#artwork'),g=n;g;g=g.firstElementChild){at.push(g.getAttribute('transform')||'');if(g.firstElementChild&&/-[a-z]+$/.test(g.firstElementChild.id||''))break}
+ const at=[];for(let n=root.querySelector('#artwork'),g=n;g;g=g.firstElementChild){at.push([g.getAttribute('transform')||'',g.getAttribute('opacity')]);if(g.firstElementChild&&/-[a-z]+$/.test(g.firstElementChild.id||''))break}
  const whole=b.cuts?null:ser.serializeToString(root);
  list.forEach((p,i)=>{if(keep&&!keep.has(i))return;const body=whole?'':all.filter(g=>g.dataset?g.dataset.piece===String(i):g.getAttribute('data-piece')===String(i)).map(g=>ser.serializeToString(g)).join('');
-  const svg=whole||`<svg><defs>${[...used(body,new Map()).values()].join('')}</defs>${at.map(t=>`<g${t?` transform="${t}"`:''}>`).join('')}${body}${'</g>'.repeat(at.length)}</svg>`;
-  const k=p.w.toFixed(1)+'x'+p.h.toFixed(1);if(!sets.has(k))sets.set(k,{W:p.w,H:p.h,type:p.type,pieces:[],backs:[]});sets.get(k)[p.side==='back'?'backs':'pieces'].push({svg,x:p.x-b.x,y:p.y-b.y})});
+  const svg=whole||`<svg><defs>${[...used(body,new Map()).values()].join('')}</defs>${at.map(([t,o])=>`<g${t?` transform="${t}"`:''}${o?` opacity="${o}"`:''}>`).join('')}${body}${'</g>'.repeat(at.length)}</svg>`;
+  const k=p.w.toFixed(1)+'x'+p.h.toFixed(1);if(!sets.has(k))sets.set(k,{W:p.w,H:p.h,type:p.type,pieces:[],backs:[]});sets.get(k)[p.side==='back'?'backs':'pieces'].push({svg,x:p.x-b.x,y:p.y-b.y,i})});
  return[...sets.values()]}
 /* pieces that lie on no sheet: they are not in the print, so the dialog says so */
-function ptLeftOut(){const SH=allSheets();if(!SH.length||only)return'';const prints=new Set(ptBeside().filter(ptCuts).map(e=>e.id)),L=ptEls().filter(e=>{if(prints.has(e.id))return false;const a=aabb(e);return!SH.some(q=>a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y)});if(!L.length)return'';
+function ptLeftOut(){const SH=allSheets();if(!SH.length||only)return'';const prints=new Set(ptBeside().filter(e=>ptCuts(e)).map(e=>e.id)),L=ptEls().filter(e=>{if(prints.has(e.id))return false;const a=aabb(e);return!SH.some(q=>a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y)});if(!L.length)return'';
  const names=L.slice(0,3).map(e=>ptEsc(e.name)).join(', ')+(L.length>3?` and ${L.length-3} more`:'');return`<p class="hint" id="pt-out" style="margin:0 0 8px"><b>Not printed:</b> ${names} ${L.length>1?'lie':'lies'} beside the page.</p>`}
 const ptWhat=()=>{const n=allSheets().length;return n>1?`${n} sheets`:n?'the artboard':'everything on the canvas'};
 function ptPlan(){const paper=PT_PAPER[PT.paper],U=ptUnits();let pg=0,tl=0,pgs=0,cut=[];if(only&&only.pages.size)cut.push(ptMany(only.pages.size,'page'));U.forEach(u=>{if(only&&u.src)return;if(u.pieces){const n=u.pieces.length||u.backs.length,G=ptGrid(u);cut.push(`${n} ${u.type}${n>1?'s':''}, ${G.n} to a page${u.backs.length&&u.pieces.length?', backs on the next page':''}${u.beside?` (with ${u.beside.map(ptEsc).join(', ')} from beside the page; hide it to leave it out)`:''}`);return}const L=ptLayout(u.W,u.H,paper,PT.copies);if(L.page)pgs++;else if(L.tile)tl+=L.pages;else pg++});
@@ -290,6 +293,69 @@ function playtestOptions(){const sv=ptSince(),told=ptPrinted().length&&!PT.compa
  <p class="hint" style="margin:6px 0 0">${PT.compare.length?`${PT.compare.length+1} versions under shuffled letters A\u2013${PT_LETTERS[PT.compare.length]}, a feedback page, and a separate key file saying which letter is which style.`:'Pick styles to print the same pages in each, under blind letters, with a feedback page.'}</p>`}
 function playtestChange(t){if(t.id==='pt-since')since={doc:D(),v:+t.value};else if(t.id==='pt-paper')PT.paper=t.value;else if(t.id==='pt-copies')PT.copies=t.value;else if(t.id==='pt-stamp')PT.stamp=t.checked;else if(t.id==='pt-low')PT.lowInk=t.checked;else if(t.id==='pt-duplex')PT.duplex=t.checked;else if(t.id==='pt-test')PT.testPage=t.checked;
  else if(t.id==='pt-compare'){PT.compare=[...t.selectedOptions].map(o=>o.value).slice(0,3)}else return false;ptSave();return true}
-return{withTheme:ptWithTheme,playtestOptions,playtestChange,exportPlaytest,buildPlaytest,ptStyleTest,ptLayout,PT_PAPER,PT_LOW,settings:()=>PT,set:o=>{Object.assign(PT,o)},ptCoverage,ptPage}
+/* ---------------- play online ----------------
+   Tabletop Simulator and Screentop both take a deck as one picture with its cards in a grid, and the number of rows and columns.
+   Tabletop Simulator: at most 10 x 7, pictures of at most 4096 x 4096, and the last place on a sheet is what others see of a card in
+   a hand, so the back always goes there (kb.tabletopsimulator.com, Custom Deck and Asset Creation). A counter is a tile there, made
+   from a picture of its own, so counters come both ways. */
+const ON_MAX=4096,ON_CARDS=69;
+/* the grid that shows n cards of w x h mm largest, with a place to spare for the back: {c, r, s: pixels to the mm} */
+function onGrid(n,w,h){let best=null;const most=Math.max(300/25.4,512/Math.max(w,h));for(let c=2;c<=10;c++){const r=Math.max(2,Math.ceil((n+1)/c));if(r>7)continue;const s=Math.min(ON_MAX/(c*w),ON_MAX/(r*h),most);if(!best||s>best.s*1.001||(s>best.s*.999&&c*r<best.c*best.r))best={c,r,s}}return best}
+/* on a screen nothing is cut out: no cut lines, no crop marks and no boxes to fold */
+const onSkip=['cutmarks','tuckbox'],onOff=(p,def)=>Object.fromEntries(['cutLine','cropMarks'].filter(k=>k in def).map(k=>[k,false]));
+const onBare=e=>e.children?{...e,children:e.children.filter(c=>!onSkip.includes(c.type)).map(onBare)}:{...e,p:{...e.p,...onOff(e.p,RW.T[e.type].def),...(e.type==='merge'?{tp:{...e.p.tp,...onOff(e.p.tp,(RW.T[e.p.tpl]||RW.T.counter).def)}}:{})}};
+/* the pieces of an element: [{svg, x, y, w, h, type, key, name, paper, back: the same for its back, or null}]. over: what lies on it */
+function onPieces(e,over=[]){const list=ptCuts(e,true),sets=ptPieces(e,null,true)||[],st={...D().theme,...e.style},all=sets.flatMap(s=>[...s.pieces.map(p=>({...p,w:s.W,h:s.H})),...s.backs.map(p=>({...p,w:s.W,h:s.H,back:true}))]),at=new Map(all.map(p=>[(p.back?'b':'f')+p.i,p]));
+ const one=(p,i)=>{const d=at.get((p.side==='back'?'b':'f')+i),ground=(d.svg.match(/<rect width="[\d.]+" height="[\d.]+" rx="[\d.]+" fill="(#[0-9a-f]{6})"/i)||[])[1];return{svg:d.svg,x:d.x,y:d.y,w:p.w,h:p.h,type:p.type,name:String(p.name||e.name),key:p.key+'|'+(e.op??1),paper:ground||st.paper}},F=[],B=[];
+ list.forEach((p,i)=>(p.side==='back'?B:F).push(one(p,i)));const top=F.length?F:B,L=top.map((p,i)=>({...p,back:F.length&&B.length===F.length?B[i]:null}));
+ if(over.length&&L.length===1){const A=[e,...over].map(aabb),b=built(e).b,s=sceneSVG([e,...over],{margin:0,guides:false,art:true});L[0]={...L[0],svg:s.svg,x:e.x-Math.min(...A.map(a=>a.x))+b.core.x-b.x,y:e.y-Math.min(...A.map(a=>a.y))+b.core.y-b.y,key:RW.drawn(s.svg)}}return L}
+/* what goes to the table: {pages: [{name, q, on}], decks: [{name, type, list: [[element, what lies on it]]}], left: names of what does not} */
+function onParts(){const SH=allSheets(),isDeck=e=>['merge','counters'].includes(e.type)&&!!built(e).b.cuts,found=ptEls(),skip=found.filter(e=>onSkip.includes(e.type)),all=found.filter(e=>!skip.includes(e)).map(onBare),decks=all.filter(isDeck),rest=all.filter(e=>!isDeck(e)),A=rest.map(aabb),on=(e,q)=>meet(aabb(e),q),used=new Set();
+ const x=Math.min(...A.map(a=>a.x)),y=Math.min(...A.map(a=>a.y)),table=id=>((D().data||[]).find(d=>d.id===id)||{}).name,P={pages:[],decks:[],left:[...skip.filter(e=>e.type==='tuckbox'),...(SH.length?rest.filter(e=>!SH.some(q=>on(e,q))):[])].map(e=>e.name)};
+ decks.forEach(e=>{const type=built(e).b.cuts[0].type,plain=e.name===RW.T[e.type].name,tp=e.p.tp||{};
+  /* one set to fronts still has a back on a table: the one it would be printed with. A counter only when that says something else */
+  const both=e.type==='merge'&&e.p.faces==='front'&&(type==='card'||(tp.back&&tp.back!==tp.factors));P.decks.push({name:(plain&&table(e.p.source))||(plain?type+'s':e.name),type,list:[[both?{...e,p:{...e.p,faces:'duplex'}}:e,[]]]})});
+ (SH.length?SH:rest.length?[{name:D().name,x,y,w:Math.max(...A.map(a=>a.x+a.w))-x,h:Math.max(...A.map(a=>a.y+a.h))-y}]:[]).forEach(q=>{const here=rest.filter(e=>on(e,q)),L=ptLeaves(here).filter(e=>e.type!=='backdrop'),cut=L.filter(e=>['card','counter'].includes(e.type)&&ptCuts(e,true)),mine=decks.filter(e=>on(e,q)),boxes=cut.map(e=>pieceBoxes(e)[0]);
+  /* loose cards make a deck, each with what lies on it, when there is nothing else on their sheet but captions */
+  const under=new Map(),loose=cut.length>(mine.length?0:1)&&L.every((e,i)=>{if(cut.includes(e))return true;const a=aabb(e),hit=cut.filter((c,k)=>meet(a,boxes[k]));if(!hit.length)return caption(e);const c=hit[0],b=boxes[cut.indexOf(c)],cx=a.x+a.w/2,cy=a.y+a.h/2;
+   if(hit.length>1||c.rot||L.indexOf(c)>i||cx<b.x||cx>b.x+b.w||cy<b.y||cy>b.y+b.h)return false;under.set(c,[...(under.get(c)||[]),e]);return true});
+  const alone=!cut.length&&mine.length&&L.every(e=>caption(e));
+  if(loose)['card','counter'].forEach(type=>{const list=cut.filter(e=>e.type===type&&!used.has(e.id));list.forEach(e=>used.add(e.id));if(list.length)P.decks.push({name:q.name,type,list:list.map(e=>[e,under.get(e)||[]])})});else if(L.length&&!alone)P.pages.push({name:q.name,q,on:here});
+  /* what lies on a deck does not come with it */
+  L.forEach(e=>{const a=aabb(e),d=mine.find(d=>pieceBoxes(d).some(b=>meet(a,b)));if(d&&(alone||loose)&&!cut.includes(e))P.left.push(`${e.name} (on ${P.decks[decks.indexOf(d)].name})`)})});
+ return P}
+/* one deck for each size of card: [{W, H, pieces, backs: one for all, one each, or none}] */
+function onSets(d){const sets=new Map();d.list.flatMap(([e,over])=>onPieces(e,over)).forEach(p=>{const k=p.w.toFixed(1)+'x'+p.h.toFixed(1);if(!sets.has(k))sets.set(k,{W:p.w,H:p.h,pieces:[],backs:[]});sets.get(k).pieces.push(p)});
+ return[...sets.values()].map(s=>{const B=s.pieces.map(p=>p.back);return{...s,backs:!B.every(Boolean)?[]:new Set(B.map(b=>b.key)).size===1?B.slice(0,1):B}})}
+/* one piece at x, y. Its corners are as its face, not see-through: a table may show those as black */
+const onPiece=(p,x,y)=>`<rect x="${r2(x)}" y="${r2(y)}" width="${r2(p.w)}" height="${r2(p.h)}" fill="${p.paper}"/>`+ptPlace({...p,W:p.w,H:p.h},x,y,p.x,p.y);
+const onSvg=(w,h,body)=>({W:w,H:h,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">${body}</svg>`});
+/* a file name in any alphabet, that Windows takes too */
+const onName=(s,or='piece')=>{const n=String(s).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu,'-').replace(/^-|-$/g,'').slice(0,60).replace(/-$/,'')||or;return/^(con|prn|aux|nul|com\d|lpt\d)$/.test(n)?n+'-':n};
+/* the files: [{file, svg, make: () => a PNG}], and the text that says where each one goes */
+function onFiles(){const P=onParts(),files=[],say=[],taken=new Set(),mm=(w,h)=>`${r2(w)} × ${r2(h)} mm`,free=n=>{let k=n,i=2;while(taken.has(k))k=`${n}-${i++}`;taken.add(k);return k};
+ /* returns the name the file got */
+ const png=(name,p,s)=>{const f=free(name);files.push({file:f+'.png',svg:p.svg,make:()=>toPNG(p,s*25.4)});return f+'.png'};
+ P.pages.forEach(({name,q,on})=>{const s=sceneSVG(on,q.id||q.main?{sheet:q,guides:false,art:true,paper:true}:{margin:0,guides:false,art:true,paper:true}),bl=(s.W-q.w)/2;
+  const f=png(onName(name,'sheet'),onSvg(q.w,q.h,ptPlace(s,0,0,bl,bl,q.w,q.h)),Math.min(ON_MAX/Math.max(q.w,q.h),300/25.4));say.push(`${f}\n  ${name}, ${mm(q.w,q.h)}. Tabletop Simulator: Custom > Board, or Tile for a small one. Screentop: 1 row, 1 column.`)});
+ P.decks.forEach(d=>onSets(d).forEach(({W,H,pieces,backs})=>{const n=pieces.length,parts=Math.ceil(n/ON_CARDS),per=Math.ceil(n/parts),plain={svg:`<svg><rect width="${W}" height="${H}" fill="${D().theme.accent}"/></svg>`,x:0,y:0,w:W,h:H,paper:D().theme.accent},base=onName(d.name,d.type+'s'),many=`${n} ${d.type}${n>1?'s':''}`,back=backs.length===1?png(base+'-back',onSvg(W,H,onPiece(backs[0],0,0)),onGrid(1,W,H).s):'';
+  for(let k=0;k<parts;k++){const L=pieces.slice(k*per,(k+1)*per),B=backs.length>1?backs.slice(k*per,(k+1)*per):[],G=onGrid(L.length,W,H),end=parts>1?'-'+(k+1):'';
+   const sheet=list=>{const at=(p,i)=>onPiece(p,(i%G.c)*W,Math.floor(i/G.c)*H);return onSvg(r2(G.c*W),r2(G.r*H),list.map(at).join('')+at(backs[0]||plain,G.c*G.r-1))},f=png(base+end,sheet(L),G.s),fb=B.length?png(base+end+'-backs',sheet(B),G.s):'';
+   say.push(`${f}\n  ${parts>1?`Part ${k+1} of ${parts} of `:''}${d.name}: ${parts>1?L.length+' of ':''}${many}, ${mm(W,H)} each.\n  Tabletop Simulator: Custom > Deck. Face: this file. ${fb?`Unique Backs: on. Back: ${fb}.`:back?`Unique Backs: off. Back: ${back}.`:'Unique Backs: off. Back: this deck has none; any picture will do.'} Width: ${G.c}. Height: ${G.r}. Number: ${L.length}.${W>H?' Sideways: on.':''}\n  Screentop: ${G.r} rows, ${G.c} columns. The last place ${backs.length?'shows a back':'is a plain colour'} and is not a ${d.type}.`)}
+  /* one picture for each different counter, with how many there are */
+  if(d.type==='counter'){const kinds=new Map(),dir=free(base+'/').replace(/\/(-\d+)?$/,'$1/');pieces.forEach(p=>{const k=p.key+'|'+(p.back?p.back.key:''),had=kinds.get(k);if(had)had.n++;else kinds.set(k,{p,b:p.back,n:1})});const s=onGrid(1,W,H).s,rows=[];
+   kinds.forEach(({p,b,n})=>{const f=png(dir+onName(p.name,'counter')+(n>1?`-x${n}`:''),onSvg(W,H,onPiece(p,0,0)),s),fb=b?png(f.replace(/\.png$/,'')+'-back',onSvg(W,H,onPiece(b,0,0)),s):'';rows.push(`    ${f.slice(dir.length)}: ${n} × ${p.name}${fb?`, back ${fb.slice(dir.length)}`:''}`)});
+   say.push(`${dir}\n  The same counters as single pictures, for tiles that stack. Tabletop Simulator: Custom > Tile. Top Image: the counter.${backs.length?' Bottom Image: its back.':''} Stackable: on.\n${rows.join('\n')}`)}}));
+ return{files,say,left:P.left}}
+const onVersion=()=>((D().online||{}).v||0)+1;
+function onlineOptions(){const P=onParts(),sides=(d,back)=>d.list.reduce((t,[e])=>t+ptCuts(e,true).filter(p=>(p.side==='back')===back).length,0),L=[...P.pages.map(p=>`<li><b>${ptEsc(p.name)}</b>: one picture, ${r2(p.q.w)} × ${r2(p.q.h)} mm</li>`),...P.decks.map(d=>{const b=sides(d,true),k=sides(d,false)||b;return`<li><b>${ptEsc(d.name)}</b>: ${k} ${d.type}${k>1?'s':''} in a grid${b&&b===sides(d,false)?', with backs':''}${d.type==='counter'?', and one by one':''}</li>`})];
+ return`<p class="hint" style="margin:0 0 8px">Your game as pictures for a table on the screen, in one ZIP. A text file in it says what to fill in for each picture in Tabletop Simulator and Screentop. Any other tool that cuts a deck from a grid can use them too.</p>${L.length?`<ul id="on-list" style="margin:0 0 8px;padding-left:18px">${L.join('')}</ul>`:'<p class="hint">There is nothing on a sheet yet.</p>'}${P.left.length?`<p class="hint" id="on-left"><b>Left out:</b> ${P.left.slice(0,3).map(ptEsc).join(', ')}${P.left.length>3?` and ${P.left.length-3} more`:''} ${P.left.length>1?'are':'is'} beside the sheets, on top of a deck, or only for cutting.</p>`:''}`}
+async function exportOnline(){const at=D(),v=onVersion(),{files,say,left}=onFiles();if(!files.length)throw new Error('there is nothing on a sheet yet');const name=`${EX.name||onName(at.name,'game')}-online-v${v}`;
+ await loadJS('vendor/jszip.min.js');const z=new window.JSZip();
+ z.file('READ ME.txt',[`${at.name}, online version ${v}, ${ptDate()}`,'','Tabletop Simulator: Objects > Components > Custom, then the kind named below. Choose Cloud when it asks where to put a picture,','or the other players will not see it.','Screentop: add each picture as an asset, with the rows and columns named below.','',...say.flatMap(s=>[s,'']),...(left.length?[`Left out, as beside the sheets, on top of a deck, or only for cutting: ${left.join(', ')}`]:[])].join('\r\n').replace(/\r?\n/g,'\r\n'));
+ for(const f of files){z.file(f.file,await f.make());/* a picture is made with the fonts of the open project */if(D()!==at)throw new Error('another project was opened meanwhile. Open the first one and export again')}const data=await z.generateAsync({type:'blob'});at.online={v};saveSoon();
+ return{file:name+'.zip',data,note:`${files.length} picture${files.length>1?'s':''}, and READ ME.txt says where each one goes.${left.length?` Left out: ${left.slice(0,3).join(', ')}${left.length>3?` and ${left.length-3} more`:''}.`:''}`}}
+
+return{onParts,onFiles,onGrid,onlineOptions,exportOnline,withTheme:ptWithTheme,playtestOptions,playtestChange,exportPlaytest,buildPlaytest,ptStyleTest,ptLayout,PT_PAPER,PT_LOW,settings:()=>PT,set:o=>{Object.assign(PT,o)},ptCoverage,ptPage}
 
 };

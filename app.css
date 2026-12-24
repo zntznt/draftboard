@@ -162,6 +162,7 @@ kbd{font:500 11.5px "Geist Mono",ui-monospace,monospace;border:1px solid var(--l
 .proj{display:flex;align-items:center;gap:6px;height:34px;max-width:240px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);cursor:pointer;font-weight:600}
 .proj span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.proj svg{width:14px;height:14px;fill:none;stroke:var(--mut);stroke-width:2;flex:none}
 .proj:hover{border-color:var(--ink)}
+.unsaved .proj{border-color:#d92d20}.unsaved .proj::before{content:'Not saved';color:#d92d20;font-size:12px;white-space:nowrap}
 .spec{display:block;border-radius:6px;border:1px solid var(--line);overflow:hidden;line-height:0;padding:6px}
 .spec svg{width:100%;height:auto;display:block}
 .stylecard{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--panel2);padding:8px;cursor:pointer;text-align:left}

@@ -24,7 +24,7 @@ async function open({ expose = {} } = {}) {
   const close = async () => { if (browser) await browser.close(); server.close(); };
   try {
     browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
-    const page = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
+    const page = await (await browser.newContext({ viewport: { width: 1500, height: 1000 } })).newPage();
     page.setDefaultTimeout(120000);
     page.on('pageerror', e => errors.push(String(e)));
     await page.route(url => url.hostname !== '127.0.0.1' && /^http/.test(url.protocol), route => route.abort());

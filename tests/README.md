@@ -27,6 +27,8 @@ What it covers, among other things:
 - `d68_play_online.js`: the pictures for Tabletop Simulator and Screentop hold every sheet, card and counter once, in grids those can cut, and the text file with them says the true numbers
 - `d69_texture_bleed.js`: the page texture on screen is the one in the exports, also on boards with bleed
 - `d70_screens.js`: a game master screen keeps its pieces off the folds in every style and prints a panel to a page, copies stand beside the original, and role-playing words find elements
+- `d71_saving.js`: every edit is saved, also as the page closes; two tabs, full storage and damaged files lose nothing; pictures and icons travel with a project file
+- `d72_wargame.js`: units and hexes from the designer's own lists arrive with sides, copies and reduced backs, what cannot be read is named, and the print has every letter, cut line and cross in place
 
 ## Running
 
@@ -37,6 +39,6 @@ bash tests/setup.sh
 bash tests/run_all.sh
 ```
 
-`d55` to `d70` run from any checkout. `d55`, `d56`, `d59`, `d60` and `d62` to `d70` drive the editor through Playwright for node: set `PLAYWRIGHT` to the module's path if `require('playwright')` does not find it, and `CHROMIUM` to a browser if Playwright's own is not installed.
+`d55` to `d72` run from any checkout. `d55`, `d56`, `d59`, `d60` and `d62` to `d72` drive the editor through Playwright for node: set `PLAYWRIGHT` to the module's path if `require('playwright')` does not find it, and `CHROMIUM` to a browser if Playwright's own is not installed.
 
 Making the other scripts path-independent is an open task.

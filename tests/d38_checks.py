@@ -1,7 +1,7 @@
 # Print-and-play checks (checks.js): each check fires on a case built to fail it and stays quiet on the built-ins;
 # findings badge the canvas, list in the Check panel with model and condition, and gates make export ask first.
 from playwright.sync_api import sync_playwright
-import http.server, threading, functools, json, os
+import http.server, threading, functools, json, os, sys
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Q, directory='/home/claude/rw-forge'))
@@ -58,8 +58,7 @@ with sync_playwright() as p:
     pg.keyboard.press('Escape')
     # 5. fixing the bleed clears the gate
     pg.evaluate("()=>{const F=window.__forge,e=F.doc().els.find(x=>x.type==='counter');e.p.bleed=3;F.draw()}")
-    pg.wait_for_timeout(2500)
-    left = pg.evaluate("()=>{const F=window.__forge,e=F.doc().els.find(x=>x.type==='counter');return(F.findings().get(e.id)||[]).map(x=>x.check)}")
+    left = pg.evaluate("async()=>{const F=window.__forge,e=F.doc().els.find(x=>x.type==='counter'),now=()=>(F.findings().get(e.id)||[]).map(x=>x.check),t=performance.now();while(now().includes('bleed')&&performance.now()-t<15000)await new Promise(ok=>setTimeout(ok,25));return now()}")
     if 'bleed' in left: fails.append('bleed gate stayed after setting bleed')
     # 6. merged sheets: each placed counter is a cut piece; printer-cut pieces with gaps need bleed, abutting ones share their cut
     open('/tmp/d38.csv', 'w').write('name\nA\nB\nC\nD\nE\nF\n')
@@ -74,11 +73,12 @@ with sync_playwright() as p:
     if any(x[0] == 'bleed' for x in m['abut']): fails.append(f"abutting counters wrongly need bleed {m['abut']}")
     if any(x[0] == 'bleed' for x in m['hand']): fails.append(f"hand-cut counters wrongly need bleed {m['hand']}")
     seen['merged sheet'] = [[x[0], x[1]] for x in m['spaced']]
-    # 7. previewed fix: preview clears the finding, Cancel restores, Apply is one undo step
-    pv = pg.evaluate("""async()=>{const F=window.__forge,d=F.doc();F.add('counter',{dieColor:'magenta',bleed:0});const e=d.els[d.els.length-1];await F.runChecks();
-      const has=()=>(F.findings().get(e.id)||[]).some(x=>x.check==='bleed');const r={before:has()};
-      await F.previewFix(e.id,'bleed');r.prevInset=e.p.bleed;r.during=has();document.getElementById('vis-print').innerHTML='';
-      F.cancelFix();await F.runChecks();const e2=F.doc().els.find(x=>x.id===e.id);r.cancelInset=e2.p.bleed;r.afterCancel=(F.findings().get(e.id)||[]).some(x=>x.check==='bleed');
+    # 7. previewed fix: preview clears the finding, Cancel restores, Apply is one undo step. A check can be overtaken by the one that
+    # every edit schedules, so each step waits for what it should show, up to 15 s
+    pv = pg.evaluate("""async()=>{const F=window.__forge,d=F.doc();F.add('counter',{dieColor:'magenta',bleed:0});const e=d.els[d.els.length-1];
+      const has=()=>(F.findings().get(e.id)||[]).some(x=>x.check==='bleed'),shows=async want=>{const t=performance.now();while(has()!==want&&performance.now()-t<15000)await new Promise(ok=>setTimeout(ok,25));return has()};const r={before:await shows(true)};
+      await F.previewFix(e.id,'bleed');r.prevInset=e.p.bleed;r.during=await shows(false);document.getElementById('vis-print').innerHTML='';
+      F.cancelFix();const e2=F.doc().els.find(x=>x.id===e.id);r.cancelInset=e2.p.bleed;r.afterCancel=await shows(true);
       const h0=F.history().past.length;await F.previewFix(e.id,'bleed');F.applyFix();r.steps=F.history().past.length-h0;r.applied=F.doc().els.find(x=>x.id===e.id).p.bleed;
       return r}""")
     if not pv['before']: fails.append('preview test: printer-cut counter without bleed had no bleed finding')
@@ -91,3 +91,4 @@ with sync_playwright() as p:
     b.close()
 srv.shutdown()
 print('d38 checks:', 'pass ' + json.dumps({k: [x[0] for x in v] for k, v in seen.items()}) if not fails else 'FAIL\n ' + '\n '.join(fails))
+sys.exit(1 if fails else 0)

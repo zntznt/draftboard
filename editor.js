@@ -101,11 +101,14 @@ function loadDoc(id){try{const d=JSON.parse(localStorage.getItem(PK(id))||'null'
 /* Saving. The same project can be open in two tabs, so this tab remembers what storage held when it last read or wrote the open project
    (raw), and its own state then (js). When storage holds something else by now, another tab saved it: a tab without edits of its own never
    writes over that, and one with edits keeps them as a project of their own. */
-let stored={id:null,raw:null,js:null},edited=false,storeOK=true,toldAt=0,onFile=null;
+let stored={id:null,raw:null,js:null},edited=false,storeOK=true,toldAt=0,onFile=null,source=null;
 const rawOf=id=>{try{return localStorage.getItem(PK(id))}catch(e){return null}};
 /* safe: it holds nothing of the designer's that is not elsewhere (a new project, or one from a file), so it may be left unsaved */
-const track=(d,id,safe)=>{stored={id,raw:rawOf(id),js:JSON.stringify(d)};edited=false;if(safe)onFile=stored.js;try{localStorage.setItem(CUR,id)}catch(e){}};
+const track=(d,id,safe,of)=>{stored={id,raw:rawOf(id),js:JSON.stringify(d)};source=of?{id:of,raw:rawOf(of),js:stored.js}:null;edited=false;if(safe)onFile=stored.js;try{localStorage.setItem(CUR,id)}catch(e){}};
 /* A stored project with pieces this version cannot show (leftOut) is worked on as a copy, and the original stays as it is */
+/* source: the project this one is a copy of, as storage held it, and the copy as it was opened. While neither has changed at all, the copy
+   may go unsaved. (edited would not do here: a save that worked clears it in the middle of a drag) */
+const spare=()=>!!source&&source.raw!==null&&rawOf(source.id)===source.raw&&JSON.stringify(doc)===source.js;
 const apartIf=(d,id,lost)=>{if(!lost)return id;d.name+=' (copy)';return newPid()};
 /* true when the project is in storage as it is now, or as another tab made it since */
 function persist(d,id){if(!id)return false;let js=JSON.stringify(d),apart='';if(id===stored.id){const now=rawOf(id),moved=now!==stored.raw&&now!==null;if(js===stored.js&&now===stored.raw&&now!==null){storeState(true);return true}if(!edited&&stored.raw!==null&&now!==stored.raw)return true;
@@ -116,12 +119,12 @@ function persist(d,id){if(!id)return false;let js=JSON.stringify(d),apart='';if(
 /* while storage takes nothing more, the project's name says so, and it is said again now and then */
 function storeState(ok){storeOK=ok;document.body.classList.toggle('unsaved',!ok);if(!ok&&Date.now()-toldAt>20000){toldAt=Date.now();setTimeout(()=>toast('Not saved: browser storage is full or blocked. Use Save to file in the project menu, or delete projects you no longer need.',9000),50)}}
 /* before another project takes the place of the open one: true when nothing would be lost */
-function canLeave(){if(saveNow()||JSON.stringify(doc)===onFile)return true;toast(`“${doc.name}” could not be saved in this browser. Save it to a file first, then open another project.`,8000);return false}
+function canLeave(){if(saveNow()||JSON.stringify(doc)===onFile||spare())return true;toast(`“${doc.name}” could not be saved in this browser. Save it to a file first, then open another project.`,8000);return false}
 let doc=null;
 if(!index.length){let old=null;try{old=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
  const d=old&&Array.isArray(old.els)?{...newDoc('Expedition sheet','Custom'),...old,theme:{...RW.STYLE_DEF,...old.theme},name:'Expedition sheet',styleName:'Custom'}:(()=>{const n=newDoc('Expedition sheet','Clean Euro');n.els=sampleEls(n.theme);return n})();
  curId=newPid();persist(d,curId)}
-doc=null;let lostAtStart=0;for(const id of [curId,...index.map(x=>x.id)]){if(id&&(doc=loadDoc(id))){lostAtStart=leftOut;curId=apartIf(doc,id,leftOut);break}}{const fresh=!doc||!readIndex().some(x=>x.id===curId)&&!lostAtStart;if(!doc){doc=newDoc('Expedition sheet');doc.els=sampleEls(doc.theme);curId=newPid();persist(doc,curId)}track(doc,curId,fresh)}if(lostAtStart)setTimeout(()=>toast(`${doc.name}${saidOut(lostAtStart)}. The original is kept`,9000),300);
+doc=null;let lostAtStart=0,of=null;for(const id of [curId,...index.map(x=>x.id)]){if(id&&(doc=loadDoc(id))){lostAtStart=leftOut;of=leftOut?id:null;curId=apartIf(doc,id,leftOut);break}}{const fresh=!doc||!readIndex().some(x=>x.id===curId)&&!lostAtStart;if(!doc){doc=newDoc('Expedition sheet');doc.els=sampleEls(doc.theme);curId=newPid();persist(doc,curId)}track(doc,curId,fresh,of)}if(lostAtStart)setTimeout(()=>toast(`${doc.name}${saidOut(lostAtStart)}. The original is kept`,9000),300);
 const fixIds=()=>{let m=0;const walk=a=>a.forEach(e=>{const n=+String(e.id).slice(1)||0;m=Math.max(m,n);if(e.children)walk(e.children)});walk(doc.els);(doc.templates||[]).forEach(t=>walk(t.group.children));/* Edit template puts these on the sheet */uid=m+1};fixIds();
 let sel=new Set(),tool='select',snapOn=true,gridOn=true;
 const V={z:3,tx:0,ty:0};
@@ -898,7 +901,7 @@ $('#b-export').addEventListener('click',openExport);
 
 /* ---------------- project files ---------------- */
 async function saveProject(){saveNow();await imagesIn;const now=JSON.stringify(doc),fams=usedFamilies(doc),cf=CF.filter(c=>fams.has(c.family)).map(c=>({family:c.family,weight:c.weight,style:c.style,fileName:c.fileName,b64:b64(c.data)}));const js=now.toLowerCase(),drawn=new Set(),gone=[],ims=[];/* as they are found when drawn: in any case, and by a name put together from a row */const see=L=>L.forEach(e=>{if(e.type==='group')return see(e.children);try{(built(e).b.report.used||[]).forEach(u=>drawn.add(u.name))}catch(err){}});see(doc.els);for(const r of Object.values(IMGS)){if(drawn.has(r.name)||js.includes(JSON.stringify(r.name).slice(1,-1).toLowerCase())){try{const cur=await idbTx('readonly',st=>st.get(r.name),'images');if(!cur)throw 0;ims.push({name:r.name,type:r.type,credit:r.credit||'',b64:b64(cur.data)})}catch(e){gone.push(r.name)}}}const extra={...(cf.length?{customFonts:cf}:{}),...(ims.length?{customImages:ims}:{})};const data=JSON.stringify(Object.keys(extra).length?{...doc,...extra}:doc,null,1);if(DL){try{await DL.save({filename:slug(doc.name)+'.draftboard.json',data});onFile=now;toast(gone.length?`Project file saved without ${gone.slice(0,4).join(', ')}: the browser could not read ${gone.length>1?'these pictures':'this picture'}`:'Project file saved',gone.length?8000:undefined)}catch(e){toast(e&&e.code==='declined'?'Save cancelled':'Save unavailable: '+(e.message||e.code))}}else openProjects(true)}
-function switchProject(id){if(id===curId)return closeModals();if(curId&&!canLeave())return;const d=loadDoc(id),lost=leftOut;if(!d)return toast('Could not open that project');id=apartIf(d,id,lost);doc=d;curId=id;track(doc,id);H.past=[];H.future=[];sel.clear();fixIds();refreshAll();fit();closeModals();toast(`Opened ${doc.name}${saidOut(lost)}${lost?'. The original is kept':''}`,lost?9000:undefined)}
+function switchProject(id){if(id===curId)return closeModals();if(curId&&!canLeave())return;const d=loadDoc(id),lost=leftOut;if(!d)return toast('Could not open that project');const of=lost?id:null;id=apartIf(d,id,lost);doc=d;curId=id;track(doc,id,false,of);H.past=[];H.future=[];sel.clear();fixIds();refreshAll();if(source)source.js=JSON.stringify(doc);/* as first drawn */fit();closeModals();toast(`Opened ${doc.name}${saidOut(lost)}${lost?'. The original is kept':''}`,lost?9000:undefined)}
 const saidOut=n=>n?`. Left out ${n} thing${n>1?'s':''} this version cannot show`:'';
 /* Components & aids sample: shelf-packed (left to right, wrapping) with measured sizes, so nothing overlaps in any style. */
 function componentEls(theme,bw=210,bh=297){uid=1;const st=theme||RW.STYLE_DEF,M=14,W=Math.max(150,bw)-2*M,G=6,E=[],P=(t,n)=>((T[t].pre||[]).find(q=>q[0]===n)||[0,{}])[1];

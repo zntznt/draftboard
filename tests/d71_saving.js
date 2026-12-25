@@ -75,11 +75,14 @@ const { open } = require('./support/browser.js');
     ok(await page.evaluate(() => { const all = Object.keys(localStorage).filter(k => k.startsWith('rwforge-p-')).map(k => localStorage.getItem(k)); return all.some(r => /hologram/.test(r)) && all.some(r => /"Mine"/.test(r) && !/hologram/.test(r)); }), 'the original of a newer project is overwritten');
 
     /* ---- storage is full ---- */
+    await start('Next'); await page.waitForTimeout(600); const other = await page.evaluate(() => __forge.cur());
+    await start('Newer'); await page.waitForTimeout(600); const newer = await page.evaluate(() => { return __forge.cur(); });
     await start('Full');
+    await page.evaluate(id => { const k = 'rwforge-p-' + id, d = JSON.parse(localStorage.getItem(k)); d.els.push({ id: 'e90', type: 'hologram', x: 0, y: 0, p: {} }); localStorage.setItem(k, JSON.stringify(d)); }, newer);
     await page.evaluate(() => { let s = 'x'.repeat(1 << 20); for (let i = 0; s.length > 40; i++) { try { localStorage.setItem('fill' + i, s); } catch (e) { s = s.slice(s.length >> 1); } } });
     await edit(page, 'y'.repeat(4000)); await page.waitForTimeout(700);
     ok(/Not saved/.test(await toast()) && await page.evaluate(() => document.body.classList.contains('unsaved')), `full storage says "${await toast()}"`);
-    const other = await page.evaluate(() => __ed.index().find(x => x.id !== __forge.cur()).id), full = await page.evaluate(() => __forge.cur());
+    const full = await page.evaluate(() => __forge.cur());
     await page.evaluate(id => __ed.switchProject(id), other);
     ok(await page.evaluate(() => __forge.cur()) === full && (await text(page)).length === 4000, 'switching projects drops what could not be saved');
     const saving = page.waitForEvent('download'); await page.evaluate(() => __ed.saveProject()); await saving; await page.waitForTimeout(200);
@@ -88,9 +91,37 @@ const { open } = require('./support/browser.js');
     /* a new project that could not be stored holds nothing yet, so it can be left */
     await page.evaluate(() => { __ed.createProject({ name: 'Blank', styleName: 'Clean Euro', style: {}, board: 'A4' }); }); await page.evaluate(id => __ed.switchProject(id), other);
     ok(await page.evaluate(() => __forge.cur()) === other, 'an empty new project cannot be left while storage is full');
+    /* nor does the copy of a newer project, until it is edited; the original stays as it was, also when the page starts with it */
+    const original = await page.evaluate(id => localStorage.getItem('rwforge-p-' + id), newer), at = () => page.evaluate(() => [__forge.cur(), __forge.doc().name]);
+    for (const how of ['opened', 'at the start']) {
+      if (how === 'opened') await page.evaluate(id => __ed.switchProject(id), newer); else { await page.evaluate(id => { localStorage.setItem('rwforge-current', id); addEventListener('pagehide', () => localStorage.setItem('rwforge-current', id)); }, newer); await reload(); await page.waitForTimeout(700); }
+      let [id, name] = await at(); ok(id !== newer && name === 'Newer (copy)', `${how}: a newer project is not a copy: ${name}`);
+      await page.waitForTimeout(700); await page.evaluate(id => __ed.switchProject(id), other); ok((await at())[0] === other, `${how}: an untouched copy cannot be left while storage is full`);
+    }
+    await page.evaluate(id => __ed.switchProject(id), newer); const copy = (await at())[0]; await edit(page, 'Mine'); await page.waitForTimeout(700); await page.evaluate(id => __ed.switchProject(id), other);
+    ok((await at())[0] === copy && await text(page) === 'Mine', 'an edited copy that could not be saved is dropped');
+    const kept2 = page.waitForEvent('download'); await page.evaluate(() => __ed.saveProject()); await kept2; await page.waitForFunction(() => /Project file saved/.test(document.querySelector('#toast').textContent)); await page.evaluate(id => __ed.switchProject(id), other);
+    ok((await at())[0] === other && await page.evaluate(id => localStorage.getItem('rwforge-p-' + id), newer) === original, 'after a file is saved the copy cannot be left, or the original changed');
     await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('fill')).forEach(k => localStorage.removeItem(k)));
     await edit(page, 'Room again'); await page.waitForTimeout(700);
     ok(!await page.evaluate(() => document.body.classList.contains('unsaved')), 'it still says not saved when there is room');
+
+    /* an untouched copy may only be dropped while its original is there as it was: not when that was deleted, here or in another tab, or
+       changed; nor when anything in the copy differs, also where no edit was noted. Closing the page always asks, as a field may still be open */
+    const asks = () => page.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e); return e.defaultPrevented; });
+    const fill = () => page.evaluate(() => { let s = 'x'.repeat(1 << 20); for (let i = 0; s.length > 40; i++) { try { localStorage.setItem('fill' + i, s); } catch (e) { s = s.slice(s.length >> 1); } } }), clear = () => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('fill')).forEach(k => localStorage.removeItem(k)));
+    await clear(); await start('Next'); await page.waitForTimeout(600); const place = (await at())[0];
+    for (const what of ['there', 'deleted', 'changed', 'there, the copy not']) {
+      await page.evaluate(id => __ed.switchProject(id), place); await start('Newer'); await page.waitForTimeout(600); const id = (await at())[0]; await page.evaluate(id => __ed.switchProject(id), place);
+      await page.evaluate(id => { const k = 'rwforge-p-' + id, d = JSON.parse(localStorage.getItem(k)); d.els.push({ id: 'e90', type: 'hologram', x: 0, y: 0, p: {} }); localStorage.setItem(k, JSON.stringify(d)); }, id);
+      await fill(); await page.evaluate(id => __ed.switchProject(id), id); await page.waitForTimeout(500); ok((await at())[1] === 'Newer (copy)', `${what}: opened as ${(await at())[1]}`);
+      if (what === 'deleted') await page.evaluate(id => { const v = localStorage.getItem('rwforge-p-' + id); localStorage.removeItem('rwforge-p-' + id); localStorage.setItem('fillgap', 'x'.repeat(v.length)); }, id);
+      if (what === 'changed') await page.evaluate(id => { const k = 'rwforge-p-' + id; localStorage.setItem(k, localStorage.getItem(k).replace('North', 'South')); }, id);
+      if (what === 'there, the copy not') await page.evaluate(() => { __forge.doc().els[0].x += 1.2; __forge.draw(); });
+      await page.waitForTimeout(500); const loses = what !== 'there'; ok(await asks(), `original ${what}: closing the page does not ask`);
+      await page.evaluate(id => __ed.switchProject(id), place); ok(((await at())[0] === place) === !loses, `original ${what}: the copy ${loses ? 'is dropped, with what only it had' : 'cannot be left'}`);
+      await clear(); await page.evaluate(id => __ed.switchProject(id), place);
+    }
 
     /* ---- files that are damaged, or from a newer version ---- */
     const good = { v: 3, name: 'Imported', theme: {}, els: [{ id: 'e1', type: 'text', name: 'T', x: 10, y: 10, rot: 0, op: 1, p: { text: 'Kept' }, style: {} }] };

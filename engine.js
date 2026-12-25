@@ -1693,7 +1693,8 @@ function natoEchelon(e,cx,yb,sz,col,sw){if(!e)return'';const n=e.length,g=sz*.32
   else if(e==='Ø'){out+=`<circle cx="${r2(x+sz*.3)}" cy="${r2(yb-sz*.5)}" r="${r2(sz*.32)}" fill="none" stroke="${col}" stroke-width="${r2(sw)}"/>`}}
  return out}
 function counterFace(L,u,x,y,d,p,side){const back=side==='back',tone=u.tone||p.tone,base=/^[1-6]$/.test(tone)?S.palette[+tone-1]:tone==='accent2'?S.accent2:tone==='paper'?S.paper:S.accent,
-  face=back?mix(base,.55,S.paper):base,fg=onColor(face,4.5),sw=Math.max(.16,d*.016),aff=p.affiliation;
+  /* a low-ink print: as pale as the six sides can be and still be told apart in every style, front and back */
+  face=S.lowInk?mix(base,back?.34:.4,S.paper):back?mix(base,.55,S.paper):base,fg=onColor(face,4.5),sw=Math.max(.16,d*.016),aff=p.affiliation;
  /* flat face by default: printed counters are a solid field so the die can cut anywhere inside its tolerance; the style's cell skin is opt-in */
  if(p.faceStyle==='skin')shp(L,'square',x,y,d,d,{fill:face,noShadow:true,single:true});else{L.cells.push(`<rect x="${r2(x)}" y="${r2(y)}" width="${r2(d)}" height="${r2(d)}" fill="${face}"/>`);if(p.edge)L.lines.push(`<rect x="${r2(x+S.sw/2)}" y="${r2(y+S.sw/2)}" width="${r2(d-S.sw)}" height="${r2(d-S.sw)}" fill="none" stroke="${onColor(face,3)}" stroke-width="${r2(S.sw)}"/>`)}bb(x,y,d,d);cb(x,y,d,d);
  if(back&&p.stripe&&u.b){const sy=y+d*.6,sh=d*.07;L.marks.push(`<rect x="${r2(x)}" y="${r2(sy-sh/2)}" width="${r2(d)}" height="${r2(sh)}" fill="${fg}" opacity=".85"/>`)}

@@ -36,9 +36,9 @@ function markChecks(type,body){const out=[];if(NOWRITE.has(type))return out;
  return out}
 
 /* geometry checks on a mounted SVG (svg: the element's own <svg>, body in user units = mm). */
-function lineChecks(svg){let worst=1e9,n=0,at=null;const root=svg.getCTM();
+function lineChecks(svg){let worst=1e9,n=0,at=null;const root=svg.getScreenCTM();
  for(const el of svg.querySelectorAll('path,line,rect,circle,ellipse,polyline,polygon')){const st=el.getAttribute('stroke');if(!st||st==='none')continue;if(unprinted(el))continue;/* surface finishes (data-fin: textures, mosaic cuts, grain) carry no game information; if a hairline in one drops out on press, only the texture thins */if(el.closest('[data-fin]'))continue;
-  const op=+(el.getAttribute('stroke-opacity')||1);if(op<.2)continue;const sw=+(el.getAttribute('stroke-width')||1);let M;try{M=root.inverse().multiply(el.getCTM())}catch(e){continue}
+  const op=+(el.getAttribute('stroke-opacity')||1);if(op<.2)continue;const sw=+(el.getAttribute('stroke-width')||1);let M;try{M=root.inverse().multiply(el.getScreenCTM())}catch(e){continue}
   const w=sw*Math.sqrt(Math.abs(M.a*M.d-M.b*M.c));if(!(w>0))continue;if(w<LINE_MIN){n++;if(w<worst){worst=w;try{const b=el.getBBox(),p=[[b.x,b.y],[b.x+b.width,b.y+b.height]].map(([u,v])=>[M.a*u+M.c*v+M.e,M.b*u+M.d*v+M.f]);at={x:Math.min(p[0][0],p[1][0]),y:Math.min(p[0][1],p[1][1]),w:Math.abs(p[1][0]-p[0][0]),h:Math.abs(p[1][1]-p[0][1])}}catch(e){}}}}
  const out=[];
  if(n)out.push({check:'line',gate:false,model:'an offset press',condition:'lines of at least 0.25 pt (0.09 mm)',msg:`${n} line${n>1?'s':''} as thin as ${worst.toFixed(2)} mm may drop out on a press (a desktop printer thickens them)`,fix:'thicken the line, or raise this style\u2019s line weight',at});

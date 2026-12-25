@@ -863,9 +863,9 @@ async function toPDF(pages){await loadJS('vendor/jspdf.umd.min.js');await loadJS
 async function bundledFontCSS(svgText){const host=document.createElement('div');host.innerHTML=svgText;const seen=new Map();host.querySelectorAll('text').forEach(t=>{const fam=(t.getAttribute('font-family')||'').split(',')[0].replace(/['"]/g,'').trim(),wt=+(t.getAttribute('font-weight')||400)||400;if(PDF_FONTS[fam]&&!CF.some(c=>c.family===fam))seen.set(fam+'|'+nearW(PDF_FONTS[fam],wt),[fam,nearW(PDF_FONTS[fam],wt),wt])});
  let css='';for(const [fam,w] of seen.values()){const d=await pdfFontB64(fam,w,false);if(d)css+=`@font-face{font-family:'${fam}';font-weight:${w};src:url(data:font/ttf;base64,${d})}`;else if(location.protocol!=='file:')/* there the browser never hands them out */throw noLoad('the font '+fam)}return css}
 async function toPNG(p,dpi){p={...p,css:await bundledFontCSS(p.svg)};return toPNG0(p,dpi)}
-function toPNG0(p,dpi){return new Promise((ok,no)=>{const px=v=>Math.max(1,Math.round(v/25.4*dpi)),c=document.createElement('canvas');c.width=px(p.W);c.height=px(p.H);if(c.width*c.height>60e6)return no(new Error('image too large at this DPI'));
+function toPNG0(p,dpi){return new Promise((ok,no)=>{const px=v=>Math.max(1,Math.round(v/25.4*dpi)),c=document.createElement('canvas');c.width=px(p.W);c.height=px(p.H);const large=()=>no(new Error('image too large at this DPI'));if(c.width*c.height>60e6)return large();
  const css=fontCSS(usedFamilies(doc))+(p.css||''),img=new Image(),url=URL.createObjectURL(new Blob([p.svg.replace(/width="[\d.]+mm" height="[\d.]+mm"/,`width="${c.width}" height="${c.height}"`).replace(/(<svg[^>]*>)/,css?`$1<style>${css}</style>`:'$1')],{type:'image/svg+xml'}));
- img.onload=()=>{const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(b=>b?ok(b):no(new Error('PNG encoding failed')),'image/png')};img.onerror=()=>{URL.revokeObjectURL(url);no(new Error('could not rasterise'))};img.src=url})}
+ img.onload=()=>{const x=c.getContext('2d');URL.revokeObjectURL(url);try{x.drawImage(img,0,0,c.width,c.height)}catch(e){return large()/* Firefox throws when one side is too long */}c.toBlob(b=>b?ok(b):no(new Error('PNG encoding failed')),'image/png')};img.onerror=()=>{URL.revokeObjectURL(url);no(new Error('could not rasterise'))};img.src=url})}
 const PDFMAP={'−':'-','–':'-','—':'-','×':'x','÷':'/','≥':'>=','≤':'<=','…':'...','’':"'",'‘':"'",'“':'"','”':'"','★':'*'};
 const pdfText=svg=>svg.replace(/>([^<>]*)<\/(text|tspan)>/g,(m,t,tag)=>'>'+t.replace(/[−–—×÷≥≤…’‘“”★]/g,c=>PDFMAP[c])+'</'+tag+'>');
 const XML='<?xml version="1.0" encoding="UTF-8"?>\n';
@@ -998,7 +998,8 @@ function openGallery(){closeModals();closePop();const S=allSheets(),used=S.filte
  $('#m-gal').hidden=false;const on=$('#gal-body .scard');if(on)on.focus();drawGallery()}
 const sceneEls=q=>doc.els.filter(e=>{if(e.hidden)return false;if(!q)return true;const a=aabb(e);return a.x<q.x+q.w&&a.x+a.w>q.x&&a.y<q.y+q.h&&a.y+a.h>q.y});
 async function drawGallery(){const run=++GAL.run,q=allSheets().find(s=>s.id===GAL.sheet),live=()=>run===GAL.run&&!$('#m-gal').hidden,cards=$$('#gal-body .scard');
- for(let i=0;i<cards.length&&live();i++){const shot=cards[i].querySelector('.shot'),note=cards[i].querySelector('small');if(q)shot.style.aspectRatio=q.w+'/'+q.h;
+ /* all at once: a card that gets its height when it is drawn moves the others under the mouse */if(q)cards.forEach(c=>{c.querySelector('.shot').style.aspectRatio=q.w+'/'+q.h});
+ for(let i=0;i<cards.length&&live();i++){const shot=cards[i].querySelector('.shot'),note=cards[i].querySelector('small');
   try{const r=await PTX.withTheme({...RW.STYLE_DEF,...GAL.list[i].style},false,()=>({svg:sceneSVG(sceneEls(q),{sheet:q,paper:true}).svg,over:Math.max(0,...LAYOUT.tooFull(doc).filter(f=>!q||f.sheet===q.id).map(f=>f.over))}));
    if(!live())return;(shot.shadowRoot||shot.attachShadow({mode:'open'})).innerHTML=`<style>svg{display:block;width:100%;height:auto}text{text-rendering:geometricPrecision}</style>${r.svg}`;
    if(r.over)note.textContent=[note.textContent,`${Math.max(1,Math.round(r.over))} mm too full`].filter(Boolean).join(' · ')}
@@ -1457,14 +1458,14 @@ $('#vis-off').addEventListener('click',()=>{VSN.c='normal';VSN.a=20;VSN.s='held'
 $('#vis-check').addEventListener('click',()=>visCheck());
 const hexOk=c=>/^#[0-9a-f]{6}$/i.test(c||'');
 const rgbHex=(r,g,b)=>'#'+[r,g,b].map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
-function visRaster(svg,w,h,K){return new Promise(ok=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(w*K));c.height=Math.max(1,Math.ceil(h*K));const g=c.getContext('2d');g.drawImage(im,0,0,c.width,c.height);try{ok(g.getImageData(0,0,c.width,c.height))}catch(e){ok(null)}URL.revokeObjectURL(im.src)};im.onerror=()=>ok(null);im.src=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))})}
+function visRaster(svg,w,h,K){return new Promise(ok=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(w*K));c.height=Math.max(1,Math.ceil(h*K));const g=c.getContext('2d');try{g.drawImage(im,0,0,c.width,c.height);/* Firefox throws here when it is too large */ok(g.getImageData(0,0,c.width,c.height))}catch(e){ok(null)}URL.revokeObjectURL(im.src)};im.onerror=()=>ok(null);im.src=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))})}
 /* every label on the given elements, measured against the drawing under it as rasterised. mapCol, if given, maps every
    printed colour before measuring (a modelled print); paper and text go through it too. */
 const mapSvgCols=(str,f)=>f?str.replace(/#[0-9a-f]{6}\b/gi,m=>f(m)):str;
 async function labelScan(leaves,K,mapCol){const out=[],host=document.createElement('div');host.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden';document.body.appendChild(host);
  try{for(const el of leaves){const st={...RW.STYLE_DEF,...eff(el)};const c=built(el),b=c.b;const vb=`${b.x-1} ${b.y-1} ${b.w+2} ${b.h+2}`;
   host.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${b.w+2}" height="${b.h+2}"><defs>${c.defs}</defs>${b.body}</svg>`;const sv=host.firstChild;const T=[...sv.querySelectorAll('text[data-cap]:not([data-deco])')];if(!T.length)continue;
-  const boxes=T.map(t=>{const r=t.getBBox(),m=sv.getCTM().inverse().multiply(t.getCTM()),p=(x,y)=>({x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f}),q=[p(r.x,r.y),p(r.x+r.width,r.y+r.height)];return{t,x0:Math.min(q[0].x,q[1].x),x1:Math.max(q[0].x,q[1].x),y0:Math.min(q[0].y,q[1].y),y1:Math.max(q[0].y,q[1].y)}});
+  const boxes=T.map(t=>{const r=t.getBBox(),m=sv.getScreenCTM().inverse().multiply(t.getScreenCTM()),p=(x,y)=>({x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f}),q=[p(r.x,r.y),p(r.x+r.width,r.y+r.height)];return{t,x0:Math.min(q[0].x,q[1].x),x1:Math.max(q[0].x,q[1].x),y0:Math.min(q[0].y,q[1].y),y1:Math.max(q[0].y,q[1].y)}});
   const img=await visRaster(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${b.w+2}mm" height="${b.h+2}mm"><defs>${mapSvgCols(c.defs,mapCol)}</defs>${mapSvgCols(b.body.replace(/<text[\s\S]*?<\/text>/g,''),mapCol)}</svg>`,b.w+2,b.h+2,K);if(!img)continue;
   const P0=hexOk(st.paper)?st.paper:'#ffffff',P=mapCol?mapCol(P0):P0,pr=parseInt(P.slice(1,3),16),pg=parseInt(P.slice(3,5),16),pb=parseInt(P.slice(5,7),16);
   for(const q of boxes){const t=q.t,s=t.textContent.trim();if(!s)continue;const fill=t.getAttribute('fill'),c0=hexOk(fill)?fill:hexOk(t.getAttribute('stroke'))?t.getAttribute('stroke'):null;if(!c0)continue;const col=mapCol?mapCol(c0):c0;
@@ -1502,11 +1503,12 @@ async function visCheck(){const rep=$('#vis-rep');rep.innerHTML='<p>Checking…<
 /* ---------------- checks (checks.js): print-and-play findings per element, cached per build, run shortly after edits ---------------- */
 const CHK=new WeakMap(),chkCtx=document.createElement('canvas').getContext('2d');let chkT=0,chkRun=0,FIND=new Map();
 const leafList=list=>{const out=[];const w=(L,top)=>L.forEach(e=>{if(e.hidden)return;if(e.type==='group')w(e.children,top||e);else out.push([e,top||e])});w(list,null);return out};
-function inkBoxes(svg){const K=24,out=[],S0=svg.getCTM(),T=[...svg.querySelectorAll('text')],halo=new Set(T.filter(t=>t.getAttribute('data-deco')&&t.getAttribute('stroke')).map(t=>t.getAttribute('x')+','+t.getAttribute('y')+','+t.textContent));
+/* places are read against the screen: against the drawing, Firefox leaves out where its viewBox starts */
+function inkBoxes(svg){const K=24,out=[],S0=svg.getScreenCTM(),T=[...svg.querySelectorAll('text')],halo=new Set(T.filter(t=>t.getAttribute('data-deco')&&t.getAttribute('stroke')).map(t=>t.getAttribute('x')+','+t.getAttribute('y')+','+t.textContent));
  for(const te of T){if(te.getAttribute('data-deco'))continue;const ts=[...te.querySelectorAll('tspan')],units=ts.length?ts:[te];
   for(const tn of units){const fs=+te.getAttribute('font-size'),fam=(te.getAttribute('font-family')||'').split(',')[0].replace(/['"]/g,'').trim(),wt=te.getAttribute('font-weight')||400,lsr=te.getAttribute('letter-spacing')||'0',ls=/em$/.test(lsr)?parseFloat(lsr)*fs:+lsr,an=te.getAttribute('text-anchor')||'start',str=tn.textContent;if(!str.trim())continue;
    chkCtx.font=`${te.getAttribute('font-style')||'normal'} ${wt} ${fs*K}px '${RW.OLDSTYLE.includes(fam)&&/\d/.test(str)?'LN '+fam:fam}'`;chkCtx.letterSpacing=(ls*K)+'px';chkCtx.textAlign=an==='middle'?'center':an==='end'?'right':'left';const m=chkCtx.measureText(str);
-   let M;try{M=S0.inverse().multiply(te.getCTM())}catch(e){continue}const x=+(tn.getAttribute('x')||te.getAttribute('x')||0),y=+(tn.getAttribute('y')||te.getAttribute('y')||0);
+   let M;try{M=S0.inverse().multiply(te.getScreenCTM())}catch(e){continue}const x=+(tn.getAttribute('x')||te.getAttribute('x')||0),y=+(tn.getAttribute('y')||te.getAttribute('y')||0);
    const C=[[x-m.actualBoundingBoxLeft/K,y-m.actualBoundingBoxAscent/K],[x+m.actualBoundingBoxRight/K-(ls>0?ls:0),y+m.actualBoundingBoxDescent/K]];const P=[[C[0][0],C[0][1]],[C[1][0],C[0][1]],[C[0][0],C[1][1]],[C[1][0],C[1][1]]].map(([u,v])=>[M.a*u+M.c*v+M.e,M.b*u+M.d*v+M.f]);
    chkCtx.font=`${te.getAttribute('font-style')||'normal'} ${wt} ${fs*K}px '${fam}'`;chkCtx.letterSpacing='0px';const xm=chkCtx.measureText('x'),xH=chkCtx.measureText('H'),sc=Math.sqrt(Math.abs(M.a*M.d-M.b*M.c));
    out.push({s:str,L:Math.min(...P.map(q=>q[0])),R:Math.max(...P.map(q=>q[0])),T:Math.min(...P.map(q=>q[1])),B:Math.max(...P.map(q=>q[1])),halo:halo.has(te.getAttribute('x')+','+te.getAttribute('y')+','+te.textContent),fam,wt,fst:te.getAttribute('font-style')||'normal',fs:fs*sc,ls:ls*sc,xh:xm.actualBoundingBoxAscent/K*sc,cap:xH.actualBoundingBoxAscent/K*sc,rot:Math.abs(M.b)>1e-3||Math.abs(M.c)>1e-3})}}return out}

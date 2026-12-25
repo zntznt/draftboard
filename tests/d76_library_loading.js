@@ -126,7 +126,7 @@ const { open } = require('./support/browser.js');
       await letGo(); await page.waitForTimeout(2000); page.off('download', on); const said = await page.textContent('#toast'); ok(!file && /another project was opened meanwhile/.test(said), `saved ${file}, "${said}"`);
       const r = await exported('all', 'pdf'); ok(r[0] === 'second.pdf', `then the second: ${r}`);
     });
-    /* the reader's own word on being shut down by this test */ const odd = errors.filter(e => !/reading 'postMessage'/.test(e)); ok(!odd.length, 'page errors: ' + [...new Set(odd)].slice(0, 3).join(' | '));
+    /* the reader's own word on being shut down by this test */ const odd = errors.filter(e => !/postMessage/.test(e)); ok(!odd.length, 'page errors: ' + [...new Set(odd)].slice(0, 3).join(' | '));
   } catch (e) { fails.push('stuck: ' + String(e.stack || e).split('\n').slice(0, 6).join(' ')); }
   await close();
   fails.forEach(f => console.log('  FAIL ' + f));

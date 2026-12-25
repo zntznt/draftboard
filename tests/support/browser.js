@@ -1,8 +1,8 @@
 /* Serves this checkout on a free port and opens the editor in headless Chrome, for the node tests that need the real app.
    PLAYWRIGHT: path of the playwright module, if require('playwright') does not find it.
-   CHROMIUM: path of a browser, if playwright's own is not installed. */
+   CHROMIUM: path of a browser, if playwright's own is not installed. BROWSER: firefox or webkit instead of Chrome, with playwright's own. */
 const http = require('http'), fs = require('fs'), path = require('path');
-const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
+const browsers = require(process.env.PLAYWRIGHT || 'playwright'), BROWSER = process.env.BROWSER || 'chromium';
 const ROOT = path.join(__dirname, '..', '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.ttf': 'font/ttf' };
 
@@ -23,7 +23,7 @@ async function open({ expose = {} } = {}) {
   let browser;
   const close = async () => { if (browser) await browser.close(); server.close(); };
   try {
-    browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+    browser = await browsers[BROWSER].launch(process.env.CHROMIUM && BROWSER === 'chromium' ? { executablePath: process.env.CHROMIUM } : {});
     const page = await (await browser.newContext({ viewport: { width: 1500, height: 1000 } })).newPage();
     page.setDefaultTimeout(120000);
     page.on('pageerror', e => errors.push(String(e)));

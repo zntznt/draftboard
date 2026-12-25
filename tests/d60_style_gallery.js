@@ -33,6 +33,14 @@ const { open } = require('./support/browser.js');
       ok(await name() === start, `one undo after ${style} gives ${await name()}`);
     }
 
+    /* the cards stand still while they are drawn, so an early click meets the card it is meant for */
+    const moves = await page.evaluate(async () => {
+      document.querySelectorAll('.modal').forEach(m => { m.hidden = true; }); __ed.openGallery(); for (let i = 0; i < 2; i++) await new Promise(ok => requestAnimationFrame(ok)); /* from the first picture on the screen */
+      const tops = () => [...document.querySelectorAll('#gal-body .scard')].slice(0, 12).map(c => c.getBoundingClientRect().top), was = tops(); let most = 0;
+      for (let i = 0; i < 80; i++) { await new Promise(ok => setTimeout(ok, 15)); tops().forEach((t, k) => { most = Math.max(most, Math.abs(t - was[k])); }); }
+      return most;
+    });
+    ok(moves < 8, `the cards move by up to ${Math.round(moves)} pixels while they are drawn`);
     /* a pick made while cards are being drawn stays */
     await page.evaluate(() => __ed.openGallery());
     await pick('Sashiko');

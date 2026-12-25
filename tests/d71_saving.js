@@ -123,6 +123,24 @@ const { open } = require('./support/browser.js');
       await clear(); await page.evaluate(id => __ed.switchProject(id), place);
     }
 
+    /* a copy that was stored, and then could not be: what was stored last is not what is on the screen, though that is as it was opened */
+    await start('Newer'); await page.waitForTimeout(600); const twice = (await at())[0]; await page.evaluate(id => __ed.switchProject(id), place);
+    await page.evaluate(id => { const k = 'rwforge-p-' + id, d = JSON.parse(localStorage.getItem(k)); d.els[0].p.text = 'L'.repeat(3000); d.els.push({ id: 'e90', type: 'hologram', x: 0, y: 0, p: {} }); localStorage.setItem(k, JSON.stringify(d)); }, twice);
+    await page.evaluate(id => __ed.switchProject(id), twice); await page.waitForTimeout(600); const again = (await at())[0]; await edit(page, 'short'); await page.waitForTimeout(700); await fill(); await edit(page, 'L'.repeat(3000)); await page.waitForTimeout(700);
+    await page.evaluate(id => __ed.switchProject(id), place); ok((await at())[0] === again, 'a stored copy is left with an edit that could not be stored'); await clear(); await page.evaluate(id => __ed.switchProject(id), place);
+    /* an edit made while a project file is still being read belongs to the project on the screen */
+    await start('Mine'); await page.waitForTimeout(600); const mine = (await at())[0], dot = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    await page.evaluate(() => { const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'), wait = new Promise(go => { window.__go = go; }); Object.defineProperty(HTMLImageElement.prototype, 'src', { configurable: true, get() { return src.get.call(this); }, set(v) { wait.then(() => src.set.call(this, v)); } }); });
+    await openFile('slow.json', { v: 3, name: 'From a file', theme: {}, els: [{ id: 'e1', type: 'text', name: 'T', x: 10, y: 10, rot: 0, op: 1, p: { text: 'Kept' }, style: {} }], customImages: [{ name: 'dot-' + 'a.png', type: 'image/png', credit: '', b64: dot }] });
+    ok((await at())[0] === mine, 'the file is open before its picture is in'); await edit(page, 'Meanwhile'); await page.evaluate(() => __go()); await page.waitForFunction(() => __forge.doc().name === 'From a file');
+    ok(await page.evaluate(id => JSON.parse(localStorage.getItem('rwforge-p-' + id)).els[0].p.text, mine) === 'Meanwhile', 'an edit made while a file is read is lost');
+    /* nor is a table lost that is being filled in then: the file waits for another try */
+    await start('Table'); await page.evaluate(() => { __ed.addSource('Units', __ed.parseCSV('name,n\nAsh,1'), null, true); __ed.saveNow(); const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'), wait = new Promise(go => { window.__go = go; }); Object.defineProperty(HTMLImageElement.prototype, 'src', { configurable: true, get() { return src.get.call(this); }, set(v) { wait.then(() => src.set.call(this, v)); } }); });
+    await openFile('slow2.json', { v: 3, name: 'Second file', theme: {}, els: [{ id: 'e1', type: 'text', name: 'T', x: 10, y: 10, rot: 0, op: 1, p: { text: 'Kept' }, style: {} }], customImages: [{ name: 'dot-b.png', type: 'image/png', credit: '', b64: dot }] });
+    await page.evaluate(() => __ed.openGrid(__forge.doc().data[0])); await page.locator('#m-grid input, #m-grid td[contenteditable], #m-grid textarea').last().waitFor(); const cell = page.locator('#m-grid tbody input, #m-grid tbody [contenteditable]').first(); await cell.click(); await page.keyboard.type('Birch');
+    await page.evaluate(() => __go()); await page.waitForTimeout(900); ok(await page.evaluate(() => __forge.doc().name === 'Table' && !document.querySelector('#m-grid').hidden) && /table are not saved/.test(await toast()), `a table being filled in while a file is read is dropped: ${(await at())[1]}, "${await toast()}"`);
+    await page.evaluate(() => document.querySelectorAll('.modal').forEach(m => { m.hidden = true; }));
+
     /* ---- files that are damaged, or from a newer version ---- */
     const good = { v: 3, name: 'Imported', theme: {}, els: [{ id: 'e1', type: 'text', name: 'T', x: 10, y: 10, rot: 0, op: 1, p: { text: 'Kept' }, style: {} }] };
     for (const [what, more] of [['an unknown piece', { els: [...good.els, { id: 'e2', type: 'hologram', x: 0, y: 0, p: {} }] }], ['an empty piece', { els: [...good.els, null] }], ['a group without pieces', { els: [...good.els, { id: 'e3', type: 'group', name: 'G', x: 0, y: 0 }] }], ['data that is no list', { data: { a: 1 } }], ['a broken template', { templates: [{ id: 't' }, null] }], ['a broken preset', { presets: { text: 'x', track: [null] } }], ['broken sizes', { sizes: [null, { name: 1 }], swatches: 'x' }], ['no board', { board: null }]]) {

@@ -11,6 +11,7 @@ What it covers, among other things:
 - `d76_library_loading.js`: when a file loaded on demand fails or never comes (the reader of the blur test, the PDF and ZIP libraries, fonts), a message says so and the next try works; nothing asked for in one project lands in another (runs from any checkout; `blur` or `export` runs half of it)
 - `d77_low_ink.js`: in a low-ink print counters use at least 40% less ink (30% with backs), their sides stay apart and their text readable in every style, and sizes, cuts, the project and the usual print stay as they are (runs from any checkout)
 - `d78_overlap_notice.js`: something made larger that runs into its neighbours is said once, by name, and nothing is moved; overlaps that were there, moved pieces, another style, undo and another project say nothing (runs from any checkout)
+- `d79_undo_delete.js`: a deleted project comes back byte for byte while the page is open, also the open one with edits that could not be stored, one of a newer version, and when storage was full at first; nothing another tab stored is overwritten (runs from any checkout)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

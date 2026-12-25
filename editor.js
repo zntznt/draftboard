@@ -220,7 +220,7 @@ const fontCSS=fams=>CF.filter(c=>fams.has(c.family)).map(c=>`@font-face{font-fam
 function draw(){const defs=[];syncSizes();syncData();{const ic=doc.icons||(doc.icons={});if(RW.CUST!==ic){RW.setIcons(ic);specCache.clear();vCache.clear()}}if(!drag&&LAYOUT.settle(doc))sayFull();elsG.innerHTML=doc.els.filter(e=>!e.hidden).map(e=>elSVG(e,{defs})).join('');
  const d=defsOf(defs)+gridDef();if(d!==lastDefs){defsEl.innerHTML=d;lastDefs=d}
  const B=doc.board;board.setAttribute('visibility',B.show&&B.w?'visible':'hidden');board.setAttribute('width',B.w||0);board.setAttribute('height',B.h||0);board.setAttribute('fill',gridOn?'url(#mmgrid)':(doc.theme.paper||'#fff'));ensureFonts(doc.theme);ensureFonts(doc.layout&&doc.layout.theme);doc.els.forEach(e=>{if(e.style)ensureFonts({...doc.theme,...e.style})});
- board.setAttribute('filter','');drawSheets();drawPG();drawTex(d);drawOverlay();saveSoon();scheduleChecks()}
+ board.setAttribute('filter','');drawSheets();drawPG();drawTex(d);drawOverlay();saveSoon();scheduleChecks();sayCovered()}
 /* the texture is drawn at the size with bleed, as in the exports, and the screen shows the part inside the trim */
 let lastTex='';function drawTex(){const g=$('#ptex');if(!g)return;const D=[];const h=allSheets().map(q=>{const b=fmtOf(q).bleed,t=pageTex(q.w+2*b,q.h+2*b);if(!t)return'';D.push(t.defs);return`<svg x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" viewBox="${b} ${b} ${q.w} ${q.h}">${t.body}</svg>`}).join('');const s=(D.length?`<defs>${defsOf(D)}</defs>`:'')+h;if(s!==lastTex){g.innerHTML=s;lastTex=s}}
 function sizesUI(){const L=doc.sizes||[];return `<div class="lbl" style="margin-top:12px">Component sizes</div><p class="hint" style="margin:2px 0 6px">Your own card, tile or token sizes. They appear in every size menu (cards, slots, crop marks, tuck boxes) and elements using one follow when you change it.</p>
@@ -277,7 +277,7 @@ function drawRulers(){[['#rh',true],['#rv',false]].forEach(([id,hz])=>{const c=$
 const H={past:[],future:[],key:null,t:0};
 const state=()=>JSON.stringify({icons:doc.icons||{},els:doc.els,theme:doc.theme,board:doc.board,sheets:doc.sheets||[],swatches:doc.swatches,styleName:doc.styleName,styleEdited:doc.styleEdited,name:doc.name,sizes:doc.sizes||[],presets:doc.presets||{},impose:doc.impose||{},styleBase:doc.styleBase||null,styleProv:doc.styleProv||{},templates:doc.templates||[],layout:doc.layout||null,data:doc.data||[]});
 function before(key){edited=true;saveSoon();/* not every change draws */const now=Date.now();if(key&&key===H.key&&now-H.t<1000){H.t=now;return}H.past.push(state());if(H.past.length>150)H.past.shift();H.future=[];H.key=key;H.t=now;undoUI()}
-function restore(s){edited=true;Object.assign(doc,JSON.parse(s));sel=new Set([...sel].filter(id=>byId(id)));H.key=null;draw();renderLayers();renderInspector();renderInsert();renderStyle();renderData();projUI()}
+function restore(s){edited=true;coverWas=null;Object.assign(doc,JSON.parse(s));sel=new Set([...sel].filter(id=>byId(id)));H.key=null;draw();renderLayers();renderInspector();renderInsert();renderStyle();renderData();projUI()}
 function undo(){if(!H.past.length)return;H.future.push(state());restore(H.past.pop());undoUI();toast('Undone')}
 function redo(){if(!H.future.length)return;H.past.push(state());restore(H.future.pop());undoUI();toast('Redone')}
 function undoUI(){$('#b-undo').disabled=!H.past.length;$('#b-redo').disabled=!H.future.length}
@@ -302,6 +302,17 @@ function writeThatFits(){const saved={theme:doc.theme,els:doc.els,layout:doc.lay
 let fullT=0,fullSaid='';function sayFull(){clearTimeout(fullT);fullT=setTimeout(()=>{if(measuring.size)return sayFull();
  const F=LAYOUT.tooFull(doc).sort((a,b)=>b.over-a.over).filter((f,i,L)=>L.findIndex(g=>g.sheet===f.sheet)===i),f=F[0],m=f?`${(allSheets().find(q=>q.id===f.sheet)||{}).name} is ${Math.max(1,Math.round(f.over))} mm too full for this style. ${leafName(f.id)} takes the most extra room.${F.length>1?` ${F.length-1} more sheet${F.length>2?'s are':' is'} too full.`:''}`:(b=>b?`${leafName(b.locked)} is locked, so ${leafName(b.id)} now runs ${Math.round(b.over)} mm into it. Unlock it to let the sheet make room.`:'')(LAYOUT.blocked(doc)),fits=f&&m&&m!==fullSaid?writeThatFits():0;
  if(m&&m!==fullSaid)toast(m+(fits?` It fits with Write space at ${fits}.`:''),fits?8000:6000);fullSaid=m},250)}
+/* Something made larger where it stands can grow into its neighbours. Once the edits rest, what it overlaps now and did not before is
+   named. Nothing is moved, as pieces may lie on each other on purpose; so an overlap that only went because something was made smaller for
+   a while is no news (gone), unless it had been named. Panels lie behind others by nature, so only their own growth is left out. Undo, another style and other fonts only set what to compare with */
+let coverT=0,coverWas=null;const gone=new Map(),named=new Set();function sayCovered(){clearTimeout(coverT);coverT=setTimeout(()=>{if(drag||measuring.size)return sayCovered();if(PREVIEW)return;
+ const was=coverWas,now=coverWas={doc,look:JSON.stringify(doc.theme)+RW.metV,els:new Map(doc.els.filter(e=>!e.hidden&&!['backdrop','cutmarks'].includes(e.type)).map(e=>[e.id,{...aabb(e),name:e.name,panel:e.type==='panel',at:[e.x,e.y,e.rot].join(),parts:solid(e)}]))};
+ if(!was||was.doc!==doc){gone.clear();named.clear()}if(!was||was.doc!==doc||was.look!==now.look)return;
+ const on=(a,b)=>a.parts.some(p=>b.parts.some(q=>Math.min(p.x+p.w,q.x+q.w)-Math.max(p.x,q.x)>1&&Math.min(p.y+p.h,q.y+q.h)-Math.max(p.y,q.y)>1)),pair=(i,k,a,b)=>i<k?[i+' '+k,a.at+' '+b.at]:[k+' '+i,b.at+' '+a.at],news=[],told=new Set();
+ now.els.forEach((a,id)=>{const o=was.els.get(id);if(!o||a.panel||o.at!==a.at||(Math.abs(a.w-o.w)<.5&&Math.abs(a.h-o.h)<.5))return;const L=[];
+  now.els.forEach((b,k)=>{const c=was.els.get(k);if(k===id||!c)return;const [key,at]=pair(id,k,a,b),before=on(o,c),after=on(a,b);if(before&&!after){if(!named.delete(key))gone.set(key,at)}else if(after&&!before&&gone.get(key)!==at&&!told.has(key)){told.add(key);named.add(key);L.push(b.name)}});if(L.length)news.push([a.name,L])});
+ if(!news.length)return;const some=L=>L.length>3?`${L.slice(0,3).join(', ')} and ${L.length-3} more`:L.length>1?`${L.slice(0,-1).join(', ')} and ${L.at(-1)}`:L[0],t=$('#toast'),said=t.classList.contains('on')&&!/ now overlaps /.test(t.textContent)?t.textContent.replace(/[^.!?]$/,'$&.')+' ':'';
+ toast(`${said}${news.slice(0,2).map(([n,L])=>`${n} now overlaps ${some(L)}.`).join(' ')}${news.length>2?` So do ${news.length-2} more.`:''} Move ${news.length>1||news[0][1].length>1?'them':'it'}, or undo.`,8000)},700)}
 const leafName=id=>{let n='';const walk=a=>a.forEach(e=>{if(e.id===id)n=e.name||T[e.type].name;if(e.children)walk(e.children)});walk(doc.els);return n};
 function keepTogether(on){const S=selEls();before();(on?LAYOUT.keep:LAYOUT.free)(doc,S.map(e=>e.id));draw();sayFull();select([S[0].id]);toast(on?'Kept together in every style':'Let go: each one now stands on its own')}
 
@@ -1591,7 +1602,7 @@ const FIXES={
 let PREVIEW=null;
 async function previewFix(id,check){if(PREVIEW)cancelFix(true);const e=byId(id),fx=FIXES[check];if(!e||!fx)return;PREVIEW={id,check,snap:state(),label:fx.label,edited};Object.assign(e.p,fx.patch(e));draw();await runChecks()}
 function cancelFix(quiet){if(!PREVIEW)return;const was=PREVIEW.edited;restore(PREVIEW.snap);PREVIEW=null;draw();edited=was;if(!quiet)runChecks()}
-function applyFix(){if(!PREVIEW)return;H.past.push(PREVIEW.snap);if(H.past.length>150)H.past.shift();H.future=[];H.key=null;undoUI();toast('Fix applied');PREVIEW=null;edited=true;saveSoon();if($('#vis-print'))$('#vis-print').innerHTML=printReport()}
+function applyFix(){if(!PREVIEW)return;H.past.push(PREVIEW.snap);if(H.past.length>150)H.past.shift();H.future=[];H.key=null;undoUI();toast('Fix applied');PREVIEW=null;sayCovered();edited=true;saveSoon();if($('#vis-print'))$('#vis-print').innerHTML=printReport()}
 const gatesFor=list=>{const ids=new Set(list.map(e=>e.id));return[...FIND.entries()].filter(([id])=>ids.has(id)).flatMap(([,f])=>f.filter(x=>x.gate))};
 const cap1=t=>t.charAt(0).toUpperCase()+t.slice(1);
 function findingLine(x){return`${esc(cap1(x.msg))}. ${esc(cap1(x.model))} needs ${esc(x.condition)}. <i>${esc(cap1(x.fix))}.</i>`}

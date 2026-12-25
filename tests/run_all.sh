@@ -31,6 +31,7 @@ timeout 900 python3 /home/claude/rw-forge-tests/d40_blur_ocr.py | tail -8
 timeout 300 node /home/claude/rw-forge-tests/d75_blur_findings.js | tail -8
 timeout 300 node /home/claude/rw-forge-tests/d76_library_loading.js | tail -8
 timeout 300 node /home/claude/rw-forge-tests/d77_low_ink.js | tail -8
+timeout 300 node /home/claude/rw-forge-tests/d78_overlap_notice.js | tail -8
 timeout 600 python3 /home/claude/rw-forge-tests/d41_playtest.py | tail -8
 node /home/claude/rw-forge-tests/d42_style_schema.js | tail -8
 timeout 300 python3 /home/claude/rw-forge-tests/d43_style_ui.py | tail -8

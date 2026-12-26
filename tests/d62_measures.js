@@ -37,7 +37,7 @@ const { open } = require('./support/browser.js');
     }));
 
     /* the sample sheet at each setting: it fits, or the app says so and names a setting that does fit */
-    await page.addScriptTag({ path: require('path').join(__dirname, 'support', 'sheet_checks.js') });
+    await page.addScriptTag({ url: '/tests/support/sheet_checks.js' });
     await page.evaluate(() => { window.home = SheetChecks.snap(__forge.doc()); window.rel = SheetChecks.relate(home); });
     const set = async (name, st) => {
       await page.evaluate(([n, st]) => { document.querySelector('#toast').textContent = ''; __ed.applyStyle(n, { ...RW.STYLES.find(s => s.name === n).style, ...st }); }, [name, st]);

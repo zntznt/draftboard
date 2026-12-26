@@ -632,7 +632,7 @@ test('fixed-width text wraps at its own size, and the samples have no tick box u
   is(gold === 4, `Gold is ${gold} mm`);
 });
 
-const prepare = () => page.addScriptTag({ path: path.join(__dirname, 'support', 'sheet_checks.js') });
+const prepare = () => page.addScriptTag({ url: '/tests/support/sheet_checks.js' });
 (async () => {
   const names = ['applyStyle', 'setField', 'showTab', 'resetStyleEdits', 'saveMyStyle', 'myStyles', 'setMyStyles', 'renderStyle', 'renderInspector', 'addSheet', 'dup', 'fontsIn', 'impose', 'backsSheet', 'createProject'];
   const app = await open({ expose: Object.fromEntries(names.map(n => [n, n])) });

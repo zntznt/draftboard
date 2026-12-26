@@ -11,7 +11,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
     pg.route('**/fonts.googleapis.com/**', lambda r: r.abort()); pg.route('**/fonts.gstatic.com/**', lambda r: r.abort())   # bundled faces only, whatever the network
     pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(1500)
-    pg.add_script_tag(path='/home/claude/rw-forge-tests/support/survival.js')
+    pg.add_script_tag(url='file:///home/claude/rw-forge-tests/support/survival.js')
     r = pg.evaluate("""async()=>{const RW=window.RW,F=window.__forge;const fams=new Set();RW.STYLES.forEach(s=>{const st={...RW.STYLE_DEF,...s.style};['font','numSmall','labelFont','titleFont','bodyFont'].forEach(k=>st[k]&&fams.add(st[k]))});
       for(const s of RW.STYLES)F.ensureFonts({...RW.STYLE_DEF,...s.style});await document.fonts.ready;await new Promise(r=>setTimeout(r,1500));await document.fonts.ready;
       const sv=window.DBSurvival(RW),chk=[];const t0=performance.now();

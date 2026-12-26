@@ -23,7 +23,7 @@ const SELFTEST = [
   let failed = 0;
   const say = (ok, text) => { if (!ok) failed++; console.log((ok ? 'ok   ' : 'FAIL ') + text); };
   try {
-    await page.addScriptTag({ path: path.join(__dirname, 'support', 'sheet_checks.js') });
+    await page.addScriptTag({ url: '/tests/support/sheet_checks.js' });
     await page.evaluate(async () => {
       const F = __forge, C = SheetChecks;
       /* every style's fonts first: this test is about the layout, d55 about fonts that arrive late */

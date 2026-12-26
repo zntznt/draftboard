@@ -59,7 +59,7 @@ function saveHTML(g){const ex=exposedNow(g),tp=g.tplEdit&&byId(g.tplEdit.id);
  <div class="tplx">${g.children.map(c=>`<details${c.children?'':' '}${[...ex].some(x=>x.startsWith(c.id+':'))?' open':''}><summary>${esc(c.name)} <small>${esc((T[c.type]||{}).name||c.type)}</small></summary>${fieldsOf(c).map(f=>`<label class="tplf"><input type="checkbox" data-tx="${esc(c.id)}:${esc(f[0])}"${ex.has(c.id+':'+f[0])?' checked':''}> ${esc(f[1])}</label>`).join('')}</details>`).join('')}</div>
  <div class="acts"><button class="btn sm" data-act="tplsave">${tp?'Save template':'Save as template'}</button></div>`}
 function instanceHTML(g){const tp=byId(g.tpl.id);if(!tp)return`<p class="hint">Its template was deleted. <button class="btn sm" data-act="tpldetach">Make it a plain group</button></p>`;const R={...REP0,...(g.tpl.rep||{})};
- const fieldCtl=f=>{const c=tp.group.children.find(x=>x.id===f.ci),fd=c&&fieldsOf(c).find(x=>x[0]===f.k);if(!fd)return'';const v=f.id in g.tpl.vals?g.tpl.vals[f.id]:c.p[f.k];return api.ctl([f.id,f.label,fd[2],fd[3],fd[4]],v,'tv')};
+ const fieldCtl=f=>{const c=tp.group.children.find(x=>x.id===f.ci),fd=c&&fieldsOf(c).find(x=>x[0]===f.k);if(!fd)return'';const v=f.id in g.tpl.vals?g.tpl.vals[f.id]:c.p[f.k];return api.ctl([f.id,esc(f.label),fd[2],fd[3],fd[4]],v,'tv')};
  return`<p class="hint" style="margin:0 0 8px">A copy of the template <b>${esc(tp.name)}</b> (${instances(tp.id).length} in this project). Only its exposed fields change here; edit the template to change the design.</p>
  ${tp.fields.length?tp.fields.map(fieldCtl).join(''):'<p class="hint">This template exposes no fields.</p>'}
  <div class="lbl" style="margin:10px 0 4px">Repeat</div>

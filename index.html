@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Only the app's own files may run as scripts. A project file from someone else can bring odd values into the page, but no script with them -->
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' file: 'unsafe-eval'; object-src 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Draftboard</title>
 <meta name="claude:search" content="A canvas editor for building the graphic parts of print-and-play roll-and-write game sheets: write-in boxes, number tracks, checkbox banks, number pyramids, radial dials, square and hex grids, node maps, scoring ladders, score summaries, die faces and nets, card frames, icons, arrows, label tabs and text. Keep one project per game, each with its own game style system (fonts, palette, line, cell shape, badges, tabs) chosen from thirteen starting styles, place and arrange parts on an artboard with layers, snapping, alignment, grouping and undo, and export layered SVG, PDF, PNG, ZIP bundles or symbol sheets for Illustrator and InDesign. Works like a Figma-style component editor for game sheet assets.">

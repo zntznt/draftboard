@@ -8,6 +8,8 @@ For playtests, Export → Playtest print lays the sheets out on A4 or US Letter 
 
 For a playtest at a distance, Export → Play online saves the game as pictures: each sheet, each deck in a grid with its back, and the counters, with a text file that says what to fill in for each in Tabletop Simulator and Screentop.
 
+Projects are kept in your browser and nowhere else. Projects → Back up all saves every project with its pictures, fonts and saved styles in one file; Open file… brings them back, in any browser, without touching what is there.
+
 What gets checked, and against what: pencil marks on every writing ground (3:1, WCAG 1.4.11), tick boxes of at least 4 mm, lines of at least 0.25 pt, bleed and safe zones for die-cut pieces, borders inside the 1/16 in trim drift, home duplex offset on fronts-and-backs sheets, colour as the only cue (WCAG 1.4.1), text that collides or overflows, and on demand reading size and contrast from a chosen seat, an OCR blur test and clutter as edge density. Gates warn before export; everything else is a badge. The test suite builds every style on every element and preset, as set and with 0.12 em letter spacing (WCAG 1.4.12), and requires nothing lost and no findings at the defaults.
 
 Lay a sheet out by hand and it holds in every style. Styles differ in how much room their frames and type take, so when you change style Draftboard reads the rows, columns and panels you made and lays the sheet out again from them; changing back restores your layout exactly. Select something to see the row, column or panel it was read as. If the reading is wrong, select the elements and use *Keep together* or *Let go*. A sheet too full for a style says so.

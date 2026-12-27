@@ -46,7 +46,7 @@ function edit(g){const tp=byId(g.tpl&&g.tpl.id);if(!tp)return;g.tplEdit={id:tp.i
  /* the design as saved: the template's own values, {n} as written, one copy */
  g.children=clone(tp.group.children);delete g.tpl}
 /* the library: templates shared by every project in this browser (kept beside the preset library; not synced to an account) */
-const LIBK='__templates',libList=()=>{const o=api.libGet()[LIBK];return Array.isArray(o)?o:[]};
+const LIBK='__templates',libList=()=>{const o=api.libGet()[LIBK];return Array.isArray(o)?o.filter(x=>x&&x.id&&Array.isArray(x.fields)&&x.group&&Array.isArray(x.group.children)):[]};
 function publish(id){const tp=byId(id);if(!tp)return;const all=api.libGet(),L=Array.isArray(all[LIBK])?all[LIBK]:(all[LIBK]=[]);const i=L.findIndex(x=>x.id===tp.id);const c=clone(tp);if(i>=0)L[i]=c;else L.push(c);api.libSet(all)}
 function adopt(id){let tp=byId(id);if(tp)return tp;const L=libList().find(x=>x.id===id);if(!L)return null;tp=clone(L);list().push(tp);return tp}
 function libRemove(id){const all=api.libGet();if(Array.isArray(all[LIBK])){all[LIBK]=all[LIBK].filter(x=>x.id!==id);if(!all[LIBK].length)delete all[LIBK];api.libSet(all)}}

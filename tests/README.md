@@ -13,6 +13,7 @@ What it covers, among other things:
 - `d78_overlap_notice.js`: something made larger that runs into its neighbours is said once, by name, and nothing is moved; overlaps that were there, moved pieces, another style, undo and another project say nothing (runs from any checkout)
 - `d79_undo_delete.js`: a deleted project comes back byte for byte while the page is open, also the open one with edits that could not be stored, one of a newer version, and when storage was full at first; nothing another tab stored is overwritten (runs from any checkout)
 - `d80_other_browsers.js`: the checks find each label where it is drawn and judge it on its own ground, and a drawing too large for a canvas does not hold them up; meant to be run with `BROWSER=firefox` too, which works for every node test that opens a browser (pasting by script in `d66` does not)
+- `d81_backup.js`: a backup of all projects brings everything back into an emptied browser as it was stored, with pictures, fonts, styles and presets; into one with projects of its own it only adds, once, and says what had no room or could not be read (runs from any checkout)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

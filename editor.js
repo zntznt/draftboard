@@ -1002,7 +1002,50 @@ entry: 0104=Blue, 0904=Red`},'Map',1],
     ['table',{...pre('Terrain effects (TEC)'),colW:'10,24,17,21',rowH:9,size:3.2,cells:'t:clear | Clear | 1 | —\nt:forest | Forest | 2 | 1L\nt:hills | Hills | 2 | 1L\nt:marsh | Marsh | 3 | 1L\nt:town | Town | 1 | 1L\nt:city | City | 1 | 2L\nh:river | River | +1 | 1L\nh:road | Road | ½ | —'},'Terrain',1],
     ['text',{text:'A is the attacker, D the defender.\nR: step back one hex. EX: both sides turn over.\nE: turn the unit over. If it is over already, take it off the map.\n1L: use the column one to the left.\nA road crosses the river at no extra cost.\nBlue goes first. Whoever holds Hallin after turn 8 wins.',size:2.8,width:186,weight:500,frame:'none'},'Notes',1]],d.theme,S2,10,6),
    mk('merge',{source:L.id,tpl:'counter',bind:{id:'name',type:'type',echelon:'size',tone:'side',hex:'hex',turn:'turn'},qtyCol:'',nameCol:'name',cols:8,gap:0,faces:'duplex',tp:{symbol:'nato',art:'',factors:'{attack}-{defence}-{move}',back:'{weak attack}-{weak defence}-{move}',sides:startSides(L,'side')}},{x:468,y:0,name:'Units'})];
-  return'Change the units under Data, and the map by selecting it. Export → Playtest print puts it all on your paper.'}};
+  return'Change the units under Data, and the map by selecting it. Export → Playtest print puts it all on your paper.'},
+ board(d){const L=startList('dorders','Orders','name|goods|points|icon|copies',`Fishing boat|3 wood|4|fish|3
+Bakery|3 grain|4|fire|3
+Rope walk|1 wood, 2 grain|4|anchor|3
+Barn|2 wood, 1 grain|4|house|3
+Mill|1 wood, 1 grain, 1 brick|5|gear|3
+Inn|2 wood, 2 grain|6|key|3
+Bridge|1 wood, 2 brick|6|wave|3
+Brewery|3 grain, 1 brick|6|barrel|3
+Granary|1 wood, 2 grain, 1 brick|7|leaf|3
+Quay|2 wood, 2 brick|8|ship|3
+Town wall|1 grain, 3 brick|9|shield|3
+Watchtower|1 wood, 3 brick|9|tower|3`),
+  M=startList('dpieces','Pieces','name|colour|icon|copies',`Worker|Red|person|3
+Worker|Blue|person|3
+Worker|Green|person|3
+Worker|Yellow|person|3
+Score|Red|star|1
+Score|Blue|star|1
+Score|Green|star|1
+Score|Yellow|star|1
+Wood|Brown|log|20
+Grain|White|wheat|20
+Brick|Grey|brick|20
+Round|Black|hourglass|1
+First|Black|crown|1`),q={x:0,y:0,w:420,h:297},S2={id:'s2',name:'Player aid',preset:'Player aid (A6)',x:444,y:0,w:105,h:148};
+  d.board={...d.board,show:true,w:q.w,h:q.h,preset:'A3',name:'Board'};presetFmt(d.board);d.sheets=[S2];d.data=[L,M];
+  const ring=mk('perimeter',{every:10,inner:false,textSize:4.6},{name:'Score track'});putRound(ring,q,ringSize(q,ring.p,80));
+  const text=(t,p,x,y,name)=>mk('text',{text:t,size:3.3,weight:500,frame:'none',...p},{x,y,name}),size=(t,p)=>{const b=RW.build(t,{...T[t].def,...p},d.theme);RW.takeDefs();return b};
+  /* a place of w by 53 mm, whatever its style adds round the panel: the spaces for workers, what it gives and what they do there */
+  const place=(x,y,w,name,spaces,icon,does)=>{const p={w,h:53,title:name,titleSize:3.6},o=size('panel',p);p.w=r2(2*w-o.w);p.h=r2(106-o.h);const b=size('panel',p),i=RW.panelBox(p,d.theme),l=r2(x-b.x+i.side+3),t=r2(y-b.y+i.top+1.5);
+   return[mk('panel',p,{x:r2(x),y,name}),mk('slot',{kind:'custom',w:18,h:18,count:spaces,gap:3,labels:'',line:'dashed'},{x:l,y:t,name:name+' spaces'}),mk('icon',{icon,size:13},{x:r2(x-b.x+p.w-i.side-16),y:r2(t+2.5),name:name+' icon'}),text(does,{width:r2(p.w-2*i.side-6)},l,r2(t+20.5),name+' text')]};
+  const rounds={count:6,values:'1-6',boxW:16.5,boxH:16.5,gap:1.2,valueStyle:'corner',startCap:'none',endCap:'none'};
+  d.els=[ring,text('The Old Harbour',{font:'title',size:8,weight:'auto'},35,37,'Title'),mk('track',rounds,{x:r2(385-size('track',rounds).w),y:32.5,name:'Rounds'}),
+   ...place(35,57,76,'Forest',2,'log','Take 2 wood.'),...place(117,57,76,'Field',2,'wheat','Take 2 grain.'),...place(199,57,76,'Clay pit',2,'brick','Take 1 brick.'),...place(281,57,104,'Market',1,'coin','Swap 2 goods for any others.'),
+   ...place(35,114,108,'Town hall',1,'crown','Take 1 good. Go first next round.'),...place(149,114,100,'Office',3,'scroll','Take 1 order. Refill the row.'),...place(255,114,130,'Harbour',4,'ship','Pay for 1 order. Score its points.'),
+   mk('slot',{kind:'poker',count:5,gap:8.5,labels:'Deck,Order,Order,Order,Order',line:'dashed'},{x:35,y:171,name:'Order row'}),
+   ...packSheet([['text',{text:'Player aid',font:'title',size:5,weight:'auto',caps:false,frame:'none'},'Title',1],
+    ['steps',{stepW:86,size:3,badge:6.5,items:'Place | In turn, put 1 worker on a free space and do what the place says.\nReturn | When all workers are placed, everyone takes theirs back.\nMove on | Move the round marker. After round 6 the game ends.'},'A round',1],
+    ['text',{text:'Everyone starts with 1 order from the deck, 1 wood, 1 grain, 1 brick and 3 workers.\nWith 2 players, leave 1 space empty in the forest, the field and the clay pit.\nThe most points wins.',size:3,width:89,weight:500,frame:'none'},'Start and end',1]],d.theme,S2,8,5),
+   mk('merge',{source:M.id,tpl:'counter',bind:{art:'icon',label:'name',tone:'colour'},qtyCol:'copies',nameCol:'name',cols:8,gap:0,faces:'front',tp:{symbol:'art',factors:'',sides:startSides(M,'colour')}},{x:444,y:170,name:'Pieces'}),
+   mk('merge',{source:L.id,tpl:'card',bind:{titleText:'name',costText:'points',artIcon:'icon',textBody:'goods'},qtyCol:'copies',nameCol:'name',cols:6,gap:4,cropMarks:true,dieLines:false,faces:'duplex',backFrom:'0',
+    tp:{format:'poker',deck:'O',artMode:'icon',textBox:true,textRatio:.24,textSize:3,cornerIcon:'none',cutMarks:false,bleed:0}},{x:595,y:0,name:'Order deck'})];
+  return'Change the orders and pieces under Data, and the places by selecting them. Export → Playtest print puts it all on your paper.'}};
 function createProject(o){if(!canLeave())return;const d=newDoc(o.name||'Untitled game',o.styleName,o.style);d.styleBase=baseFor(d.styleName,o.style);if(o.board){const b=BOARDS[o.board];d.board.preset=o.board;if(b){d.board.w=b[0];d.board.h=b[1];d.board.show=true;presetFmt(d.board)}else d.board.show=false}let said='';if(Object.hasOwn(STARTS,o.sample))said=STARTS[o.sample](d);else if(o.sample==='kit')kitProject(d);else if(o.sample){const q=d.board.show?panelsOf(d.board)[0]:{w:210,h:297};d.els=(o.sample==='components'?componentEls:sampleEls)(d.theme,q.w,q.h)}const id=newPid();doc=d;curId=id;H.past=[];H.future=[];sel.clear();fixIds();refreshAll();if(said){const u=union(d.els);fit({x:0,y:0,w:u.x+u.w,h:Math.max(u.y+u.h,d.board.h)})}else fit();closeModals();toast(`Created ${d.name}.${said?' '+said:''}`,said?9000:undefined);track(d,id,true);saveNow()}
 /* also what was saved here before files were cleaned */
 const myStyles=()=>{try{return bare(JSON.parse(localStorage.getItem(LIB)||'[]'))}catch(e){return[]}};
@@ -1038,7 +1081,7 @@ $('#b-proj').addEventListener('click',()=>openProjects(false));
 function projUI(){$('#proj-name').textContent=doc.name;document.title=doc.name+' · Draftboard'}
 let NP={style:0,sample:true,board:'A4'};
 /* what a project can start from; the last column: it brings sheets of its own size, so there is no artboard to pick */
-const KINDS=[['cards','cards','Card game','36 cards from a list, with backs and a player aid',1],['hexwar','hexwar','Hex wargame','A map, 16 two-sided counters, turns and tables',1],['3','kit','Game kit (5 sheets)','Player sheet, village sheet, aid, two cards',1],['1',true,'Sample sheet','Eleven elements to restyle'],['2','components','Components &amp; aids','Dice, tokens, cards, tiers, steps'],['0',false,'Empty','Start from a blank artboard']],kind=()=>KINDS.find(k=>k[0]===$('input[name=np-sample]:checked').value);
+const KINDS=[['cards','cards','Card game','36 cards from a list, with backs and a player aid',1],['hexwar','hexwar','Hex wargame','A map, 16 two-sided counters, turns and tables',1],['board','board','Board game','A board, 36 order cards, workers and goods',1],['3','kit','Game kit (5 sheets)','Player sheet, village sheet, aid, two cards',1],['1',true,'Sample sheet','Eleven elements to restyle'],['2','components','Components &amp; aids','Dice, tokens, cards, tiers, steps'],['0',false,'Empty','Start from a blank artboard']],kind=()=>KINDS.find(k=>k[0]===$('input[name=np-sample]:checked').value);
 function openNew(){closeModals();const mine=myStyles(),opts=[...RW.STYLES.map((s,i)=>({k:'s'+i,name:s.name,blurb:s.blurb,style:s.style})),...mine.map((s,i)=>({k:'m'+i,name:s.name,blurb:'Your saved style',style:s.style}))];
  opts.forEach(o=>ensureFonts({...RW.STYLE_DEF,...o.style}));
  $('#new-body').innerHTML=`<div class="bd"><h2>New game project</h2><p class="sub">Pick what you are making and a style to start in. You can change all of it later.</p>
@@ -1656,8 +1699,10 @@ async function checkEl(el){const c=built(el);if(CHK.has(c))return CHK.get(c);con
  {const K=Math.min(24,Math.sqrt(6e6/Math.max(1,(b.w+2)*(b.h+2)))),vb={x:b.x-1,y:b.y-1,w:b.w+2,h:b.h+2},host=document.createElement('div');host.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden';document.body.appendChild(host);
   try{host.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w}" height="${vb.h}"><defs>${c.defs}</defs>${b.body}</svg>`;const svg=host.firstChild;
    F.push(...DC.lineChecks(svg));const texts=c.texts=inkBoxes(svg);
-   const img=await visRaster(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w}mm" height="${vb.h}mm"><defs>${c.defs}</defs>${b.body.replace(/<text[\s\S]*?<\/text>/g,'').replace(/<g data-fin="1"[^>]*>[\s\S]*?<\/g>/g,'').replace(/<g id="[a-zA-Z]+-guides">[\s\S]*?<\/g>(?=<g id=|$)/,'')}</svg>`,vb.w,vb.h,K);
-   F.push(...DC.collisionChecks(texts,img,vb,K));
+   const art=q=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${q.x} ${q.y} ${q.w} ${q.h}" width="${q.w}mm" height="${q.h}mm"><defs>${c.defs}</defs>${b.body.replace(/<text[\s\S]*?<\/text>/g,'').replace(/<g data-fin="1"[^>]*>[\s\S]*?<\/g>/g,'').replace(/<g id="[a-zA-Z]+-guides">[\s\S]*?<\/g>(?=<g id=|$)/,'')}</svg>`,img=await visRaster(art(vb),vb.w,vb.h,K);
+   /* a large element is drawn coarsely, where a line beside a text runs into it: each find is looked at again on a sharp drawing, copies once */
+   const hits=DC.collisionChecks(texts,img,vb,K),sure=new Map();if(K<12)for(const f of hits){if(sure.has(f.msg)||sure.size>=12)continue;const a=f.at,q={x:a.x-1,y:a.y-1,w:a.w+2,h:a.h+2},near=await visRaster(art(q),q.w,q.h,24);sure.set(f.msg,!near||DC.collisionChecks(texts.filter(t=>t.L===a.x&&t.T===a.y),near,q,24).length>0)}
+   F.push(...hits.filter(f=>sure.get(f.msg)!==false));
    /* cut pieces: the element itself if it is a card or counter, else whatever a merged sheet placed. Abutting pieces share their cut, so their neighbours' art stands in for bleed. */
    const merged=el.type==='merge',pcs=(el.type==='card'||el.type==='counter')&&b.core?[{type:el.type,...b.core,bleed:+el.p.bleed||0}]:(b.pieces||[]),die=merged?el.p.dieLines&&el.p.dieColor==='magenta'&&+el.p.gap>0:el.p.dieColor==='magenta',paper=hexOk(st.paper)?st.paper:'#ffffff',agg=new Map();
    pcs.forEach(pc=>{const tr={x:pc.x,y:pc.y,w:pc.w,h:pc.h},mine=merged?texts.filter(q=>{const cx=(q.L+q.R)/2,cy=(q.T+q.B)/2;return cx>tr.x-1&&cx<tr.x+tr.w+1&&cy>tr.y-1&&cy<tr.y+tr.h+1}):texts;

@@ -940,7 +940,65 @@ function kitProject(d){const st=d.theme,P=(t,n)=>((T[t].pre||[]).find(z=>z[0]===
  d.els=d.els.concat(packSheet([['text',{text:'Village',font:'title',size:6,weight:'auto',caps:false,frame:'none'},'Title',1],['unlock',{boxSize:6.5},'Buildings',1],['fork',{boxSize:7},'Split path'],['recipe',{size:6.5},'Conversions',1],['seasons',{slots:'A,B,a:coin',ops:'+,+',boxW:6.5,boxH:7,groupGap:3,size:2.3,grand:false},'Season scores',1],['track','Boat row with harvest circles','Boat row'],['checklist',{size:2.3,boxSize:4.5,rowGap:1.2},'Objectives']],st,S2,10,6));
  d.els=d.els.concat(packSheet([['text',{text:'Player aid',font:'title',size:5,weight:'auto',caps:false,frame:'none'},'Title',1],['steps',{stepW:80,size:2.4,badge:5.5},'Turn steps',1],['legend',{size:2.4,tokenSize:5.5},'Icon key',1],['compass',{size:18,tokenSize:4.5},'Direction key']],st,S3,8,5));
  d.els.push(mk('card',{...P('card','Explore card (shape + terrain)'),cutMarks:false},{x:S4.x,y:S4.y,name:'Explore card'}));d.els.push(mk('card',{...P('card','Objective card'),cutMarks:false},{x:S5.x,y:S5.y,name:'Objective card'}));return d}
-function createProject(o){if(!canLeave())return;const d=newDoc(o.name||'Untitled game',o.styleName,o.style);d.styleBase=baseFor(d.styleName,o.style);if(o.board){const b=BOARDS[o.board];d.board.preset=o.board;if(b){d.board.w=b[0];d.board.h=b[1];d.board.show=true;presetFmt(d.board)}else d.board.show=false}if(o.sample==='kit')kitProject(d);else if(o.sample){const q=d.board.show?panelsOf(d.board)[0]:{w:210,h:297};d.els=(o.sample==='components'?componentEls:sampleEls)(d.theme,q.w,q.h)}const id=newPid();doc=d;curId=id;H.past=[];H.future=[];sel.clear();fixIds();refreshAll();fit();closeModals();toast(`Created ${d.name}`);track(d,id,true);saveNow()}
+/* A first version of a kind of game, to change and play: its list under Data, the pieces made from it beside the sheets, and what the table needs.
+   Rows of a list are split at | */
+const startList=(id,name,cols,rows)=>({id,name,cols:cols.split('|'),rows:rows.split('\n').map(r=>r.split('|')),src:{kind:'local'},v:1});
+const startSides=(L,c)=>[...new Set(L.rows.map(r=>r[L.cols.indexOf(c)].toLowerCase()))];
+const STARTS={
+ cards(d){const L=startList('dcards','Cards','name|cost|points|kind|text|icon|copies',`Well|0|1|Food||drop|4
+Farm|1|1|Food|Draw 1 more card on each of your turns.|wheat|3
+Fishing hut|1|1|Food|When you build this, draw 2 cards.|fish|3
+Orchard|2|2|Food|Worth 1 more point for each Farm you have.|tree|3
+Workshop|3|2|Trade|Your other buildings cost you 1 less.|hammer|3
+Market|2|2|Trade|Once on your turn, swap 1 card from your hand for the top card.|coin|3
+Harbour|3|3|Trade|When you build this, build 1 more card. Pay for it as usual.|anchor|3
+Warehouse|2|2|Trade|You may keep up to 10 cards.|barrel|3
+Watchtower|3|4|Town||tower|3
+Thieves’ den|2|1|Town|When you build this, each other player discards 1 card.|skull|3
+Guild hall|4|4|Town|Worth 1 more point for each kind of building you have.|crown|3
+Palace|5|7|Town||star|2`);
+  d.board={...d.board,show:true,w:105,h:148,preset:'Player aid (A6)',name:'Player aid'};presetFmt(d.board);d.data=[L];
+  d.els=packSheet([['text',{text:'Player aid',font:'title',size:5,weight:'auto',caps:false,frame:'none'},'Title',1],
+   ['steps',{stepW:86,size:3,badge:6.5,items:'Draw | Take 2 cards from the deck.\nBuild | Put 1 card in front of you. Pay its cost by discarding that many cards from your hand.\nKeep | Discard down to 7 cards.'},'Your turn',1],
+   ['text',{text:'Everyone starts with 5 cards.\nWhen someone has 7 buildings, finish the round.\nThe most points wins.',size:3,width:89,weight:500,frame:'none'},'Start and end',1]],d.theme,{x:0,y:0,w:105,h:148},8,5);
+  d.els.push(mk('merge',{source:L.id,tpl:'card',bind:{titleText:'name',costText:'cost',artIcon:'icon',tone:'kind'},qtyCol:'copies',nameCol:'name',cols:6,gap:4,cropMarks:true,dieLines:false,faces:'duplex',backFrom:'0',
+   tp:{format:'poker',deck:'A',artMode:'icon',textBody:'Points: {points}\n{text}',textBox:true,textRatio:.36,textSize:2.8,cornerIcon:'none',cutMarks:false,bleed:0,sides:startSides(L,'kind')}},{x:125,y:0,name:'Deck'}));
+  return'Change the cards under Data. Export → Playtest print puts them on your paper.'},
+ hexwar(d){const L=startList('dunits','Units','name|side|type|size|attack|defence|move|weak attack|weak defence|hex|turn',`1|Blue|armor|X|5|3|6|3|2|0104|
+2|Blue|armor|X|5|3|6|3|2|0203|
+3|Blue|infantry|X|3|4|4|2|2|0202|
+4|Blue|infantry|X|3|4|4|2|2|0304|
+5|Blue|infantry|X|3|4|4|2|2|0205|
+6|Blue|artillery|III|4|1|3|2|1|0103|
+7|Blue|recon|II|2|2|8|1|1|0305|
+8|Blue|mech|X|4|4|6|2|2|0104|3
+11|Red|infantry|X|2|4|4|1|2|0602|
+12|Red|infantry|X|2|4|4|1|2|0604|
+13|Red|infantry|X|2|4|4|1|2|0605|
+14|Red|infantry|X|2|4|4|1|2|0704|
+15|Red|antitank|II|2|3|4|1|2|0703|
+16|Red|artillery|III|3|1|3|1|1|0803|
+17|Red|armor|X|4|3|6|2|2|0904|3
+18|Red|mech|X|3|3|6|2|1|0904|5`),S2={id:'s2',name:'Tables',preset:'A4',x:234,y:0,w:210,h:297};
+  d.board={...d.board,show:true,w:210,h:297,preset:'A4',name:'Map'};presetFmt(d.board);d.sheets=[S2];d.data=[L];
+  const pre=n=>T.table.pre.find(q=>q[0]===n)[1],title=(text,name)=>['text',{text,font:'title',size:6,weight:'auto',caps:false,frame:'none'},name,1];
+  d.els=[...packSheet([title('The crossing','Title'),['hexmap',{edge:'whole',terrain:`forest: 0102 0302 0306 0307 0702 0706 0806
+hills: 0201 0802 0805
+marsh: 0406 0506
+river: 0501/0601 0502/0601 0502/0602 0503/0602 0503/0603 0504/0603 0504/0604 0505/0604 0505/0605 0506/0605 0506/0606 0507/0606 0507/0607
+road: 0104>0204>0304>0404>0504>0604>0704>0804>0904
+town: 0304=Marl
+city: 0704=Hallin
+entry: 0104=Blue, 0904=Red`},'Map',1],
+    ['track',{count:8,values:'1-8',boxW:16.5,boxH:16.5,gap:1.2,valueStyle:'corner',startCap:'none',endCap:'none'},'Turns',1]],d.theme,{x:0,y:0,w:210,h:297},10,6),
+   ...packSheet([title('Tables','Title'),
+    ['steps',{stepW:186,size:3,badge:6.5,items:'Arrive | From turn 2 on, units with this turn’s number enter on their hex.\nMove | Each unit moves up to its last number. One unit to a hex.\nFight | Add up the attack numbers around one enemy unit, divide by its defence, roll one die.'},'Each side’s turn',1],
+    ['table',{...pre('Combat results (odds × d6)'),colW:'10',rowH:8.5,size:3.2},'Combat results'],
+    ['table',{...pre('Terrain effects (TEC)'),colW:'10,24,17,21',rowH:9,size:3.2,cells:'t:clear | Clear | 1 | —\nt:forest | Forest | 2 | 1L\nt:hills | Hills | 2 | 1L\nt:marsh | Marsh | 3 | 1L\nt:town | Town | 1 | 1L\nt:city | City | 1 | 2L\nh:river | River | +1 | 1L\nh:road | Road | ½ | —'},'Terrain',1],
+    ['text',{text:'A is the attacker, D the defender.\nR: step back one hex. EX: both sides turn over.\nE: turn the unit over. If it is over already, take it off the map.\n1L: use the column one to the left.\nA road crosses the river at no extra cost.\nBlue goes first. Whoever holds Hallin after turn 8 wins.',size:2.8,width:186,weight:500,frame:'none'},'Notes',1]],d.theme,S2,10,6),
+   mk('merge',{source:L.id,tpl:'counter',bind:{id:'name',type:'type',echelon:'size',tone:'side',hex:'hex',turn:'turn'},qtyCol:'',nameCol:'name',cols:8,gap:0,faces:'duplex',tp:{symbol:'nato',art:'',factors:'{attack}-{defence}-{move}',back:'{weak attack}-{weak defence}-{move}',sides:startSides(L,'side')}},{x:468,y:0,name:'Units'})];
+  return'Change the units under Data, and the map by selecting it. Export → Playtest print puts it all on your paper.'}};
+function createProject(o){if(!canLeave())return;const d=newDoc(o.name||'Untitled game',o.styleName,o.style);d.styleBase=baseFor(d.styleName,o.style);if(o.board){const b=BOARDS[o.board];d.board.preset=o.board;if(b){d.board.w=b[0];d.board.h=b[1];d.board.show=true;presetFmt(d.board)}else d.board.show=false}let said='';if(Object.hasOwn(STARTS,o.sample))said=STARTS[o.sample](d);else if(o.sample==='kit')kitProject(d);else if(o.sample){const q=d.board.show?panelsOf(d.board)[0]:{w:210,h:297};d.els=(o.sample==='components'?componentEls:sampleEls)(d.theme,q.w,q.h)}const id=newPid();doc=d;curId=id;H.past=[];H.future=[];sel.clear();fixIds();refreshAll();if(said){const u=union(d.els);fit({x:0,y:0,w:u.x+u.w,h:Math.max(u.y+u.h,d.board.h)})}else fit();closeModals();toast(`Created ${d.name}.${said?' '+said:''}`,said?9000:undefined);track(d,id,true);saveNow()}
 /* also what was saved here before files were cleaned */
 const myStyles=()=>{try{return bare(JSON.parse(localStorage.getItem(LIB)||'[]'))}catch(e){return[]}};
 const setMyStyles=a=>{let ok=true;try{localStorage.setItem(LIB,JSON.stringify(a))}catch(e){ok=false;toast('Could not save style library')}syncPush('styles');return ok};
@@ -974,14 +1032,17 @@ $('#m-file').addEventListener('click',e=>{const b=e.target.closest('button');if(
 $('#b-proj').addEventListener('click',()=>openProjects(false));
 function projUI(){$('#proj-name').textContent=doc.name;document.title=doc.name+' · Draftboard'}
 let NP={style:0,sample:true,board:'A4'};
+/* what a project can start from; the last column: it brings sheets of its own size, so there is no artboard to pick */
+const KINDS=[['cards','cards','Card game','36 cards from a list, with backs and a player aid',1],['hexwar','hexwar','Hex wargame','A map, 16 two-sided counters, turns and tables',1],['3','kit','Game kit (5 sheets)','Player sheet, village sheet, aid, two cards',1],['1',true,'Sample sheet','Eleven elements to restyle'],['2','components','Components &amp; aids','Dice, tokens, cards, tiers, steps'],['0',false,'Empty','Start from a blank artboard']],kind=()=>KINDS.find(k=>k[0]===$('input[name=np-sample]:checked').value);
 function openNew(){closeModals();const mine=myStyles(),opts=[...RW.STYLES.map((s,i)=>({k:'s'+i,name:s.name,blurb:s.blurb,style:s.style})),...mine.map((s,i)=>({k:'m'+i,name:s.name,blurb:'Your saved style',style:s.style}))];
  opts.forEach(o=>ensureFonts({...RW.STYLE_DEF,...o.style}));
- $('#new-body').innerHTML=`<div class="bd"><h2>New game project</h2><p class="sub">Pick the game’s starting style. You can change every token later, and all elements follow it.</p>
+ $('#new-body').innerHTML=`<div class="bd"><h2>New game project</h2><p class="sub">Pick what you are making and a style to start in. You can change all of it later.</p>
  <div class="row2" style="grid-template-columns:2fr 1fr;gap:10px"><div><div class="lbl">Name</div><div class="ctl"><input id="np-name" placeholder="e.g. Desert Caravan" maxlength="60"></div></div><div><div class="lbl">Artboard</div><div class="ctl"><select id="np-board">${Object.keys(BOARDS).filter(b=>b!=='Custom').map(b=>`<option${b===NP.board?' selected':''}>${b}</option>`).join('')}</select></div></div></div>
- <div class="opt" style="margin-top:10px"><label><input type="radio" name="np-sample" value="0"${NP.sample?'':' checked'}><b>Empty</b><small>Start from a blank artboard</small></label><label><input type="radio" name="np-sample" value="1"${NP.sample===true?' checked':''}><b>Sample sheet</b><small>Eleven elements to restyle</small></label><label><input type="radio" name="np-sample" value="2"${NP.sample==='components'?' checked':''}><b>Components &amp; aids</b><small>Dice, tokens, cards, tiers, steps</small></label><label><input type="radio" name="np-sample" value="3"${NP.sample==='kit'?' checked':''}><b>Game kit (5 sheets)</b><small>Player sheet, village sheet, aid, two cards</small></label></div>
+ <div class="lbl" style="margin-top:12px">What are you making?</div><div class="opt" id="np-start">${KINDS.map(([v,sample,name,hint])=>`<label><input type="radio" name="np-sample" value="${v}"${sample===NP.sample?' checked':''}><b>${name}</b><small>${hint}</small></label>`).join('')}</div>
  <div class="lbl">Starting style</div><div class="sgrid">${opts.map(o=>`<label class="scard"><input type="radio" name="np-style" value="${o.k}"${o.k===(NP.k||'s0')?' checked':''}><span class="spec" style="background:${esc(({...RW.STYLE_DEF,...o.style}).paper)}">${specSVG({...RW.STYLE_DEF,...o.style})}</span><b>${esc(o.name)}</b><small>${esc(o.blurb)}</small></label>`).join('')}</div></div>
  <div class="ft"><button class="btn" data-close>Cancel</button><button class="btn pri" id="np-go">Create project</button></div>`;$('#m-new').hidden=false;$('#np-name').focus();
- $('#np-go').onclick=()=>{const k=($('input[name=np-style]:checked')||{}).value||'s0',o=opts.find(x=>x.k===k);NP={k,sample:{'1':true,'2':'components','3':'kit'}[$('input[name=np-sample]:checked').value]||false,board:$('#np-board').value};createProject({name:$('#np-name').value.trim(),styleName:o.name,style:o.style,sample:NP.sample,board:NP.board})}}
+ const own=()=>{$('#np-board').disabled=!!kind()[4]};$('#np-start').onchange=own;own();
+ $('#np-go').onclick=()=>{const k=($('input[name=np-style]:checked')||{}).value||'s0',o=opts.find(x=>x.k===k);NP={k,sample:kind()[1],board:$('#np-board').value};createProject({name:$('#np-name').value.trim(),styleName:o.name,style:o.style,sample:NP.sample,board:NP.board})}}
 $('#f-open').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const zip=new Uint8Array(await f.slice(0,2).arrayBuffer());if(zip[0]===80&&zip[1]===75){await openBackup(f);e.target.value='';return}const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.els))throw new Error('this is not a Draftboard project file');normSheets(d);const lost=leftOut;if(!canLeave()){e.target.value='';return}const cfs=Array.isArray(d.customFonts)?d.customFonts:[];delete d.customFonts;const cis=Array.isArray(d.customImages)?d.customImages:[];delete d.customImages;const pics=await importImages(d,cis)+await importFonts(cfs);const n={...newDoc(),...d,v:3,icons:cleanIcons(d.icons),theme:{...RW.STYLE_DEF,...d.theme},name:d.name||f.name.replace(/\..*$/,''),styleName:d.styleName||'Custom'};const was=doc,id=newPid();/* stored only once it is on the screen: a file the editor cannot draw must not become the project it starts with */
  /* what was edited while the pictures and fonts were read */if(gridKeep()||!canLeave()){e.target.value='';return}
  try{doc=n;sel.clear();fixIds();refreshAll()}catch(err){doc=was;sel.clear();fixIds();refreshAll();throw new Error('this file is damaged')}curId=id;track(n,id,true);const kept=saveNow();H.past=[];H.future=[];undoUI();fit();closeModals();if(kept)toast(`Imported ${n.name} as a new project${saidOut(lost)}${pics}`,lost||pics?9000:undefined)}catch(err){toast('Could not open: '+err.message)}e.target.value=''});

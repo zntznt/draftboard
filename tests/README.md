@@ -15,6 +15,7 @@ What it covers, among other things:
 - `d80_other_browsers.js`: the checks find each label where it is drawn and judge it on its own ground, and a drawing too large for a canvas does not hold them up; meant to be run with `BROWSER=firefox` too, which works for every node test that opens a browser (pasting by script in `d66` does not)
 - `d81_backup.js`: a backup of all projects brings everything back into an emptied browser as it was stored, with pictures, fonts, styles and presets; into one with projects of its own it only adds, once, and says what had no room or could not be read (runs from any checkout)
 - `d83_game_starts.js`: the card game and the hex wargame a project can start from fit their sheets in every style, and the backs of a deck do not tell what is on the front (runs from any checkout)
+- `d84_font_names.js`: a project from a backup or a project file is drawn with its own font where another font of the same name is in use, and nothing that was there changes; a font file that replaces another leaves one (runs from any checkout)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

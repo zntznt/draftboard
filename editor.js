@@ -949,6 +949,11 @@ function kitProject(d){const st=d.theme,P=(t,n)=>((T[t].pre||[]).find(z=>z[0]===
    Rows of a list are split at | */
 const startList=(id,name,cols,rows)=>({id,name,cols:cols.split('|'),rows:rows.split('\n').map(r=>r.split('|')),src:{kind:'local'},v:1});
 const startSides=(L,c)=>[...new Set(L.rows.map(r=>r[L.cols.indexOf(c)].toLowerCase()))];
+/* what the starts with panels share: text, the size of an element, and a panel that is w by h mm whatever its style adds round it, with the box inside */
+const startKit=d=>{const size=(t,p)=>{const b=RW.build(t,{...T[t].def,...p},d.theme);RW.takeDefs();return b};
+ return{size,text:(t,p,x,y,name)=>mk('text',{text:t,size:3.3,weight:500,frame:'none',...p},{x,y,name}),
+  part(x,y,w,h,title){const p={w,h,title,titleSize:3.6},o=size('panel',p);p.w=r2(2*w-o.w);p.h=r2(2*h-o.h);const b=size('panel',p),i=RW.panelBox(p,d.theme);
+   return{pan:mk('panel',p,{x:r2(x),y:r2(y),name:title}),x:r2(x-b.x+i.side+3),y:r2(y-b.y+i.top+1.5),w:r2(p.w-2*i.side-6),h:r2(i.frameTop+p.h-i.side-i.top-1.5)}}}};
 const STARTS={
  cards(d){const L=startList('dcards','Cards','name|cost|points|kind|text|icon|copies',`Well|0|1|Food||drop|4
 Farm|1|1|Food|Draw 1 more card on each of your turns.|wheat|3
@@ -1030,10 +1035,8 @@ Round|Black|hourglass|1
 First|Black|crown|1`),q={x:0,y:0,w:420,h:297},S2={id:'s2',name:'Player aid',preset:'Player aid (A6)',x:444,y:0,w:105,h:148};
   d.board={...d.board,show:true,w:q.w,h:q.h,preset:'A3',name:'Board'};presetFmt(d.board);d.sheets=[S2];d.data=[L,M];
   const ring=mk('perimeter',{every:10,inner:false,textSize:4.6},{name:'Score track'});putRound(ring,q,ringSize(q,ring.p,80));
-  const text=(t,p,x,y,name)=>mk('text',{text:t,size:3.3,weight:500,frame:'none',...p},{x,y,name}),size=(t,p)=>{const b=RW.build(t,{...T[t].def,...p},d.theme);RW.takeDefs();return b};
-  /* a place of w by 53 mm, whatever its style adds round the panel: the spaces for workers, what it gives and what they do there */
-  const place=(x,y,w,name,spaces,icon,does)=>{const p={w,h:53,title:name,titleSize:3.6},o=size('panel',p);p.w=r2(2*w-o.w);p.h=r2(106-o.h);const b=size('panel',p),i=RW.panelBox(p,d.theme),l=r2(x-b.x+i.side+3),t=r2(y-b.y+i.top+1.5);
-   return[mk('panel',p,{x:r2(x),y,name}),mk('slot',{kind:'custom',w:18,h:18,count:spaces,gap:3,labels:'',line:'dashed'},{x:l,y:t,name:name+' spaces'}),mk('icon',{icon,size:13},{x:r2(x-b.x+p.w-i.side-16),y:r2(t+2.5),name:name+' icon'}),text(does,{width:r2(p.w-2*i.side-6)},l,r2(t+20.5),name+' text')]};
+  const{text,size,part}=startKit(d),place=(x,y,w,name,spaces,icon,does)=>{const q=part(x,y,w,53,name);
+   return[q.pan,mk('slot',{kind:'custom',w:18,h:18,count:spaces,gap:3,labels:'',line:'dashed'},{x:q.x,y:q.y,name:name+' spaces'}),mk('icon',{icon,size:13},{x:r2(q.x+q.w-13),y:r2(q.y+2.5),name:name+' icon'}),text(does,{width:q.w},q.x,r2(q.y+20.5),name+' text')]};
   const rounds={count:6,values:'1-6',boxW:16.5,boxH:16.5,gap:1.2,valueStyle:'corner',startCap:'none',endCap:'none'};
   d.els=[ring,text('The Old Harbour',{font:'title',size:8,weight:'auto'},35,37,'Title'),mk('track',rounds,{x:r2(385-size('track',rounds).w),y:32.5,name:'Rounds'}),
    ...place(35,57,76,'Forest',2,'log','Take 2 wood.'),...place(117,57,76,'Field',2,'wheat','Take 2 grain.'),...place(199,57,76,'Clay pit',2,'brick','Take 1 brick.'),...place(281,57,104,'Market',1,'coin','Swap 2 goods for any others.'),
@@ -1045,7 +1048,27 @@ First|Black|crown|1`),q={x:0,y:0,w:420,h:297},S2={id:'s2',name:'Player aid',pres
    mk('merge',{source:M.id,tpl:'counter',bind:{art:'icon',label:'name',tone:'colour'},qtyCol:'copies',nameCol:'name',cols:8,gap:0,faces:'front',tp:{symbol:'art',factors:'',sides:startSides(M,'colour')}},{x:444,y:170,name:'Pieces'}),
    mk('merge',{source:L.id,tpl:'card',bind:{titleText:'name',costText:'points',artIcon:'icon',textBody:'goods'},qtyCol:'copies',nameCol:'name',cols:6,gap:4,cropMarks:true,dieLines:false,faces:'duplex',backFrom:'0',
     tp:{format:'poker',deck:'O',artMode:'icon',textBox:true,textRatio:.24,textSize:3,cornerIcon:'none',cutMarks:false,bleed:0}},{x:595,y:0,name:'Order deck'})];
-  return'Change the orders and pieces under Data, and the places by selecting them. Export → Playtest print puts it all on your paper.'}};
+  return'Change the orders and pieces under Data, and the places by selecting them. Export → Playtest print puts it all on your paper.'},
+ roll(d){const preset=d.board.preset==='Letter'?'Letter':'A4',[w,h]=BOARDS[preset];d.board={...d.board,show:true,w,h,preset,name:'Player sheet'};presetFmt(d.board);const{text,size,part}=startKit(d),X=12,W=r2(w-24),half=r2((W-6)/2),
+   say=(t,w)=>size('text',{text:t,size:3.3,weight:500,frame:'none',width:w}).h,
+   /* a row of parts, each as high as the one that needs most: its rule, and under it, or beside a rule of a given width, what is filled in */
+   row=(y,L)=>{let h=60;const need=()=>Math.max(...L.map(([x,w,n,rule,t,p,side])=>{const q=part(x,y,w,h,n),b=size(t,p).h;return h-q.h+(side?Math.max(say(rule,side),b):say(rule,q.w)+2.5+b)+3}));h=need();h=need();
+    return{h,els:L.flatMap(([x,w,n,rule,t,p,side=0])=>{const q=part(x,y,w,h,n),r=side?0:say(rule,q.w)+2.5,b=size(t,p);return[q.pan,text(rule,{width:side||q.w},q.x,q.y,n+' rule'),mk(t,p,{x:r2(q.x+side+(q.w-side-b.w)/2),y:r2(q.y+r+(q.h-r-3-b.h)/2),name:n+' boxes'})]})}};
+  const plain={startCap:'none',endCap:'none',container:'none'},title={text:'Hillside Farm',font:'title',size:7,weight:'auto',caps:false,frame:'none'},player={text:'Player ____________________',size:3,color:'faint',weight:500,frame:'none'},
+   steps={layout:'row',stepW:r2((W-12)/3),gap:6,size:3,badge:6.5,items:'Roll | Roll 3 dice. Everyone uses the same 3.\nWrite | Add any 2 and write the sum in a part below. No room? Cross off a miss.\nCross off | Cross off a box in the barn for the die you have left.'},
+   bank=(label,count)=>({label,count,shape:'auto',size:5.2,groupEvery:5,groupGap:2}),
+   /* k: how large the boxes are */
+   rows=k=>[[[X,W,'Road','Fill it from the left. A number is never lower than the one before it. Score the points above your last number.','track',{...plain,count:8,values:'',boxW:r2(13.5*k),boxH:r2(13.5*k),gap:3.5,above:'1,3,6,10,15,21,28,36'}]],
+    [[X,half,'Pens','Two equal numbers: 5 points.','equation',{pattern:'[] = []\n[] = []\n[] = []',slotW:13*k,slotH:13*k,gap:2,rowGap:2,align:'center'}],[r2(X+half+6),half,'Field','A line all odd or all even: 4 points.','grid',{cols:3,rows:3,cell:14*k,coords:false,marked:'',content:'none'}]],
+    [[X,W,'Barn','Each full column: 4 points.','column',{labels:'1,2,3,4,5,6',count:3,boxW:12,boxH:6.5*k,gap:1.2,colGap:7,marks:'',arrow:false,container:'none',labelSize:3.4},44]]],
+   sum={labels:'Road,Pens,Field,Barn',boxW:21,boxH:11,penaltyLabel:'Misses × 2'};
+  const top=[mk('text',title,{x:X,y:10,name:'Title'}),mk('text',player,{x:r2(X+W-size('text',player).w),y:12,name:'Player line'}),mk('steps',steps,{x:X,y:r2(12+size('text',title).h),name:'A round'})];
+  /* what is left of the page goes between the parts; where nothing is left, as on Letter in a style with wide frames, the boxes get smaller */
+  const y0=top[2].y+size('steps',steps).h,b1=bank('Rounds',15),b2=bank('Misses',5),bh=size('bank',b1).h,room=k=>{const H=[bh,...rows(k).map(L=>row(0,L).h),size('summary',sum).h];return(h-9-y0-H.reduce((a,h)=>a+h,0))/H.length},k=[1,.94,.88,.82,.76,.7].find(k=>room(k)>=1)||.7,g=Math.max(1,Math.min(8,room(k)));let y=y0+g;
+  d.els=[...top,mk('bank',b1,{x:X,y:r2(y),name:'Rounds'}),mk('bank',b2,{x:r2(X+W-size('bank',b2).w),y:r2(y),name:'Misses'})];y+=bh+g;
+  for(const L of rows(k)){const r=row(y,L);d.els.push(...r.els);y+=r.h+g}
+  d.els.push(mk('summary',sum,{x:r2(X+(W-size('summary',sum).w)/2),y:r2(y),name:'Score'}));
+  return'Print one sheet for each player and roll 3 dice. Select a part to change it.'}};
 function createProject(o){if(!canLeave())return;const d=newDoc(o.name||'Untitled game',o.styleName,o.style);d.styleBase=baseFor(d.styleName,o.style);if(o.board){const b=BOARDS[o.board];d.board.preset=o.board;if(b){d.board.w=b[0];d.board.h=b[1];d.board.show=true;presetFmt(d.board)}else d.board.show=false}let said='';if(Object.hasOwn(STARTS,o.sample))said=STARTS[o.sample](d);else if(o.sample==='kit')kitProject(d);else if(o.sample){const q=d.board.show?panelsOf(d.board)[0]:{w:210,h:297};d.els=(o.sample==='components'?componentEls:sampleEls)(d.theme,q.w,q.h)}const id=newPid();doc=d;curId=id;H.past=[];H.future=[];sel.clear();fixIds();refreshAll();if(said){const u=union(d.els);fit({x:0,y:0,w:u.x+u.w,h:Math.max(u.y+u.h,d.board.h)})}else fit();closeModals();toast(`Created ${d.name}.${said?' '+said:''}`,said?9000:undefined);track(d,id,true);saveNow()}
 /* also what was saved here before files were cleaned */
 const myStyles=()=>{try{return bare(JSON.parse(localStorage.getItem(LIB)||'[]'))}catch(e){return[]}};
@@ -1080,8 +1103,8 @@ $('#m-file').addEventListener('click',e=>{const b=e.target.closest('button');if(
 $('#b-proj').addEventListener('click',()=>openProjects(false));
 function projUI(){$('#proj-name').textContent=doc.name;document.title=doc.name+' · Draftboard'}
 let NP={style:0,sample:true,board:'A4'};
-/* what a project can start from; the last column: it brings sheets of its own size, so there is no artboard to pick */
-const KINDS=[['cards','cards','Card game','36 cards from a list, with backs and a player aid',1],['hexwar','hexwar','Hex wargame','A map, 16 two-sided counters, turns and tables',1],['board','board','Board game','A board, 36 order cards, workers and goods',1],['3','kit','Game kit (5 sheets)','Player sheet, village sheet, aid, two cards',1],['1',true,'Sample sheet','Eleven elements to restyle'],['2','components','Components &amp; aids','Dice, tokens, cards, tiers, steps'],['0',false,'Empty','Start from a blank artboard']],kind=()=>KINDS.find(k=>k[0]===$('input[name=np-sample]:checked').value);
+/* what a project can start from; the last column: it brings sheets of its own size, so there is no artboard to pick, or only these */
+const KINDS=[['cards','cards','Card game','36 cards from a list, with backs and a player aid',1],['hexwar','hexwar','Hex wargame','A map, 16 two-sided counters, turns and tables',1],['roll','roll','Roll-and-write','A sheet to fill in with 3 dice, one for each player',['A4','Letter']],['board','board','Board game','A board, 36 order cards, workers and goods',1],['3','kit','Game kit (5 sheets)','Player sheet, village sheet, aid, two cards',1],['1',true,'Sample sheet','Eleven elements to restyle'],['2','components','Components &amp; aids','Dice, tokens, cards, tiers, steps'],['0',false,'Empty','Start from a blank artboard']],kind=()=>KINDS.find(k=>k[0]===$('input[name=np-sample]:checked').value);
 function openNew(){closeModals();const mine=myStyles(),opts=[...RW.STYLES.map((s,i)=>({k:'s'+i,name:s.name,blurb:s.blurb,style:s.style})),...mine.map((s,i)=>({k:'m'+i,name:s.name,blurb:'Your saved style',style:s.style}))];
  opts.forEach(o=>ensureFonts({...RW.STYLE_DEF,...o.style}));
  $('#new-body').innerHTML=`<div class="bd"><h2>New game project</h2><p class="sub">Pick what you are making and a style to start in. You can change all of it later.</p>
@@ -1089,7 +1112,7 @@ function openNew(){closeModals();const mine=myStyles(),opts=[...RW.STYLES.map((s
  <div class="lbl" style="margin-top:12px">What are you making?</div><div class="opt" id="np-start">${KINDS.map(([v,sample,name,hint])=>`<label><input type="radio" name="np-sample" value="${v}"${sample===NP.sample?' checked':''}><b>${name}</b><small>${hint}</small></label>`).join('')}</div>
  <div class="lbl">Starting style</div><div class="sgrid">${opts.map(o=>`<label class="scard"><input type="radio" name="np-style" value="${o.k}"${o.k===(NP.k||'s0')?' checked':''}><span class="spec" style="background:${esc(({...RW.STYLE_DEF,...o.style}).paper)}">${specSVG({...RW.STYLE_DEF,...o.style})}</span><b>${esc(o.name)}</b><small>${esc(o.blurb)}</small></label>`).join('')}</div></div>
  <div class="ft"><button class="btn" data-close>Cancel</button><button class="btn pri" id="np-go">Create project</button></div>`;$('#m-new').hidden=false;$('#np-name').focus();
- const own=()=>{$('#np-board').disabled=!!kind()[4]};$('#np-start').onchange=own;own();
+ const own=()=>{const k=kind()[4],s=$('#np-board');s.disabled=k===1;for(const o of s.options)o.disabled=Array.isArray(k)&&!k.includes(o.value);if(s.selectedOptions[0].disabled)s.value=k[0]};$('#np-start').onchange=own;own();
  $('#np-go').onclick=()=>{const k=($('input[name=np-style]:checked')||{}).value||'s0',o=opts.find(x=>x.k===k);NP={k,sample:kind()[1],board:$('#np-board').value};createProject({name:$('#np-name').value.trim(),styleName:o.name,style:o.style,sample:NP.sample,board:NP.board})}}
 $('#f-open').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const zip=new Uint8Array(await f.slice(0,2).arrayBuffer());if(zip[0]===80&&zip[1]===75){await openBackup(f);e.target.value='';return}const d=JSON.parse(await f.text());if(!d||!Array.isArray(d.els))throw new Error('this is not a Draftboard project file');normSheets(d);const lost=leftOut;if(!canLeave()){e.target.value='';return}const cfs=Array.isArray(d.customFonts)?d.customFonts:[];delete d.customFonts;const cis=Array.isArray(d.customImages)?d.customImages:[];delete d.customImages;const ren=new Map(),pics=await importImages(d,cis)+await importFonts(cfs,ren);refont(d,ren);const n={...newDoc(),...d,v:3,icons:cleanIcons(d.icons),theme:{...RW.STYLE_DEF,...d.theme},name:d.name||f.name.replace(/\..*$/,''),styleName:d.styleName||'Custom'};const was=doc,id=newPid();/* stored only once it is on the screen: a file the editor cannot draw must not become the project it starts with */
  /* what was edited while the pictures and fonts were read */if(gridKeep()||!canLeave()){e.target.value='';return}

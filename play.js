@@ -9,7 +9,7 @@
    - A try-out keeps a full copy of the project first, when it differs from the last copy (Versions, at the end of this file).
    The editor hands in what this needs (window.DBPlay(api)). */
 window.DBPlay=function(api){
-const {$,esc,toast,PTX,before,setTable,draw,closeModals,curId,projectParts,rawOf,saveSoon,hexSpots,spaceSpots}=api,D=api.doc,r2=n=>Math.round(n*100)/100;
+const {$,esc,toast,PTX,draw,closeModals,curId,projectParts,rawOf,saveSoon,hexSpots,spaceSpots,WRITE}=api,D=api.doc,r2=n=>Math.round(n*100)/100;
 /* G, the table: {pid, view: 'cards' or 'board', on: the piece looked at, pasts: what each view was before each move, sheets: [{name, svg}], v: the
    number of this try-out,
    cards: list: names of the decks, deck: which one, all: key to card, pile, hand, down (played, in front of you), out: keys, n: cards in a new hand,
@@ -83,7 +83,7 @@ function side(){const p=G.on&&pieceAt(G.on);if(!p)return sheets();const bit=G.bi
 const sheets=()=>`<p class="hint">${cards()?'Pick a card to change it. The change goes into your list, and the card is drawn again at once.':'Drag the pieces. Click one to change it in your list; double-click it to turn it over. Hold Shift to drag a whole pile.'}</p>${G.sheets.map((s,i)=>!cards()&&i===G.board.i?'':`<button class="psheet" data-psheet="${i}" title="Show it large" aria-label="${esc(s.name)}: show it large">${s.svg}</button>`).join('')}`;
 function fields(p){const at=rowOf(G.on),what=p.type==='card'?'card':'counter';
  if(!at)return`<h3>${esc(p.name||(what==='card'?'Card':'Counter'))}</h3><p class="hint">This ${what} is not from a list. Change it on its sheet.</p>`;const n=[...new Map([...G.all,...G.bits]).values()].filter(q=>q.src===p.src&&q.row===p.row).length;
- return`<h3>Row ${at.row+1} of “${esc(at.t.name)}”</h3>${n>1?`<p class="hint">All ${n} copies of this ${what} change.</p>`:''}${at.t.cols.map((c,i)=>{const v=String(at.t.rows[at.row][i]??'');return`<label class="lbl" for="pf-${i}">${esc(c)}</label><div class="ctl"><textarea id="pf-${i}" data-pcol="${i}" rows="${Math.min(6,Math.max(1,v.split('\n').length,Math.ceil(v.length/32)))}">${esc(v)}</textarea></div>`}).join('')}`}
+ return`<h3>Row ${at.row+1} of “${esc(at.t.name)}”</h3>${n>1?`<p class="hint">All ${n} copies of this ${what} change.</p>`:''}${WRITE.fields(at.t,at.row,'pf','data-pcol')}`}
 /* notes, newest first: one for this try-out, and those written before. An emptied one is gone */
 const day=at=>{const d=new Date(at);return isNaN(d)?'':', '+d.toLocaleDateString('en-US',{day:'numeric',month:'short'})},notesOf=()=>D().notes||[],noteBox=(v,n)=>`<label class="lbl" for="pn-${v}">${v===G.v?'Notes on this try-out':`Try-out ${v}${day(n.at)}`}</label><div class="ctl"><textarea id="pn-${v}" data-pnote="${v}" rows="${v===G.v?3:Math.min(8,Math.max(1,n.text.split('\n').length,Math.ceil(n.text.length/34)))}"${v===G.v?' placeholder="What felt good, slow or wrong?"':''}>${esc(n?n.text:'')}</textarea></div>`;
 const notes=()=>G.v?[noteBox(G.v,notesOf().find(n=>n.v===G.v)),...notesOf().filter(n=>n.v!==G.v&&n.text.trim()).sort((a,b)=>b.v-a.v).map(n=>noteBox(n.v,n))].join(''):'';
@@ -117,8 +117,7 @@ $('#m-play').addEventListener('click',e=>{const b=e.target.closest('button');if(
  else if(d.pclose!==undefined){G.on=null;tableNow();sideNow()}
  else if(d.pcard||d.pdown){zoom(null);G.on=d.pdown||G.hand[+d.pcard];tableNow();sideNow();const f=$('#play-side textarea');if(f)f.focus()}});
 $('#m-play').addEventListener('change',e=>{const t=e.target;if(t.id==='play-deck'){G.on=null;if(t.value==='board')G.view='board';else{G.view='cards';if(+t.value!==G.deck){load(+t.value);G.pasts.cards=[];shuffle();take(G.n)}}render();$('#play-deck').focus()}else if(t.id==='play-n'){G.n=Math.max(1,Math.min(20,Math.round(+t.value)||5));t.value=G.n}else if(t.id==='play-die'){G.die=Math.max(2,Math.min(100,Math.round(+t.value)||6));t.value=G.die}});
-$('#m-play').addEventListener('input',e=>{if(e.target.dataset.pnote)return write(+e.target.dataset.pnote,e.target.value);const c=e.target.dataset.pcol,at=c!==undefined&&G&&rowOf(G.on);if(!at)return;before(`try-${at.t.id}-${at.row}-${c}`);
- setTable(at.t,{cols:[...at.t.cols],rows:at.t.rows.map((r,i)=>i===at.row?at.t.cols.map((_,j)=>j===+c?e.target.value:r[j]??''):r)},{});clearTimeout(redrawT);redrawT=setTimeout(redraw,250)});
+$('#m-play').addEventListener('input',e=>{if(e.target.dataset.pnote)return write(+e.target.dataset.pnote,e.target.value);const c=e.target.dataset.pcol,at=c!==undefined&&G&&rowOf(G.on);if(!at)return;WRITE.put(at.t,at.row,+c,e.target.value);clearTimeout(redrawT);redrawT=setTimeout(redraw,250)});
 /* Escape puts a large sheet away first; the editor's own Escape closes the window */
 addEventListener('keydown',e=>{if(e.key==='Escape'&&shown()&&!$('#play-zoom').hidden){e.stopImmediatePropagation();zoom(null)}},true);
 addEventListener('keydown',e=>{if(!shown()||!G||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;const k=e.key.toLowerCase(),bit=!cards()&&G.bits.has(G.on)&&G.on;if(e.metaKey||e.ctrlKey){if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}return}

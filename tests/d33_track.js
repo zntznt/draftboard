@@ -1,8 +1,8 @@
 // Track geometry on hex tiles: every pair of edges gives the right curve (sharp radius = side/2, gentle = 1.5 sides,
 // opposite = straight), endpoints sit on edge midpoints, and every preset of hex/route/card builds clean.
-global.window={};require('/home/claude/rw-forge/icons/core.js');require('/home/claude/rw-forge/engine.js');const A=window.RW;const bad=[];
+global.window={};require('../icons/core.js');require('../engine.js');const A=window.RW;const bad=[];
 for(const flat of [true,false]){const H=19,G=A._hexGeom?A._hexGeom(H,flat):null;}
-const src=require('fs').readFileSync('/home/claude/rw-forge/engine.js','utf8');
+const src=require('fs').readFileSync(require('path').join(__dirname,'../engine.js'),'utf8');
 const E={flat:['se','s','sw','nw','n','ne'],pointy:['e','se','sw','w','nw','ne']};
 for(const o of ['flat','pointy'])for(let a=0;a<6;a++)for(let b=a+1;b<6;b++){const sep=Math.min(b-a,6-(b-a)),H=19,rad=H/Math.sqrt(3);
  const body=A.build('hex',{...A.T.hex.def,orient:o,terrain:'clear',se:'',roads:'',number:'',track:E[o][a]+'-'+E[o][b]},A.STYLE_DEF).body;

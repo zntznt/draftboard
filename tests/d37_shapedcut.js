@@ -1,6 +1,6 @@
 // Merged sheets cut each piece along its own outline (cards with rounded corners, hex tiles, polyominoes).
 // Spaced: one closed outline per piece. Abutting: every outline edge is covered, and no stretch of cut is drawn twice.
-require('/tmp/allpacks.js'); const A = window.RW, fails = [];
+require('./support/allpacks.js'); const A = window.RW, fails = [];
 const N = 6; A.setData({ d: { id: 'd', name: 'd', cols: ['name'], rows: [...Array(N)].map((_, i) => ['p' + i]) } });
 const S = { ...A.STYLE_DEF, ...A.STYLES[0].style };
 const cases = [['card', { format: 'mini', cornerR: 3 }, 4], ['card', { format: 'poker', cornerR: 0 }, 0], ['hex', { hex: 19, orient: 'flat' }, 0],

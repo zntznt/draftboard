@@ -1,6 +1,6 @@
 // Text fitting: shrink at most 15% and never below RW.FIT_FLOOR; past that wrap where the element offers room,
 // otherwise draw at the limit and mark data-over. Checked over every element, preset and style.
-require('/tmp/allpacks.js'); const A = window.RW, F = A.FIT_FLOOR, fails = [];
+require('./support/allpacks.js'); const A = window.RW, F = A.FIT_FLOOR, fails = [];
 const skip = new Set(['merge', 'backdrop', 'hexmap', 'counters', 'image']);
 const run = (t, p, S) => { A.fitLog(true); const r = A.build(t, { ...A.T[t].def, ...p }, { ...A.STYLE_DEF, ...S.style }); A.takeDefs(); return [r, A.fitLog(false) || []]; };
 // 1. built-ins: nothing below the limit; overflow only where known

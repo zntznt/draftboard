@@ -1,6 +1,6 @@
 // Inspector fields that change nothing: for each element type and field, try many values on the defaults
 // and every preset (only where the field is shown). A field that never changes the drawing is flagged.
-global.window={};require('/home/claude/rw-forge/icons/core.js');require('/home/claude/rw-forge/engine.js');
+global.window={};require('../icons/core.js');require('../engine.js');
 const RW=window.RW;
 /* fields that act only on images or data rows need an image library and a data source to act on */
 RW.setImages({'test.png':{href:'data:image/png;base64,iVBORw0KGgo=',w:100,h:50}});

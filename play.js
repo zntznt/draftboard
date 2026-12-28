@@ -6,10 +6,10 @@
    - What is written beside a piece goes straight into the project's list, and can be undone in the editor.
    - The game's other sheets lie beside the table, and so do notes. A note belongs to the state of the game it was written about: it is kept
      in the project, by the number of its try-out, so it is in every file and backup, and undoing a change to the game leaves it alone.
-   - A try-out keeps a full copy of the project first, when it differs from the last copy (Versions, at the end of this file).
+   - A try-out keeps a full copy of the project first, when it differs from the last copy (versions.js).
    The editor hands in what this needs (window.DBPlay(api)). */
 window.DBPlay=function(api){
-const {$,esc,toast,PTX,draw,closeModals,curId,projectParts,rawOf,saveSoon,hexSpots,spaceSpots,WRITE}=api,D=api.doc,r2=n=>Math.round(n*100)/100;
+const {$,esc,toast,PTX,draw,closeModals,curId,keep,saveSoon,hexSpots,spaceSpots,WRITE}=api,D=api.doc,r2=n=>Math.round(n*100)/100;
 /* G, the table: {pid, view: 'cards' or 'board', on: the piece looked at, pasts: what each view was before each move, sheets: [{name, svg}], v: the
    number of this try-out,
    cards: list: names of the decks, deck: which one, all: key to card, pile, hand, down (played, in front of you), out: keys, n: cards in a new hand,
@@ -89,7 +89,7 @@ const day=at=>{const d=new Date(at);return isNaN(d)?'':', '+d.toLocaleDateString
 const notes=()=>G.v?[noteBox(G.v,notesOf().find(n=>n.v===G.v)),...notesOf().filter(n=>n.v!==G.v&&n.text.trim()).sort((a,b)=>b.v-a.v).map(n=>noteBox(n.v,n))].join(''):'';
 function write(v,text){const L=notesOf().filter(n=>n.v!==v),was=notesOf().find(n=>n.v===v);D().notes=text.trim()?[...L,{v,at:was?was.at:new Date().toISOString(),text}]:L;saveSoon()}
 /* a try-out starts: its number comes with its copy. Without one, as where a browser keeps no data, notes go on under a number of their own */
-async function begin(){const g=G,n=await keep();if(G!==g)return;const v=n||Math.max(0,...notesOf().map(x=>x.v),g.v||0)+(g.v?0:1);if(v!==g.v){g.v=v;if(shown())$('#play-notes').innerHTML=notes()}}
+async function begin(){const g=G,n=await keep('try');if(G!==g)return;const v=n||Math.max(0,...notesOf().map(x=>x.v),g.v||0)+(g.v?0:1);if(v!==g.v){g.v=v;if(shown())$('#play-notes').innerHTML=notes()}}
 /* one sheet, as large as the table */
 function zoom(i){const z=$('#play-zoom');z.hidden=i===null;z.innerHTML=i===null?'':`<button class="btn" data-pzoom>Back to the table</button><div>${G.sheets[i].svg}</div>`;if(i!==null)z.querySelector('button').focus()}
 
@@ -123,28 +123,4 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&shown()&&!$('#play-zoom').hi
 addEventListener('keydown',e=>{if(!shown()||!G||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;const k=e.key.toLowerCase(),bit=!cards()&&G.bits.has(G.on)&&G.on;if(e.metaKey||e.ctrlKey){if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}return}
  const way={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[k],a=(cards()?{d:'draw',n:'new',s:'shuffle'}:{r:'roll'})[k];
  if(a){e.preventDefault();act(a)}else if(bit&&way){e.preventDefault();step(bit,...way)}else if(bit&&k==='f'){e.preventDefault();flip(bit)}else if(e.target.dataset&&e.target.dataset.bit&&(k==='enter'||k===' ')){e.preventDefault();G.on=e.target.dataset.bit;bitsAgain();sideNow()}});
-
-/* ---------------- versions ----------------
-   Each is a full copy: the project as it is stored, and its pictures and fonts, each kept once however many versions use it. They have a
-   database of their own, so an older copy of the app in another tab can still open the one with the pictures. */
-const open=()=>new Promise((res,rej)=>{const r=indexedDB.open('rwforge-versions',1);r.onupgradeneeded=()=>{r.result.createObjectStore('versions',{keyPath:['project','n']});r.result.createObjectStore('files',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
-const of=pid=>IDBKeyRange.bound([pid],[pid,[]]),asked=q=>new Promise((res,rej)=>{q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}),done=t=>new Promise((res,rej)=>{t.oncomplete=res;t.onerror=t.onabort=()=>rej(t.error||new Error('there is no room in this browser'))});
-/* what makes it another version: not that it was printed or exported, or a note on it */
-const gist=raw=>{const {playtest,online,notes,...d}=JSON.parse(raw);/* undoing a change leaves empty fields behind */return JSON.stringify(Object.entries(d).filter(([,v])=>v&&(typeof v!=='object'||Object.keys(v).length)).sort(([a],[b])=>a<b?-1:1))};
-/* a short name for the contents of a file */
-const print=(buf,s='')=>{let a=0xdeadbeef,b=0x41c6ce57;for(const c of new Uint8Array(buf)){a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}return`${s}${buf.byteLength}-${(a>>>0).toString(36)}-${(b>>>0).toString(36)}`};
-let busy=Promise.resolve();
-function keep(){const pid=curId(),raw=JSON.stringify(D()),name=D().name,found=projectParts();found.catch(()=>{});
- return busy=busy.then(async()=>{const parts=await found,files=[...parts.images.map(r=>({kind:'image',name:r.name,type:r.type,credit:r.credit||'',data:r.data})),...parts.fonts.map(c=>({kind:'font',family:c.family,weight:c.weight,style:c.style,fileName:c.fileName,data:c.data}))].map(f=>({f,id:print(f.data,f.kind[0])}));
- const db=await open();try{const t=db.transaction(['versions','files'],'readwrite'),V=t.objectStore('versions'),F=t.objectStore('files'),end=done(t);end.catch(()=>{});
-  const cur=await asked(V.openCursor(of(pid),'prev')),last=cur&&cur.value,use=files.map(({f,id})=>{const {data,...about}=f;return{...about,id}});
-  if(last&&gist(last.raw)===gist(raw)&&JSON.stringify(last.files)===JSON.stringify(use))return last.n;
-  /* a project from a file or a copy may bring notes of earlier try-outs */const n=Math.max(last?last.n:0,...(JSON.parse(raw).notes||[]).map(x=>x.v))+1;for(const {f,id} of files)F.put({id,data:f.data});V.add({project:pid,n,at:new Date().toISOString(),from:'try',name,raw,files:use});await end;return n}finally{db.close()}})
- .catch(e=>{toast('This version could not be kept: '+((e&&e.message)||e),7000);return null})}
-/* the versions of a deleted project go with it, but only at the next start, as a deletion can be undone until then */
-const GONE='rwforge-gone',gone=()=>{try{const L=JSON.parse(localStorage.getItem(GONE)||'[]');return Array.isArray(L)?L:[]}catch(e){return[]}};
-const drop=pid=>{try{localStorage.setItem(GONE,JSON.stringify([...new Set([...gone(),pid])]))}catch(e){}};
-async function sweep(){const L=gone().filter(id=>typeof id==='string'&&rawOf(id)===null&&id!==curId());if(!gone().length)return;const db=await open();
- try{const t=db.transaction(['versions','files'],'readwrite'),V=t.objectStore('versions'),F=t.objectStore('files'),end=done(t);for(const id of L)V.delete(of(id));const used=new Set((await asked(V.getAll())).flatMap(v=>v.files.map(f=>f.id)));for(const id of await asked(F.getAllKeys()))if(!used.has(id))F.delete(id);await end;localStorage.removeItem(GONE)}finally{db.close()}}
-sweep().catch(()=>{});
-return{openPlay,keep,drop,state:()=>G}};
+return{openPlay,write,notesOf,day,state:()=>G}};

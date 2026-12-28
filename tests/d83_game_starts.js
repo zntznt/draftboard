@@ -1,12 +1,12 @@
 /* The games a project can start from: in every style each piece lies whole on its sheet and clear of the others, and the check finds nothing in it;
    and the backs of a deck do not tell what is on the front, unless the list gives its cards different codes. Needs a browser (see support/browser.js).
-   Runs from any checkout: node tests/d83_game_starts.js [cards|hexwar|board|roll|roll-letter], one game or all */
+   Runs from any checkout: node tests/d83_game_starts.js [cards|hexwar|board|roll|roll-letter|rpg|rpg-letter], one game or all */
 const { open } = require('./support/browser.js');
 (async () => {
   const { page, errors, fresh, close } = await open({ expose: { createProject: 'createProject', fontsIn: 'fontsIn', aabb: 'aabb' } }), fails = [], ok = (c, m) => { if (!c) fails.push(m); };
   const start = (style, sample) => page.evaluate(async ([n, sample]) => { /* as the window for a new project does */ await __ed.fontsIn(RW.STYLES.find(s => s.name === n).style); __ed.createProject({ name: 'T', styleName: n, style: RW.STYLES.find(s => s.name === n).style, board: /letter/.test(sample) ? 'Letter' : 'A4', sample: sample.replace('-letter', '') }); await document.fonts.ready; await new Promise(r => setTimeout(r, 250)); }, [style, sample]);
   try {
-    for (const [i, style] of (await page.evaluate(() => RW.STYLES.map(s => s.name))).entries()) { if (i && i % 10 === 0) await fresh(); /* gives back the memory of the drawings */ for (const sample of ['cards', 'hexwar', 'board', 'roll', 'roll-letter'].filter(s => !process.argv[2] || s === process.argv[2])) {
+    for (const [i, style] of (await page.evaluate(() => RW.STYLES.map(s => s.name))).entries()) { if (i && i % 10 === 0) await fresh(); /* gives back the memory of the drawings */ for (const sample of ['cards', 'hexwar', 'board', 'roll', 'roll-letter', 'rpg', 'rpg-letter'].filter(s => !process.argv[2] || s === process.argv[2])) {
       await start(style, sample);
       const L = await page.evaluate(async () => {
         const d = __forge.doc(), out = [], sheets = [{ x: 0, y: 0, w: d.board.w, h: d.board.h }, ...(d.sheets || [])], A = d.els.filter(e => e.type !== 'merge').map(e => [e, __ed.aabb(e)]);
@@ -20,7 +20,7 @@ const { open } = require('./support/browser.js');
       ok(!L.length, `${style}, ${sample}: ${L.slice(0, 3).join('; ')}`);
     } }
     /* a sheet to fill in is one page on its own paper; Wild West Bounty has the widest frames */
-    for (const [sample, paper] of [['roll', 'a4'], ['roll-letter', 'letter']]) { await start('Wild West Bounty', sample); const n = await page.evaluate(async paper => { __playtest.set({ paper, compare: [], lowInk: false, copies: 'fit', duplex: false, testPage: false }); return (await __playtest.buildPlaytest()).main.length; }, paper); ok(n === 1, `${sample} takes ${n} pages on ${paper}`); }
+    for (const [sample, paper] of [['roll', 'a4'], ['roll-letter', 'letter'], ['rpg', 'a4'], ['rpg-letter', 'letter']]) { await start('Wild West Bounty', sample); const n = await page.evaluate(async paper => { __playtest.set({ paper, compare: [], lowInk: false, copies: 'fit', duplex: false, testPage: false }); const m = __forge.doc().els.findIndex(e => e.type === 'merge'); if (m >= 0) __forge.doc().els.splice(m, 1); /* only the sheet */ return (await __playtest.buildPlaytest()).main.length; }, paper); ok(n === 1, `${sample} takes ${n} pages on ${paper}`); }
     await start('Clean Euro', 'cards');
     const n = await page.evaluate(() => { const e = __forge.doc().els.find(e => e.type === 'merge'), of = side => new Set(__forge.built(e).b.cuts.filter(c => (c.side === 'back') === side).map(c => c.key)).size, o = { fronts: of(false), backs: of(true) }; e.p.perSheet = 9; o.sheets = of(true); e.p.bind.deck = 'kind'; o.codes = of(true); e.p.tp.deck = ''; e.p.bind = { artIcons: 'icon' }; o.icons = of(true); return o; });
     ok(n.fronts === 12 && n.backs === 1 && n.sheets === 1 && n.codes === 3 && n.icons === 1, `different fronts and backs: ${JSON.stringify(n)}`);

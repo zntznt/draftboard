@@ -951,9 +951,15 @@ const startList=(id,name,cols,rows)=>({id,name,cols:cols.split('|'),rows:rows.sp
 const startSides=(L,c)=>[...new Set(L.rows.map(r=>r[L.cols.indexOf(c)].toLowerCase()))];
 /* what the starts with panels share: text, the size of an element, and a panel that is w by h mm whatever its style adds round it, with the box inside */
 const startKit=d=>{const size=(t,p)=>{const b=RW.build(t,{...T[t].def,...p},d.theme);RW.takeDefs();return b};
- return{size,text:(t,p,x,y,name)=>mk('text',{text:t,size:3.3,weight:500,frame:'none',...p},{x,y,name}),
-  part(x,y,w,h,title){const p={w,h,title,titleSize:3.6},o=size('panel',p);p.w=r2(2*w-o.w);p.h=r2(2*h-o.h);const b=size('panel',p),i=RW.panelBox(p,d.theme);
-   return{pan:mk('panel',p,{x:r2(x),y:r2(y),name:title}),x:r2(x-b.x+i.side+3),y:r2(y-b.y+i.top+1.5),w:r2(p.w-2*i.side-6),h:r2(i.frameTop+p.h-i.side-i.top-1.5)}}}};
+ const text=(t,p,x,y,name)=>mk('text',{text:t,size:3.3,weight:500,frame:'none',...p},{x,y,name}),say=(t,w)=>size('text',{text:t,size:3.3,weight:500,frame:'none',width:w}).h,
+  part=(x,y,w,h,title)=>{const p={w,h,title,titleSize:3.6},o=size('panel',p);p.w=r2(2*w-o.w);p.h=r2(2*h-o.h);const b=size('panel',p),i=RW.panelBox(p,d.theme);
+   return{pan:mk('panel',p,{x:r2(x),y:r2(y),name:title}),x:r2(x-b.x+i.side+3),y:r2(y-b.y+i.top+1.5),w:r2(p.w-2*i.side-6),h:r2(i.frameTop+p.h-i.side-i.top-1.5)}},
+  /* a row of parts, each as high as the one that needs most: its rule, and under it, or beside a rule of a given width, what is filled in, which may depend on the width inside */
+  row=(y,L)=>{const fill=(p,q)=>typeof p==='function'?p(q.w):p;let h=60;const need=()=>Math.max(...L.map(([x,w,n,rule,t,p,side])=>{const q=part(x,y,w,h,n),b=size(t,fill(p,q)).h;return h-q.h+(side?Math.max(say(rule,side),b):say(rule,q.w)+2.5+b)+3}));h=need();h=need();
+   return{h,els:L.flatMap(([x,w,n,rule,t,p,side=0])=>{const q=part(x,y,w,h,n),r=side?0:say(rule,q.w)+2.5,f=fill(p,q),b=size(t,f);return[q.pan,text(rule,{width:side||q.w},q.x,q.y,n+' rule'),mk(t,f,{x:r2(q.x+side+(q.w-side-b.w)/2),y:r2(q.y+r+(q.h-r-3-b.h)/2),name:n+' boxes'})]})}};
+ return{size,text,part,row}};
+/* a start that is one sheet to fill in is made for the paper it is printed on */
+const startPage=(d,name)=>{const preset=d.board.preset==='Letter'?'Letter':'A4',[w,h]=BOARDS[preset];d.board={...d.board,show:true,w,h,preset,name};presetFmt(d.board);return[w,h]};
 const STARTS={
  cards(d){const L=startList('dcards','Cards','name|cost|points|kind|text|icon|copies',`Well|0|1|Food||drop|4
 Farm|1|1|Food|Draw 1 more card on each of your turns.|wheat|3
@@ -1049,11 +1055,7 @@ First|Black|crown|1`),q={x:0,y:0,w:420,h:297},S2={id:'s2',name:'Player aid',pres
    mk('merge',{source:L.id,tpl:'card',bind:{titleText:'name',costText:'points',artIcon:'icon',textBody:'goods'},qtyCol:'copies',nameCol:'name',cols:6,gap:4,cropMarks:true,dieLines:false,faces:'duplex',backFrom:'0',
     tp:{format:'poker',deck:'O',artMode:'icon',textBox:true,textRatio:.24,textSize:3,cornerIcon:'none',cutMarks:false,bleed:0}},{x:595,y:0,name:'Order deck'})];
   return'Change the orders and pieces under Data, and the places by selecting them. Export → Playtest print puts it all on your paper.'},
- roll(d){const preset=d.board.preset==='Letter'?'Letter':'A4',[w,h]=BOARDS[preset];d.board={...d.board,show:true,w,h,preset,name:'Player sheet'};presetFmt(d.board);const{text,size,part}=startKit(d),X=12,W=r2(w-24),half=r2((W-6)/2),
-   say=(t,w)=>size('text',{text:t,size:3.3,weight:500,frame:'none',width:w}).h,
-   /* a row of parts, each as high as the one that needs most: its rule, and under it, or beside a rule of a given width, what is filled in */
-   row=(y,L)=>{let h=60;const need=()=>Math.max(...L.map(([x,w,n,rule,t,p,side])=>{const q=part(x,y,w,h,n),b=size(t,p).h;return h-q.h+(side?Math.max(say(rule,side),b):say(rule,q.w)+2.5+b)+3}));h=need();h=need();
-    return{h,els:L.flatMap(([x,w,n,rule,t,p,side=0])=>{const q=part(x,y,w,h,n),r=side?0:say(rule,q.w)+2.5,b=size(t,p);return[q.pan,text(rule,{width:side||q.w},q.x,q.y,n+' rule'),mk(t,p,{x:r2(q.x+side+(q.w-side-b.w)/2),y:r2(q.y+r+(q.h-r-3-b.h)/2),name:n+' boxes'})]})}};
+ roll(d){const[w,h]=startPage(d,'Player sheet'),{text,size,row}=startKit(d),X=12,W=r2(w-24),half=r2((W-6)/2);
   const plain={startCap:'none',endCap:'none',container:'none'},title={text:'Hillside Farm',font:'title',size:7,weight:'auto',caps:false,frame:'none'},player={text:'Player ____________________',size:3,color:'faint',weight:500,frame:'none'},
    steps={layout:'row',stepW:r2((W-12)/3),gap:6,size:3,badge:6.5,items:'Roll | Roll 3 dice. Everyone uses the same 3.\nWrite | Add any 2 and write the sum in a part below. No room? Cross off a miss.\nCross off | Cross off a box in the barn for the die you have left.'},
    bank=(label,count)=>({label,count,shape:'auto',size:5.2,groupEvery:5,groupGap:2}),
@@ -1068,7 +1070,54 @@ First|Black|crown|1`),q={x:0,y:0,w:420,h:297},S2={id:'s2',name:'Player aid',pres
   d.els=[...top,mk('bank',b1,{x:X,y:r2(y),name:'Rounds'}),mk('bank',b2,{x:r2(X+W-size('bank',b2).w),y:r2(y),name:'Misses'})];y+=bh+g;
   for(const L of rows(k)){const r=row(y,L);d.els.push(...r.els);y+=r.h+g}
   d.els.push(mk('summary',sum,{x:r2(X+(W-size('summary',sum).w)/2),y:r2(y),name:'Score'}));
-  return'Print one sheet for each player and roll 3 dice. Select a part to change it.'}};
+  return'Print one sheet for each player and roll 3 dice. Select a part to change it.'},
+ rpg(d){const L=startList('dcards','Cards','name|kind|numbers|text|icon',`Stand guard|Move|Roll Might|Take a hit that was meant for a friend. On 10 or more, nobody is hurt.|shield
+Heavy blow|Move|Roll Might|Hit for 2 more harm. On 7 to 9, you also drop your weapon.|hammer
+Slip past|Move|Roll Grace|Get past someone without being seen.|footprints
+Quick hands|Move|Roll Grace|Take a small thing that nobody is holding.|hand
+Old stories|Move|Roll Wits|Ask one question about a place or a creature. The answer is true.|book
+Patch up|Move|Roll Wits|Clear 3 health from a friend. Once for each friend until you rest.|first-aid
+Stare down|Move|Roll Heart|A foe does nothing until someone attacks it.|eye
+Sweet talk|Move|Roll Heart|A stranger helps you, and will ask for something back.|handshake
+Keep going|Move|Roll Heart|Roll this when your last health is crossed off. On 7 or more, clear 1.|heartbeat
+Axe|Gear|Harm 3|Needs both hands.|axe
+Sword|Gear|Harm 2||sword
+Bow|Gear|Harm 2|Only from a distance.|target
+Fire flask|Gear|Harm 3, one use|Burns everyone near where it lands. Then put this card away.|fire
+Shield|Gear|Armour 1|Needs one hand.|shield
+Mail coat|Gear|Armour 2|−1 to Grace while you wear it.|person
+Lantern|Gear|Harm 2, ghosts only|Lights up a room. Whatever is in the dark sees you too.|lightbulb
+Compass|Gear|+1 to Wits|When you look for a path or a way out.|compass
+Healing herbs|Gear|One use|Clear 4 health. Then put this card away.|plant
+Wolf|Foe|Health 3, harm 2|Never comes alone.|paw
+Bandit|Foe|Health 4, harm 2|Runs away when half its health is gone.|coins
+Bandit captain|Foe|Health 7, harm 3|No bandit runs away while the captain is there.|crown
+Crows|Foe|Health 2, harm 1|They steal one small thing and leave.|bird
+Giant spider|Foe|Health 6, harm 2|If you roll 6 or less, you are stuck in its web.|bug
+Bridge troll|Foe|Health 10, harm 4|Will take a gift instead of a fight.|mountain
+Ghost|Foe|Health 5, harm 2|Weapons go through it. Only light can harm it.|ghost
+Bog witch|Foe|Health 5, harm 3|Trades secrets for things you love.|potion
+Stone guard|Foe|Health 9, harm 3|Never leaves the door it guards.|tower`),
+   [w,h]=startPage(d,'Character sheet'),{text,size,row}=startKit(d),X=12,W=r2(w-24),half=r2((W-6)/2),X2=r2(X+half+6);d.data=[L];
+  const title={text:'Lantern Road',font:'title',size:7,weight:'auto',caps:false,frame:'none'},
+   who={labels:'Name\nCalling',width:r2(Math.min(90,W-size('text',title).w-8)),lineGap:8,size:2.8},
+   steps={layout:'row',stepW:r2((W-12)/3),gap:6,size:3,badge:6.5,items:'Your stats | Write +2, +1, 0 and −1 in the boxes, in any order.\nYour cards | Take 2 moves and 2 pieces of gear.\nRoll | When it could go wrong, roll 2 dice and add a stat. In a fight, 9 or less hits you too.'},
+   stat=v=>({shape:'auto',w:17,h:17,content:'below',value:v,size:3.4}),rolls={cols:'Roll,What happens',rows:'',corner:'',cells:'10+ | You do it.\n7–9 | You do it, but it costs you.\n0–6 | It goes wrong. Mark 1 experience.',colW:'13,'+r2(half-13),rowH:7,firstW:0,header:true,headerFill:true,totalRow:false,totalCol:false,zebra:true,size:2.8},
+   lines=n=>w=>({labels:Array(n).fill('_').join('\n'),width:r2(w-2),lineGap:8,size:2.6}),
+   /* n: how many lines there are to write on */
+   rows=n=>[[[X,half,'Health','Take your armour off the harm and cross off the rest. All crossed off: you are out.','bank',{count:10,perRow:5,shape:'heart',size:8,gap:2.5,rowGap:2.5,groupEvery:0,label:''}],
+     [X2,half,'Conditions','−1 to that stat until you rest.','checklist',{items:'Tired: Might\nShaky: Grace\nDazed: Wits\nScared: Heart',leader:false,size:3,boxSize:5}]],
+    [[X,half,'Gear','What you carry, besides your cards.','field',lines(n)],[X2,half,'Notes','People, places and promises.','field',lines(n)]]],
+   xp={count:6,shape:'auto',size:6.5,gap:2,groupEvery:0,label:'Experience'},more='All 6 marked: add 1 to a stat or take a new move. Then start again.';
+  const top=[mk('text',title,{x:X,y:10,name:'Title'}),mk('field',who,{x:r2(X+W-size('field',who).w),y:10,name:'Name and calling'})],y1=r2(13+Math.max(size('text',title).h,size('field',who).h));top.push(mk('steps',steps,{x:X,y:y1,name:'Start'}));
+  rolls.colW='13,'+r2(2*half-13-size('table',rolls).w);/* some styles draw a frame round a table */
+  const names=['Might','Grace','Wits','Heart'],B=names.map(v=>size('box',stat(v))),bh=Math.max(...B.map(b=>b.h),size('table',rolls).h),y0=y1+size('steps',steps).h,xb=size('bank',xp),xw=r2(W-xb.w-6),xt=size('text',{text:more,size:3.3,weight:500,frame:'none',width:xw}).h,xh=Math.max(xb.h,xt),room=n=>{const H=[bh,...rows(n).map(L=>row(0,L).h),xh];return(h-9-y0-H.reduce((a,h)=>a+h,0))/H.length},n=[10,9,8,7,6,5,4].find(n=>room(n)>=2.5)||3,g=Math.max(1,Math.min(8,room(n)));let y=y0+g;
+  d.els=[...top,...names.map((v,i)=>mk('box',stat(v),{x:r2(X+half*(i+.5)/4-B[i].w/2),y:r2(y+(bh-B[i].h)/2),name:v})),mk('table',rolls,{x:X2,y:r2(y+(bh-size('table',rolls).h)/2),name:'Rolls'})];y+=bh+g;
+  for(const L of rows(n)){const r=row(y,L);d.els.push(...r.els);y+=r.h+g}
+  d.els.push(mk('bank',xp,{x:X,y:r2(y+(xh-xb.h)/2),name:'Experience'}),text(more,{width:xw},r2(X+xb.w+6),r2(y+(xh-xt)/2),'Experience rule'));
+  d.els.push(mk('merge',{source:L.id,tpl:'card',bind:{titleText:'name',artIcon:'icon',tone:'kind',deck:'kind'},nameCol:'name',cols:6,gap:4,cropMarks:true,dieLines:false,faces:'duplex',backFrom:'0',
+   tp:{format:'poker',cost:false,artMode:'icon',textBody:'{numbers}\n{text}',textBox:true,textRatio:.36,textSize:2.8,cornerIcon:'none',cutMarks:false,bleed:0,sides:startSides(L,'kind')}},{x:r2(w+20),y:0,name:'Cards'}));
+  return'Print one sheet for each player. Change the moves, gear and foes under Data.'}};
 function createProject(o){if(!canLeave())return;const d=newDoc(o.name||'Untitled game',o.styleName,o.style);d.styleBase=baseFor(d.styleName,o.style);if(o.board){const b=BOARDS[o.board];d.board.preset=o.board;if(b){d.board.w=b[0];d.board.h=b[1];d.board.show=true;presetFmt(d.board)}else d.board.show=false}let said='';if(Object.hasOwn(STARTS,o.sample))said=STARTS[o.sample](d);else if(o.sample==='kit')kitProject(d);else if(o.sample){const q=d.board.show?panelsOf(d.board)[0]:{w:210,h:297};d.els=(o.sample==='components'?componentEls:sampleEls)(d.theme,q.w,q.h)}const id=newPid();doc=d;curId=id;H.past=[];H.future=[];sel.clear();fixIds();refreshAll();if(said){const u=union(d.els);fit({x:0,y:0,w:u.x+u.w,h:Math.max(u.y+u.h,d.board.h)})}else fit();closeModals();toast(`Created ${d.name}.${said?' '+said:''}`,said?9000:undefined);track(d,id,true);saveNow()}
 /* also what was saved here before files were cleaned */
 const myStyles=()=>{try{return bare(JSON.parse(localStorage.getItem(LIB)||'[]'))}catch(e){return[]}};
@@ -1104,7 +1153,7 @@ $('#b-proj').addEventListener('click',()=>openProjects(false));
 function projUI(){$('#proj-name').textContent=doc.name;document.title=doc.name+' · Draftboard'}
 let NP={style:0,sample:true,board:'A4'};
 /* what a project can start from; the last column: it brings sheets of its own size, so there is no artboard to pick, or only these */
-const KINDS=[['cards','cards','Card game','36 cards from a list, with backs and a player aid',1],['hexwar','hexwar','Hex wargame','A map, 16 two-sided counters, turns and tables',1],['roll','roll','Roll-and-write','A sheet to fill in with 3 dice, one for each player',['A4','Letter']],['board','board','Board game','A board, 36 order cards, workers and goods',1],['3','kit','Game kit (5 sheets)','Player sheet, village sheet, aid, two cards',1],['1',true,'Sample sheet','Eleven elements to restyle'],['2','components','Components &amp; aids','Dice, tokens, cards, tiers, steps'],['0',false,'Empty','Start from a blank artboard']],kind=()=>KINDS.find(k=>k[0]===$('input[name=np-sample]:checked').value);
+const KINDS=[['cards','cards','Card game','36 cards from a list, with backs and a player aid',1],['hexwar','hexwar','Hex wargame','A map, 16 two-sided counters, turns and tables',1],['roll','roll','Roll-and-write','A sheet to fill in with 3 dice, one for each player',['A4','Letter']],['rpg','rpg','Roleplaying game','A character sheet and 27 cards: moves, gear and foes',['A4','Letter']],['board','board','Board game','A board, 36 order cards, workers and goods',1],['3','kit','Game kit (5 sheets)','Player sheet, village sheet, aid, two cards',1],['1',true,'Sample sheet','Eleven elements to restyle'],['2','components','Components &amp; aids','Dice, tokens, cards, tiers, steps'],['0',false,'Empty','Start from a blank artboard']],kind=()=>KINDS.find(k=>k[0]===$('input[name=np-sample]:checked').value);
 function openNew(){closeModals();const mine=myStyles(),opts=[...RW.STYLES.map((s,i)=>({k:'s'+i,name:s.name,blurb:s.blurb,style:s.style})),...mine.map((s,i)=>({k:'m'+i,name:s.name,blurb:'Your saved style',style:s.style}))];
  opts.forEach(o=>ensureFonts({...RW.STYLE_DEF,...o.style}));
  $('#new-body').innerHTML=`<div class="bd"><h2>New game project</h2><p class="sub">Pick what you are making and a style to start in. You can change all of it later.</p>

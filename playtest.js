@@ -359,14 +359,16 @@ function onPieces(e,over=[]){const list=ptCuts(e,true),sets=ptPieces(e,null,true
  list.forEach((p,i)=>(p.side==='back'?B:F).push(one(p,i)));const top=F.length?F:B,L=top.map((p,i)=>({...p,back:F.length&&B.length===F.length?B[i]:null}));
  if(over.length&&L.length===1){const A=[e,...over].map(aabb),b=built(e).b,s=sceneSVG([e,...over],{margin:0,guides:false,art:true});L[0]={...L[0],svg:s.svg,x:e.x-Math.min(...A.map(a=>a.x))+b.core.x-b.x,y:e.y-Math.min(...A.map(a=>a.y))+b.core.y-b.y,key:RW.drawn(s.svg)}}return L}
 /* what goes to the table: {pages: [{name, q, on}], decks: [{name, type, list: [[element, what lies on it]]}], left: names of what does not} */
-function onParts(){const SH=allSheets(),isDeck=e=>['merge','counters'].includes(e.type)&&!!built(e).b.cuts,found=ptEls(),skip=found.filter(e=>onSkip.includes(e.type)),all=found.filter(e=>!skip.includes(e)).map(onBare),decks=all.filter(isDeck),rest=all.filter(e=>!isDeck(e)),A=rest.map(aabb),on=(e,q)=>meet(aabb(e),q),used=new Set();
+/* near: for the table in the app, where a token sheet is a handful of tokens and one card is a deck of one */
+function onParts(near){const SH=allSheets(),isDeck=e=>['merge','counters'].includes(e.type)&&!!built(e).b.cuts,found=ptEls(),skip=found.filter(e=>onSkip.includes(e.type)),all=found.filter(e=>!skip.includes(e)).map(onBare),decks=all.filter(isDeck),toks=near?all.filter(e=>e.type==='tokens'):[],rest=all.filter(e=>!isDeck(e)&&!toks.includes(e)),A=rest.map(aabb),on=(e,q)=>meet(aabb(e),q),used=new Set();
  const x=Math.min(...A.map(a=>a.x)),y=Math.min(...A.map(a=>a.y)),table=id=>((D().data||[]).find(d=>d.id===id)||{}).name,P={pages:[],decks:[],left:[...skip.filter(e=>e.type==='tuckbox'),...(SH.length?rest.filter(e=>!SH.some(q=>on(e,q))):[])].map(e=>e.name)};
  decks.forEach(e=>{const type=built(e).b.cuts[0].type,plain=e.name===RW.T[e.type].name,tp=e.p.tp||{};
   /* one set to fronts still has a back on a table: the one it would be printed with. A counter only when that says something else */
   const both=e.type==='merge'&&e.p.faces==='front'&&(type==='card'||(tp.back&&tp.back!==tp.factors));P.decks.push({name:(plain&&table(e.p.source))||(plain?type+'s':e.name),type,list:[[both?{...e,p:{...e.p,faces:'duplex'}}:e,[]]]})});
+ toks.forEach(e=>P.decks.push({name:e.name,type:'counter',tokens:e,list:[]}));
  (SH.length?SH:rest.length?[{name:D().name,x,y,w:Math.max(...A.map(a=>a.x+a.w))-x,h:Math.max(...A.map(a=>a.y+a.h))-y}]:[]).forEach(q=>{const here=rest.filter(e=>on(e,q)),L=ptLeaves(here).filter(e=>e.type!=='backdrop'),cut=L.filter(e=>['card','counter'].includes(e.type)&&ptCuts(e,true)),mine=decks.filter(e=>on(e,q)),boxes=cut.map(e=>pieceBoxes(e)[0]);
   /* loose cards make a deck, each with what lies on it, when there is nothing else on their sheet but captions */
-  const under=new Map(),loose=cut.length>(mine.length?0:1)&&L.every((e,i)=>{if(cut.includes(e))return true;const a=aabb(e),hit=cut.filter((c,k)=>meet(a,boxes[k]));if(!hit.length)return caption(e);const c=hit[0],b=boxes[cut.indexOf(c)],cx=a.x+a.w/2,cy=a.y+a.h/2;
+  const under=new Map(),loose=cut.length>(mine.length||near?0:1)&&L.every((e,i)=>{if(cut.includes(e))return true;const a=aabb(e),hit=cut.filter((c,k)=>meet(a,boxes[k]));if(!hit.length)return caption(e);const c=hit[0],b=boxes[cut.indexOf(c)],cx=a.x+a.w/2,cy=a.y+a.h/2;
    if(hit.length>1||c.rot||L.indexOf(c)>i||cx<b.x||cx>b.x+b.w||cy<b.y||cy>b.y+b.h)return false;under.set(c,[...(under.get(c)||[]),e]);return true});
   const alone=!cut.length&&mine.length&&L.every(e=>caption(e));
   if(loose)['card','counter'].forEach(type=>{const list=cut.filter(e=>e.type===type&&!used.has(e.id));list.forEach(e=>used.add(e.id));if(list.length)P.decks.push({name:q.name,type,list:list.map(e=>[e,under.get(e)||[]])})});else if(L.length&&!alone)P.pages.push({name:q.name,q,on:here,/* where its parts lie, so what is on them can go with them, with the boxes on each, the same ones in every style */parts:L.map(e=>{const a=aabb(e),b=built(e).b,B=b.cells&&b.cells.length?b.cells:b.spaces||[];return{id:e.id,x:a.x-q.x,y:a.y-q.y,w:a.w,h:a.h,cells:placed(e,b,B.map(([x,y,w,h])=>({x:x+w/2,y:y+h/2,w,h}))).map(c=>({x:c.x-q.x-c.w/2,y:c.y-q.y-c.h/2,w:c.w,h:c.h}))}})});
@@ -374,10 +376,14 @@ function onParts(){const SH=allSheets(),isDeck=e=>['merge','counters'].includes(
   L.forEach(e=>{const a=aabb(e),d=mine.find(d=>pieceBoxes(d).some(b=>meet(a,b)));if(d&&(alone||loose)&&!cut.includes(e))P.left.push(`${e.name} (on ${P.decks[decks.indexOf(d)].name})`)})});
  return P}
 /* one deck for each size of card: [{W, H, pieces, backs: one for all, one each, or none}] */
-function onSets(d){const sets=new Map();d.list.flatMap(([e,over])=>onPieces(e,over)).forEach(p=>{const k=p.w.toFixed(1)+'x'+p.h.toFixed(1);if(!sets.has(k))sets.set(k,{W:p.w,H:p.h,pieces:[],backs:[]});sets.get(k).pieces.push(p)});
+function onSets(d){if(d.tokens)return onTokens(d.tokens);const sets=new Map();d.list.flatMap(([e,over])=>onPieces(e,over)).forEach(p=>{const k=p.w.toFixed(1)+'x'+p.h.toFixed(1);if(!sets.has(k))sets.set(k,{W:p.w,H:p.h,pieces:[],backs:[]});sets.get(k).pieces.push(p)});
  return[...sets.values()].map(s=>{const B=s.pieces.map(p=>p.back);return{...s,backs:!B.every(Boolean)?[]:new Set(B.map(b=>b.key)).size===1?B.slice(0,1):B}})}
-/* one piece at x, y. Its corners are as its face, not see-through: a table may show those as black */
-const onPiece=(p,x,y)=>`<rect x="${r2(x)}" y="${r2(y)}" width="${r2(p.w)}" height="${r2(p.h)}" fill="${p.paper}"/>`+ptPlace({...p,W:p.w,H:p.h},x,y,p.x,p.y);
+/* the tokens of a token sheet, each by itself; those that are the same are drawn once */
+function onTokens(e){const p=e.p,n=Math.max(1,Math.min(200,p.count|0)),V=String(p.values||'').split(',').map(v=>v.trim()).filter(Boolean),d=+p.size,k=p.shape==='auto'?({...D().theme,...e.style}).cellShape:p.shape,made=new Map();
+ const one=v=>{if(!made.has(v)){const s=sceneSVG([{...e,rot:0,x:0,y:0,p:{...p,count:1,cols:1,values:v,cropMarks:false}}],{margin:0,guides:false,art:true});made.set(v,{svg:s.svg,x:0,y:0,w:d,h:d,type:'counter',name:v.replace(/^[a-z~#*]:?/,'')||e.name,key:RW.drawn(s.svg),bare:true,round:k==='circle'})}return{...made.get(v)}};
+ return[{W:d,H:d,pieces:Array.from({length:n},(_,i)=>one(V.length?V[i%V.length]:'')),backs:[]}]}
+/* one piece at x, y. Its corners are as its face, not see-through: a table may show those as black. A token has a shape of its own */
+const onPiece=(p,x,y)=>p.bare?ptPlace({...p,W:p.w,H:p.h},x,y,p.x,p.y):`<rect x="${r2(x)}" y="${r2(y)}" width="${r2(p.w)}" height="${r2(p.h)}" fill="${p.paper}"/>`+ptPlace({...p,W:p.w,H:p.h},x,y,p.x,p.y);
 const onSvg=(w,h,body)=>({W:w,H:h,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">${body}</svg>`});
 /* a file name in any alphabet, that Windows takes too */
 const onName=(s,or='piece')=>{const n=String(s).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu,'-').replace(/^-|-$/g,'').slice(0,60).replace(/-$/,'')||or;return/^(con|prn|aux|nul|com\d|lpt\d)$/.test(n)?n+'-':n};

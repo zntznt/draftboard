@@ -25,6 +25,7 @@ What it covers, among other things:
 - `d91_try_roll.js`: a roll-and-write is played on the table: the pen finds the boxes of every part in several styles, crosses, writes, draws, rubs out and takes back, dice can be kept, and closing the window loses nothing (runs from any checkout)
 - `d92_first_step.js`: from an empty project a deck and counters are one click each, are written with the keyboard alone, get a colour for each kind, lie on one table and print, and an unknown icon says so (runs from any checkout)
 - `d93_looks.js`: a game that is going on is seen in all styles and as a draft, and no mark, card or piece leaves its place, a look can be kept and undone, and the draft look stays readable and prints on the same pages (runs from any checkout)
+- `d94_sheet_first.js`: one click makes a sheet to fill in on any page size, any words on it are changed by a double click, marks go with a part that is changed between two rounds, and token sheets and a single card can be played with (runs from any checkout)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

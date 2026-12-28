@@ -51,4 +51,4 @@ $('#inspector').addEventListener('input',e=>{if(e.target.id==='paint-name')name=
 addEventListener('keydown',e=>{if(e.key==='Escape'&&on()&&![...document.querySelectorAll('.modal')].some(m=>!m.hidden)){e.stopImmediatePropagation();k='';hover=null;view.classList.remove('paint');renderInspector();drawOverlay()}},true);
 /* where the brush is: the hex, or the side */
 function outline(z){view.classList.toggle('paint',on());if(!on()||!hover)return'';const a=hover.hex,b=hover.to,R=a.H/Math.sqrt(3);if(b){const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,dx=(b.x-a.x)/a.H,dy=(b.y-a.y)/a.H;return`<path d="M${r2(mx-dy*R/2)} ${r2(my+dx*R/2)}L${r2(mx+dy*R/2)} ${r2(my-dx*R/2)}" stroke="#ff4f00" stroke-width="${r2(z*4)}" stroke-linecap="round"/>`}return`<circle cx="${r2(a.x)}" cy="${r2(a.y)}" r="${r2(a.H*.44)}" fill="none" stroke="#ff4f00" stroke-width="${r2(z*2)}"/>`}
-return{html,outline,on}};
+return{html,outline,on,pick:w=>{if(!map())return;k=w;closer(map());renderInspector();drawOverlay()}}};

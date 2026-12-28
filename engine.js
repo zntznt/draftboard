@@ -1619,6 +1619,8 @@ function fillTemplate(type,tp,bind,src,row){const t=T[type],P={...t.def,...tp};
   if(bind&&bind[k]){const v=rowVal(src,row,bind[k]);if(v===undefined){if(REP&&!spare(type,k,bind[k]))REP.warn.push(`no column “${bind[k]}”`);continue}
    P[k]=kind==='n'?(isFinite(parseFloat(v))?parseFloat(v):P[k]):kind==='c'?/^(1|true|yes|y|x|on)$/i.test(String(v).trim()):kind==='tone'&&tp.sides&&!TONES.includes(String(v).trim())?sideTone(tp.sides,String(v).trim()):kind==='s'?pickWord(f,String(v).trim()):String(v).trim()}
   else if(typeof P[k]==='string'&&P[k].includes('{'))P[k]=P[k].replace(/\{([^{}]+)\}/g,(m,c)=>{const v=rowVal(src,row,c);if(v===undefined&&REP&&(type==='counter'||type==='hex'))REP.warn.push(`no column “${c}”, so ${m} is printed as it is`);return v===undefined?m:String(v).trim()})}
+ /* a deck made with New deck of cards leaves out what is not written yet: no empty price, no icon nobody chose */
+ if(tp.hideBlank&&type==='card'){if(bind&&bind.costText&&!String(P.costText).trim())P.cost=false;if(bind&&bind.artIcon&&!String(P.artIcon).trim())P.artMode='none'}
  if(bind)Object.keys(bind).forEach(k=>{if(t.f.some(f=>f[0]===k)||!bind[k])return;const v=rowVal(src,row,bind[k]);if(v!==undefined)P[k]=String(v).trim()});
  return P}
 B.merge=p=>{const L=lay(),src=DATA[p.source];if(!src||!Array.isArray(src.rows)||!src.rows.length){txt(L,src?'This data source has no rows':'Choose a data source',0,3,3,{anchor:'start',role:'label',color:faint()});bb(0,0,70,6);return L}

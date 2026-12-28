@@ -378,7 +378,7 @@ function finishShape(L,lay,k,x,y,w,h,o,fill,stroke,sw,noStroke){const push=v=>L[
 
 function shp(L,k,x,y,w,h,o={}){
  const sw=S.sw*(o.sw||1)*(S.border==='thick'?2:1),fill=o.fill??(o.surface?surfaceFill():fillOf()),stroke=o.stroke||S.ink,lay=o.layer||'cells';
- bb(x,y,w,h);if(lay==='cells'||lay==='band')cb(x,y,w,h);let skin=o.skin??(lay==='cells'&&!o.surface&&!o.plain?S.cellSkin:'plain');if(k==='custom'&&skin!=='sketch'&&skin!=='stamp')skin='plain';
+ bb(x,y,w,h);if(lay==='cells'||lay==='band')cb(x,y,w,h);if(lay==='cells'&&!o.surface&&Math.min(w,h)>=2.4)CELLS.push([x,y,w,h]);let skin=o.skin??(lay==='cells'&&!o.surface&&!o.plain?S.cellSkin:'plain');if(k==='custom'&&skin!=='sketch'&&skin!=='stamp')skin='plain';
  if(skin==='ticket'&&RECTS.includes(k)&&w>3&&h>3){k='custom';o={...o,pts:ticketPts(w,h)}}
  if(skin==='pixel'){pixelShape(L,k,x,y,w,h,o,fill,stroke,lay);return}
  if(S.shadow==='long'&&(!o.noShadow||(lay==='band'&&!o.surface)))longShadow(L,k,x,y,w,h,o);else if(S.shadow!=='none'&&S.shadow!=='long'&&!o.noShadow){{L.shadow.push(geo(k,x+S.sx,y+S.sy,w,h,o,`fill="${shCol()}"`));bb(x+S.sx,y+S.sy,w,h)}}
@@ -673,6 +673,8 @@ function frame(L,x,y,w,h,o={}){frameRaw(L,x,y,w,h,o);const sk=o.skin&&o.skin!=='
 function frameRaw(L,x,y,w,h,o={}){const sk=o.skin&&o.skin!=='auto'?o.skin:S.frameSkin,ly=o.layer||'band',sw=S.sw,ow=sw*(o.weight||S.outer),c=o.stroke||S.ink,f=o.fill===undefined?surfaceFill():o.fill,push=v=>L[ly].push(v);bb(x,y,w,h);cb(x,y,w,h);
  const R=(xx,yy,ww,hh,a)=>`<rect x="${r2(xx)}" y="${r2(yy)}" width="${r2(Math.max(0,ww))}" height="${r2(Math.max(0,hh))}" ${a}/>`,sh=shCol(),shadow=(d,rx)=>{if(S.shadow==='long'&&(!o.noShadow||ly==='band')){L.shadow.push(longRect(x,y,w,h));return}if(S.shadow!=='none'&&S.shadow!=='long'&&!o.noShadow){L.shadow.push(d||R(x+S.sx,y+S.sy,w,h,`${rx?`rx="${r2(rx)}" `:''}fill="${sh}"`));bb(x+S.sx,y+S.sy,w,h)}};
  const sd=seedOf(x,y,w,h),m=Math.min(w,h);
+ /* the draft look (PT_DRAFT in playtest.js): two loose pencil strokes round any frame, that do not quite meet */
+ if(S.draft&&sk!=='none'){const P=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]],st=`fill="none" stroke="${c}" stroke-width="${r2(Math.max(.18,ow*.5))}" stroke-linecap="round" stroke-linejoin="round"`;if(f!=='none')push(R(x,y,w,h,`fill="${f}"`));push(`<path d="${wob(P,sd)}" ${st}/><path d="${wob(P,sd+7919)}" ${st} opacity=".6"/>`);return}
  if(frame2(L,sk,x,y,w,h,o,f,c,sw,ow,push,shadow))return;
  if(sk==='none'){if(f!=='none')push(R(x,y,w,h,`fill="${f}"`));return}
  if(sk==='thickthin'){shadow();const g=ow*1.6+.8;push(R(x,y,w,h,`fill="${f}" stroke="${c}" stroke-width="${r2(ow*1.6)}"`)+(m>2*g+2?R(x+g,y+g,w-2*g,h-2*g,`fill="none" stroke="${c}" stroke-width="${r2(sw*.7)}"`):''));return}
@@ -1365,7 +1367,8 @@ B.column=p=>{const L=lay(),labs=list(p.labels),nc=Math.max(1,labs.length||1),n=M
    ink plus the style's accent and secondary, everything else by screens and patterns, as on early magazine games). */
 const PLATE_HUE={water:'#2f74b5',veg:'#3f8a3a',relief:'#9a6a35',culture:'#1d1d1f',road:'#c0392b',urban:'#7a7a7a'};
 function hueOf(c){const [L,a,b]=toLab(c);return{h:Math.atan2(b,a),C:Math.hypot(a,b),L}}
-function plate(role){const m=S.mapInks;if(m==='spot'){return role==='water'?S.accent:role==='relief'||role==='veg'?(S.accent2||S.accent):role==='road'?S.accent:S.ink}
+function plate(role){const c=plateInk(role);return S.draft&&role!=='culture'?mix(c,.55,'#77777d'):c}
+function plateInk(role){const m=S.mapInks;if(m==='spot'){return role==='water'?S.accent:role==='relief'||role==='veg'?(S.accent2||S.accent):role==='road'?S.accent:S.ink}
  if(m==='palette'&&role!=='culture'){const t=hueOf(PLATE_HUE[role]);if(role==='urban')return mix(S.ink,.55,S.paper);let best=null,bd=1e9;[S.accent,S.accent2,...S.palette].forEach(c=>{if(!/^#[0-9a-f]{6}$/i.test(c))return;const q=hueOf(c);if(q.C<12)return;const dh=Math.abs(Math.atan2(Math.sin(q.h-t.h),Math.cos(q.h-t.h)));if(dh<bd){bd=dh;best=c}});return best&&bd<.9?best:PLATE_HUE[role]}
  return role==='culture'?S.ink:PLATE_HUE[role]}
 /* terrain table: plate, screen (tint strength), pattern, and the size of its pattern in low ink, where no fill tells it from the
@@ -2255,7 +2258,7 @@ T.merge.internal=['tp','bind','tone'];
 const LINE_MIN=.25*25.4/72;
 const printableLines=b=>b.replace(/(<g data-fin="1"[\s\S]*?<\/g>)|(<g transform="[^"]*scale\([\s\S]*?<\/g>)|stroke-width="(\d*\.?\d+)"/g,(m,fin,sc,w)=>fin||sc?m:+w>0&&+w<LINE_MIN?`stroke-width="${Math.ceil(LINE_MIN*1000)/1000}"`:m);
 /* cut pieces placed by a merged sheet, in sheet coordinates: {type,x,y,w,h,bleed}, for the print checks */
-let PIECES=[],SPACES=[],HEXES=null;/* SPACES: the boxes of a slot, a track, a score track or a square grid, where a piece can lie: [x, y, w, h, label] *//* where a map's hexes lie: {H, at: [[x, y, column, row], …]}, so a counter can be put in the middle of one */
+let CELLS=[],PIECES=[],SPACES=[],HEXES=null;/* CELLS: every box that is drawn, once, whatever a style adds to it, in the order they are drawn: [x, y, w, h] *//* SPACES: the boxes of a slot, a track, a score track or a square grid, where a piece can lie: [x, y, w, h, label] *//* where a map's hexes lie: {H, at: [[x, y, column, row], …]}, so a counter can be put in the middle of one */
 /* where a counter starts and when it comes: its set-up hex as [column, row], and its turn */
 const startsAt=u=>({hex:hexId(u.hex??''),turn:parseInt(u.turn)||0});
 /* Write space and text size: a style scales what players write in, and the words, on every piece alike, so a sheet stays consistent.
@@ -2274,7 +2277,7 @@ function scaleSizes(type,P){const {write,words}=scalesOf(type,P,S),by=(keys,k,fl
 const ROOM_GIVES=.07,ROOM_MIN=4,ROOMY={track:[['boxW','gap'],['boxH','rowGap']],pyramid:[['boxW','gap'],['boxH','rowGap']],equation:[['slotW','gap'],['slotH','rowGap']],column:[['boxH','gap']],bank:[['size','gap','rowGap']],unlock:[['boxSize','gap','rowGap']],fork:[['boxSize','gap','laneGap']],letters:[['cell','gap']]};
 function giveRoom(type,P){const room=Math.max(0,Math.min(1,S.room||0));if(!room||!ROOMY[type]||(type==='letters'&&P.mode==='tiles')||!(P.gap>0))return;
  ROOMY[type].forEach(([box,...gaps])=>{const give=Math.max(0,Math.min(P[box]*ROOM_GIVES*room,P[box]-ROOM_MIN));P[box]-=give;gaps.forEach(g=>P[g]+=give)})}
-function build(type,p,style,opt={}){PIECES=[];SPACES=[];HEXES=null;S=resolve(style);REP=repNew();BB={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};CB={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};const P={...T[type].def,...p};
+function build(type,p,style,opt={}){CELLS=[];PIECES=[];SPACES=[];HEXES=null;S=resolve(style);REP=repNew();BB={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};CB={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};const P={...T[type].def,...p};
  /* every field binds to data, and a data merge hands values over as text: numbers and checkboxes are read back here, once, so no builder sees "8" for 8 */
  for(const f of T[type].f){const k=f[0],v=P[k];if(typeof v!=='string')continue;if(f[2]==='n'&&v.trim()!==''&&isFinite(+v))P[k]=+v;else if(f[2]==='c')P[k]=!['','0','false','no','off'].includes(v.trim().toLowerCase())}
  scaleSizes(type,P);giveRoom(type,P);
@@ -2285,7 +2288,7 @@ function build(type,p,style,opt={}){PIECES=[];SPACES=[];HEXES=null;S=resolve(sty
  const DK=['die','crease','perf','kiss'],keys=Object.keys(L).filter(k=>L[k].length&&!(opt.noGuides&&k==='guides')&&!(opt.die==='none'&&DK.includes(k))&&!(opt.die==='only'&&!DK.includes(k)));
  const body=printableLines(keys.map(k=>`<g id="${opt.prefix||type}-${LN[k]}">${L[k].join('')}</g>`).join(''));
  const core=CB.x0<CB.x1?{x:CB.x0,y:CB.y0,w:CB.x1-CB.x0,h:CB.y1-CB.y0}:null;
- const report=REP;REP=null;return{x:BB.x0,y:BB.y0,w:BB.x1-BB.x0,h:BB.y1-BB.y0,body,core,report,hexes:HEXES,spaces:SPACES.length&&['slot','track','perimeter','grid'].includes(type)?SPACES:null,/* cuts: pieces a print may lift out; pieces: those the print checks look at one by one too */cuts:PIECES.length?PIECES:null,pieces:PIECES.length&&type!=='counters'?PIECES:null}}
+ const report=REP;REP=null;return{x:BB.x0,y:BB.y0,w:BB.x1-BB.x0,h:BB.y1-BB.y0,body,core,report,hexes:HEXES,cells:CELLS,spaces:SPACES.length&&['slot','track','perimeter','grid'].includes(type)?SPACES:null,/* cuts: pieces a print may lift out; pieces: those the print checks look at one by one too */cuts:PIECES.length?PIECES:null,pieces:PIECES.length&&type!=='counters'?PIECES:null}}
 
 /* Style specimen: a fixed composition that shows a game style at a glance. */
 function compose(items,style){const parts=[];let defs='';items.forEach(it=>{const b=build(it.type,it.p,style);defs+=takeDefs();parts.push({...it,b})});

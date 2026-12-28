@@ -1923,7 +1923,7 @@ imagesIn=loadImages();
 try{refreshAll()}catch(e){const bad=doc.name;let up=false;for(const x of [...index]){if(x.id===curId)continue;const d=loadDoc(x.id);if(!d||leftOut)continue;try{doc=d;curId=x.id;fixIds();track(doc,curId);refreshAll();up=true;break}catch(err){}}
  if(!up){doc=newDoc('Untitled game','Clean Euro');curId=newPid();fixIds();track(doc,curId,true);refreshAll()}setTimeout(()=>toast(`“${bad}” is damaged and cannot be opened. It is still stored`,9000),300)}
 requestAnimationFrame(()=>fit());
-const PTX=window.DBPlaytest?window.DBPlaytest({sceneSVG,allSheets,toPDF,visRaster,saveSoon:()=>{edited=true;saveSoon()},slug,r2,RW,KEY,loadJS,EX,aabb,built,loosen,toPNG,fmtOf,panelsOf,doc:()=>doc,layout:LAYOUT,fontsIn}):null;
+const PTX=window.DBPlaytest?window.DBPlaytest({sceneSVG,allSheets,toPDF,visRaster,saveSoon:()=>{edited=true;saveSoon()},slug,r2,RW,KEY,loadJS,EX,aabb,built,loosen,toPNG,fmtOf,panelsOf,placed:onPage,doc:()=>doc,layout:LAYOUT,fontsIn}):null;
 const playtestOptions=()=>PTX.playtestOptions(),playtestChange=t=>PTX?PTX.playtestChange(t):false,exportPlaytest=()=>PTX.exportPlaytest();
 /* another project in place of the open one while fn runs, for a look at it; fn must not wait for anything */
 function asDoc(d,fn){const was=doc,use=x=>{doc=x;syncData.k=null;syncSizes();syncData();RW.setIcons(x.icons||{})};try{use(d);return fn()}finally{use(was)}}
@@ -1931,7 +1931,7 @@ const whole=d=>{normSheets(d);d.theme={...RW.STYLE_DEF,...d.theme};d.icons=clean
 const VERS=window.DBVersions({$,esc,toast,PTX,pairRows,colName,before,setTable,draw,closeModals,projectParts,rawOf,asDoc,sound:whole,curId:()=>curId,doc:()=>doc,play:()=>PLAY,
  bringBack:async(d,f)=>{const at=doc;whole(d);await withFiles(d,f);if(doc!==at)throw new Error('another project was opened meanwhile');before();restore(state(d));fixIds();saveNow()},
  asNew:async(d,f,name)=>{whole(d);await withFiles(d,f);d.name=name;const id=newPid();if(!canLeave())return false;if(!persist(d,id)){toast('There is no room in this browser for another project',6000);return false}switchProject(id);return curId===id}});window.__versions=VERS;
-const PLAY=window.DBPlay({RW,keep:VERS.keep,WRITE,hexSpots,spaceSpots,saveSoon:()=>{edited=true;saveSoon()},$,esc,toast,PTX,draw,closeModals,curId:()=>curId,doc:()=>doc});window.__play=PLAY;
+const PLAY=window.DBPlay({RW,applyStyle,fontsIn,styles:()=>[...RW.STYLES,...myStyles()],keep:VERS.keep,WRITE,hexSpots,spaceSpots,saveSoon:()=>{edited=true;saveSoon()},$,esc,toast,PTX,draw,closeModals,curId:()=>curId,doc:()=>doc});window.__play=PLAY;
 window.__playtest=PTX;
 window.__forge={layout:LAYOUT,TPL:()=>TPL,checkEl,runChecks,runBlur,labelScan,clutterScan,blurFindings:()=>BLUR,built,inkBoxes,bundledFontCSS,blAct,blRef,previewFix,applyFix,cancelFix,preview:()=>PREVIEW,history:()=>H,findings:()=>FIND,ensureFonts,setExRun:o=>{EXRUN={...EXRUN,...o}},fmtOf,foldLines,openLibrary,openKeys,addPage,draw,switchProject,cur:()=>curId,doc:()=>doc,coreBox,aabb,tidy,select,add,sceneSVG,symbolSheet,toPDF,toPNG,bundledFont,ORIGINAL_TTF,PDF_FONTS,loadJS,align,group,ungroup,undo,redo,fit,V};
 })();

@@ -24,6 +24,7 @@ What it covers, among other things:
 - `d90_versions.js`: versions show what changed card by card and sheet by sheet, one card or all of it comes back with its pictures and can be undone, and a backup carries them to an empty browser (runs from any checkout)
 - `d91_try_roll.js`: a roll-and-write is played on the table: the pen finds the boxes of every part in several styles, crosses, writes, draws, rubs out and takes back, dice can be kept, and closing the window loses nothing (runs from any checkout)
 - `d92_first_step.js`: from an empty project a deck and counters are one click each, are written with the keyboard alone, get a colour for each kind, lie on one table and print, and an unknown icon says so (runs from any checkout)
+- `d93_looks.js`: a game that is going on is seen in all styles and as a draft, and no mark, card or piece leaves its place, a look can be kept and undone, and the draft look stays readable and prints on the same pages (runs from any checkout)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

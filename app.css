@@ -379,3 +379,5 @@ label>input[type=checkbox]{flex:none}
 .first{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);z-index:4;width:min(440px,86%);padding:22px 24px;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:0 18px 44px -18px rgba(0,0,0,.4);text-align:center}.first[hidden]{display:none}.first h2{font-size:18px;margin:0 0 14px}.first>div{display:grid;grid-template-columns:1fr 1fr;gap:8px}.first p{margin:14px 0 0;color:var(--mut);font-size:12.5px}.wbody [data-wicon]{margin-top:4px}
 .wbar .btn:disabled,.phead .btn:disabled{opacity:.45;cursor:default}
 .wbody [data-wsay]{margin:4px 0 0}.wbody [data-wsay]:empty{display:none}
+/* the look of the table */
+.plook{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:12.5px}.plook select{flex:1;min-width:0;height:32px;padding:0 6px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit}.pdraft{display:flex;align-items:center;gap:5px;cursor:pointer}.plook .btn{flex-basis:100%}

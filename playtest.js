@@ -347,7 +347,7 @@ const onSkip=['cutmarks','tuckbox'],onOff=(p,def)=>Object.fromEntries(['cutLine'
 const onBare=e=>e.children?{...e,children:e.children.filter(c=>!onSkip.includes(c.type)).map(onBare)}:{...e,p:{...e.p,...onOff(e.p,RW.T[e.type].def),...(e.type==='merge'?{tp:{...e.p.tp,...onOff(e.p.tp,(RW.T[e.p.tpl]||RW.T.counter).def)}}:{})}};
 /* the pieces of an element: [{svg, x, y, w, h, type, key, name, paper, back: the same for its back, or null}]. over: what lies on it */
 function onPieces(e,over=[]){const list=ptCuts(e,true),sets=ptPieces(e,null,true)||[],st={...D().theme,...e.style},all=sets.flatMap(s=>[...s.pieces.map(p=>({...p,w:s.W,h:s.H})),...s.backs.map(p=>({...p,w:s.W,h:s.H,back:true}))]),at=new Map(all.map(p=>[(p.back?'b':'f')+p.i,p]));
- const one=(p,i)=>{const d=at.get((p.side==='back'?'b':'f')+i),ground=(d.svg.match(/<rect width="[\d.]+" height="[\d.]+" rx="[\d.]+" fill="(#[0-9a-f]{6})"/i)||[])[1];return{svg:d.svg,x:d.x,y:d.y,w:p.w,h:p.h,type:p.type,name:String(p.name||e.name),key:p.key+'|'+(e.op??1),paper:ground||st.paper}},F=[],B=[];
+ const one=(p,i)=>{const d=at.get((p.side==='back'?'b':'f')+i),ground=(d.svg.match(/<rect width="[\d.]+" height="[\d.]+" rx="[\d.]+" fill="(#[0-9a-f]{6})"/i)||[])[1];return{svg:d.svg,x:d.x,y:d.y,w:p.w,h:p.h,type:p.type,/* where it comes from, for a card from a list */src:e.type==='merge'?e.p.source:null,row:p.row,name:String(p.name||e.name),key:p.key+'|'+(e.op??1),paper:ground||st.paper}},F=[],B=[];
  list.forEach((p,i)=>(p.side==='back'?B:F).push(one(p,i)));const top=F.length?F:B,L=top.map((p,i)=>({...p,back:F.length&&B.length===F.length?B[i]:null}));
  if(over.length&&L.length===1){const A=[e,...over].map(aabb),b=built(e).b,s=sceneSVG([e,...over],{margin:0,guides:false,art:true});L[0]={...L[0],svg:s.svg,x:e.x-Math.min(...A.map(a=>a.x))+b.core.x-b.x,y:e.y-Math.min(...A.map(a=>a.y))+b.core.y-b.y,key:RW.drawn(s.svg)}}return L}
 /* what goes to the table: {pages: [{name, q, on}], decks: [{name, type, list: [[element, what lies on it]]}], left: names of what does not} */
@@ -397,6 +397,6 @@ async function exportOnline(){const at=D(),v=onVersion(),{files,say,left}=onFile
  for(const f of files){z.file(f.file,await f.make());/* a picture is made with the fonts of the open project */if(D()!==at)throw new Error('another project was opened meanwhile. Open the first one and export again')}const data=await z.generateAsync({type:'blob'});at.online={v};saveSoon();
  return{file:name+'.zip',data,note:`${files.length} picture${files.length>1?'s':''}, and READ ME.txt says where each one goes.${left.length?` Left out: ${left.slice(0,3).join(', ')}${left.length>3?` and ${left.length-3} more`:''}.`:''}`}}
 
-return{onParts,onFiles,onGrid,onlineOptions,exportOnline,withTheme:ptWithTheme,playtestOptions,playtestChange,exportPlaytest,buildPlaytest,ptStyleTest,ptLayout,PT_PAPER,PT_LOW,settings:()=>PT,set:o=>{Object.assign(PT,o)},ptCoverage,ptPage}
+return{onParts,onSets,onPiece,onSvg,onFiles,onGrid,onlineOptions,exportOnline,withTheme:ptWithTheme,playtestOptions,playtestChange,exportPlaytest,buildPlaytest,ptStyleTest,ptLayout,PT_PAPER,PT_LOW,settings:()=>PT,set:o=>{Object.assign(PT,o)},ptCoverage,ptPage}
 
 };

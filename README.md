@@ -23,7 +23,7 @@ Use it at **https://zntznt.com/draftboard/**, or run your own copy: it is a stat
 ## Layout
 
 - `index.html`, `app.css`, `editor.js`: the editor
-- `checks.js`: print-and-play checks; `playtest.js`: playtest print layout; `stylekit.js`: style files, provenance and style checks; `templates.js`: group templates with exposed fields and repeats; `layout.js`: reads each sheet's rows, columns and panels and lays it out again when a style changes sizes
+- `checks.js`: print-and-play checks; `playtest.js`: playtest print layout; `play.js`: *Try it*, the small table where you draw your own cards, and the copies kept of each version tried; `stylekit.js`: style files, provenance and style checks; `templates.js`: group templates with exposed fields and repeats; `layout.js`: reads each sheet's rows, columns and panels and lays it out again when a style changes sizes
 - `schema/`: the style file schema (generated: `node tests/gen_schema.js`); `docs/`: guides (making a style, the element contract)
 - `engine.js`: the surface engine (also runs headless in Node, which the tests use)
 - `ext/`: pattern modules used by some styles

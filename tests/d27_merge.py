@@ -15,7 +15,7 @@ with sync_playwright() as p:
     d=pg.evaluate("()=>window.__forge.doc().data.map(x=>[x.name,x.cols.length,x.rows.length])")
     if d!=[['d27',9,3]]: bad.append(('import',d))
     # grid edit: add a row, save
-    pg.click('[data-dact=edit]');pg.wait_for_timeout(200);pg.click('[data-dact=gadd-r]');pg.fill('#m-grid input[data-gr="3"][data-gi="0"]','4');pg.click('[data-dact=gsave]');pg.wait_for_timeout(300)
+    pg.click('[data-dact=edit]');pg.wait_for_timeout(200);pg.click('[data-dact=gadd-r]');pg.fill('#m-grid [data-gr="3"][data-gi="0"]','4');pg.click('[data-dact=gsave]');pg.wait_for_timeout(300)
     n=pg.evaluate("()=>window.__forge.doc().data[0].rows.length")
     if n!=4: bad.append(('grid',n))
     r=pg.evaluate("""()=>{const F=window.__forge,d=F.doc(),P=Object.fromEntries(window.RW.T.merge.pre);

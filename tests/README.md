@@ -17,6 +17,7 @@ What it covers, among other things:
 - `d83_game_starts.js`: the card game, the hex wargame, the board game, the roll-and-write and the roleplaying game a project can start from fit their sheets in every style, and the backs of a deck do not tell what is on the front (runs from any checkout)
 - `d84_font_names.js`: a project from a backup or a project file is drawn with its own font where another font of the same name is in use, and nothing that was there changes; a font file that replaces another leaves one (runs from any checkout)
 - `d85_hex_border.js`: a hex has no border colour until one is chosen, the border keeps inside its hex, and a list with an owner column gives each territory one outline, dashed round a hole and beside a river
+- `d86_try_it.js`: *Try it* draws hands from the whole deck and loses no card, a card changed there changes in the hand and in the list, each try-out keeps a copy of a project that changed, and the table editor keeps the lines of a text (runs from any checkout)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

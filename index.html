@@ -25,7 +25,7 @@
   </div>
   <button class="search" id="b-cmd"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><span>Search actions, elements, presets…</span><kbd>⌘K</kbd></button>
   <div class="grp right">
-    
+    <button class="btn" id="b-play" title="Shuffle and draw your own cards on a small table">Try it</button>
     <button class="btn pri" id="b-export">Export</button>
   </div>
 </header>
@@ -76,6 +76,7 @@
 <div class="modal" id="m-grid" hidden><div class="sheet wide"><div id="grid-body"></div></div></div>
 <div class="modal" id="m-lib" hidden><div class="sheet wide"><div id="lib-body"></div></div></div>
 <div class="modal" id="m-gal" hidden><div class="sheet wide gal"><div id="gal-body"></div></div></div>
+<div class="modal" id="m-play" hidden><div class="sheet play" role="dialog" aria-label="Try it"><div id="play-body"></div></div></div>
 <div class="modal" id="m-keys" hidden><div class="sheet"><div id="keys-body"></div></div></div>
 <div class="pop" id="pop" hidden></div>
 <input type="file" id="f-data" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden>
@@ -101,6 +102,7 @@
 <script src="ext/wargame.js"></script>
 <script src="checks.js"></script>
 <script src="playtest.js"></script>
+<script src="play.js"></script>
 <script src="stylekit.js"></script>
 <script src="templates.js"></script>
 <script src="layout.js"></script>

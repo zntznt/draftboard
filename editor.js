@@ -1008,7 +1008,7 @@ city: 0704=Hallin
 entry: 0104=Blue, 0904=Red`},'Map',1],
     ['track',{count:8,values:'1-8',boxW:16.5,boxH:16.5,gap:1.2,valueStyle:'corner',startCap:'none',endCap:'none'},'Turns',1]],d.theme,{x:0,y:0,w:210,h:297},10,6),
    ...packSheet([title('Tables','Title'),
-    ['steps',{stepW:186,size:3,badge:6.5,items:'Arrive | From turn 2 on, units with this turn’s number enter on their hex.\nMove | Each unit moves up to its last number. One unit to a hex.\nFight | Add up the attack numbers around one enemy unit, divide by its defence, roll one die.'},'Each side’s turn',1],
+    ['steps',{stepW:180,size:3,badge:6.5,items:'Arrive | From turn 2 on, units with this turn’s number enter on their hex.\nMove | Each unit moves up to its last number. One unit to a hex.\nFight | Add up the attack numbers around one enemy unit, divide by its defence, roll one die.'},'Each side’s turn',1],
     ['table',{...pre('Combat results (odds × d6)'),colW:'10',rowH:8.5,size:3.2},'Combat results'],
     ['table',{...pre('Terrain effects (TEC)'),colW:'10,24,17,21',rowH:9,size:3.2,cells:'t:clear | Clear | 1 | —\nt:forest | Forest | 2 | 1L\nt:hills | Hills | 2 | 1L\nt:marsh | Marsh | 3 | 1L\nt:town | Town | 1 | 1L\nt:city | City | 1 | 2L\nh:river | River | +1 | 1L\nh:road | Road | ½ | —'},'Terrain',1],
     ['text',{text:'A is the attacker, D the defender.\nR: step back one hex. EX: both sides turn over.\nE: turn the unit over. If it is over already, take it off the map.\n1L: use the column one to the left.\nA road crosses the river at no extra cost.\nBlue goes first. Whoever holds Hallin after turn 8 wins.',size:2.8,width:186,weight:500,frame:'none'},'Notes',1]],d.theme,S2,10,6),

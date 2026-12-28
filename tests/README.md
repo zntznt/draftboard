@@ -18,6 +18,7 @@ What it covers, among other things:
 - `d84_font_names.js`: a project from a backup or a project file is drawn with its own font where another font of the same name is in use, and nothing that was there changes; a font file that replaces another leaves one (runs from any checkout)
 - `d85_hex_border.js`: a hex has no border colour until one is chosen, the border keeps inside its hex, and a list with an owner column gives each territory one outline, dashed round a hole and beside a river
 - `d86_try_it.js`: *Try it* draws hands from the whole deck and loses no card, a card changed there changes in the hand and in the list, the other sheets lie beside it, notes are stored with the project, each try-out keeps a copy of a project that changed, and the table editor keeps the lines of a text (runs from any checkout)
+- `d87_try_board.js`: in *Try it* counters start on their set-up hex, land in the middle of a hex, turn over and can be taken back, a change to one shows at once and moves nothing, and a board is as large as its measures (runs from any checkout)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

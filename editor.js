@@ -549,7 +549,7 @@ function align(m){const S=selEls().filter(e=>!e.locked);if(!S.length)return;befo
 /* ---------------- pointer interaction ---------------- */
 /* the middles of all hexes on the page, also of a map that is turned or in a group; the topmost map comes last */
 const hexSpots=L=>L.filter(o=>!o.hidden).flatMap(o=>{if(o.type==='group')return hexSpots(loosen(o));if(!['hexmap','merge'].includes(o.type))return[];const b=built(o).b;if(!b.hexes)return[];
- const a=(o.rot||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),mx=o.x+b.w/2,my=o.y+b.h/2;return b.hexes.at.map(([x,y])=>{const dx=x-b.x-b.w/2,dy=y-b.y-b.h/2;return{H:b.hexes.H,x:mx+dx*c-dy*s,y:my+dx*s+dy*c}})});
+ const a=(o.rot||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),mx=o.x+b.w/2,my=o.y+b.h/2;return b.hexes.at.map(([x,y,col,row])=>{const dx=x-b.x-b.w/2,dy=y-b.y-b.h/2;return{H:b.hexes.H,col,row,x:mx+dx*c-dy*s,y:my+dx*s+dy*c}})});
 /* how far a piece has to move to lie in the middle of the hex it is nearly in the middle of. Farther out it goes where it is put, as in a stack */
 function toHex(el,spots){if(!['counter','icon','image','group'].includes(el.type))return null;const k=coreBox(el),x=k.x+k.w/2,y=k.y+k.h/2;let best=null;
  for(const q of spots){if(Math.max(k.w,k.h)>q.H*1.5)continue;const d=Math.hypot(q.x-x,q.y-y);if(d<=Math.max(q.H*.2,6/V.z)&&(!best||d<=best.d))best={d,dx:q.x-x,dy:q.y-y,x:q.x,y:q.y}}return best}
@@ -777,7 +777,7 @@ function commands(){const c=[];const S=sel.size;
  if(S)Object.keys(RW.STYLE_PRE).forEach(n=>c.push({l:`Style selection: ${n}`,g:'Style',run:()=>styleSelection(n)}));
  [['Undo',undo,MOD+'Z'],['Redo',redo,'⇧'+MOD+'Z'],['Duplicate',()=>dup(),MOD+'D'],['Delete selection',del,'⌫'],['Group selection',group,MOD+'G'],['Ungroup',ungroup,'⇧'+MOD+'G'],['Select all',()=>select(doc.els.filter(o=>!o.hidden&&!o.locked).map(o=>o.id)),MOD+'A'],
   ['Bring to front',()=>order('front'),'⇧]'],['Send to back',()=>order('back'),'⇧['],['Zoom to fit',()=>fit(),'⇧1'],['Zoom to 100%',()=>zoomAt(3.7795/V.z),'⇧0'],['Zoom to selection',()=>{const u=union(selEls());u&&fit(u)},'⇧2'],
-  ['Toggle snapping',()=>tg('snap'),''],['Toggle grid',()=>tg('grid'),''],['Try it: shuffle and draw your cards',()=>PLAY.openPlay(),''],['Export…',openExport,MOD+'E'],['Save project file',saveProject,MOD+'S'],['Back up all projects',backupAll,''],['Open project file…',()=>$('#f-open').click(),''],['Keyboard shortcuts',openKeys,'?'],
+  ['Toggle snapping',()=>tg('snap'),''],['Toggle grid',()=>tg('grid'),''],['Try it: play with your cards and counters',()=>PLAY.openPlay(),''],['Export…',openExport,MOD+'E'],['Save project file',saveProject,MOD+'S'],['Back up all projects',backupAll,''],['Open project file…',()=>$('#f-open').click(),''],['Keyboard shortcuts',openKeys,'?'],
   ['Align left',()=>align('al'),''],['Align centre',()=>align('ac'),''],['Align right',()=>align('ar'),''],['Align top',()=>align('at'),''],['Align middle',()=>align('am'),''],['Align bottom',()=>align('ab'),''],['Distribute horizontally',()=>align('dh'),''],['Distribute vertically',()=>align('dv'),'']].forEach(([l,run,k])=>c.push({l,g:'Action',k,run}));
  return c}
 function openCmd(){closeModals();$('#m-cmd').hidden=false;const i=$('#cmd-in');i.value='';cmdIdx=0;listCmd();i.focus()}
@@ -1894,7 +1894,7 @@ try{refreshAll()}catch(e){const bad=doc.name;let up=false;for(const x of [...ind
 requestAnimationFrame(()=>fit());
 const PTX=window.DBPlaytest?window.DBPlaytest({sceneSVG,allSheets,toPDF,visRaster,saveSoon:()=>{edited=true;saveSoon()},slug,r2,RW,KEY,loadJS,EX,aabb,built,loosen,toPNG,fmtOf,panelsOf,doc:()=>doc,layout:LAYOUT,fontsIn}):null;
 const playtestOptions=()=>PTX.playtestOptions(),playtestChange=t=>PTX?PTX.playtestChange(t):false,exportPlaytest=()=>PTX.exportPlaytest();
-const PLAY=window.DBPlay({saveSoon:()=>{edited=true;saveSoon()},$,esc,toast,PTX,before,setTable,draw,closeModals,projectParts,rawOf,curId:()=>curId,doc:()=>doc});window.__play=PLAY;
+const PLAY=window.DBPlay({hexSpots,saveSoon:()=>{edited=true;saveSoon()},$,esc,toast,PTX,before,setTable,draw,closeModals,projectParts,rawOf,curId:()=>curId,doc:()=>doc});window.__play=PLAY;
 window.__playtest=PTX;
 window.__forge={layout:LAYOUT,TPL:()=>TPL,checkEl,runChecks,runBlur,labelScan,clutterScan,blurFindings:()=>BLUR,built,inkBoxes,bundledFontCSS,blAct,blRef,previewFix,applyFix,cancelFix,preview:()=>PREVIEW,history:()=>H,findings:()=>FIND,ensureFonts,setExRun:o=>{EXRUN={...EXRUN,...o}},fmtOf,foldLines,openLibrary,openKeys,addPage,draw,switchProject,cur:()=>curId,doc:()=>doc,coreBox,aabb,tidy,select,add,sceneSVG,symbolSheet,toPDF,toPNG,bundledFont,ORIGINAL_TTF,PDF_FONTS,loadJS,align,group,ungroup,undo,redo,fit,V};
 })();

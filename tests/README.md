@@ -22,6 +22,7 @@ What it covers, among other things:
 - `d88_write_cards.js`: a double click on a card or counter opens its row at the text that was clicked, it is drawn again while it is written, and new, copied and deleted cards change the list and can be undone (runs from any checkout)
 - `d89_paint_map.js`: a brush stroke on a hex map changes only the lines of its text that it has to, draws terrain, rivers, roads and towns where the pointer goes, and is one step to undo (runs from any checkout)
 - `d90_versions.js`: versions show what changed card by card and sheet by sheet, one card or all of it comes back with its pictures and can be undone, and a backup carries them to an empty browser (runs from any checkout)
+- `d91_try_roll.js`: a roll-and-write is played on the table: the pen finds the boxes of every part in several styles, crosses, writes, draws, rubs out and takes back, dice can be kept, and closing the window loses nothing (runs from any checkout)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

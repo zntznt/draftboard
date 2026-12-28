@@ -54,7 +54,7 @@ const { open } = require('./support/browser.js');
     const R = await page.evaluate(() => __forge.doc().data[0].rows.slice(0, 4).map(r => r[1])); ok(R[0] === 'one\ntwo' && R[1] === 'a\r\nb' && R[2] === 'changed' && /\nmore$/.test(R[3]), `lines of a text: ${JSON.stringify(R)}`);
     /* a deleted project takes its copies with it at the next start, and not before */
     await page.evaluate(() => __ed.createProject({ name: 'Other', styleName: 'Clean Euro', sample: false, board: 'A4' })); await wait(500);
-    await page.click('#b-play'); await wait(300); ok(await page.isHidden('#m-play') && /no cards or counters/.test(await page.textContent('#toast')), 'a project without cards does not say so');
+    await page.click('#b-play'); await wait(300); ok(await page.isHidden('#m-play') && /nothing to play with/.test(await page.textContent('#toast')), 'a project without cards does not say so');
     await page.click('#b-proj'); const row = page.locator('.prow', { hasText: 'Try' }).first(); await row.locator('[data-pdel]').click(); await page.locator('.prow', { hasText: 'Try' }).first().locator('[data-pdel]').click(); ok((await versions()).length === 2, 'the copies went before the deletion was final');
     await page.reload(); await page.waitForFunction(() => window.__play); ok((await versions()).length === 0, 'the copies of a deleted project are still there');
     ok(!errors.length, 'page errors: ' + errors.slice(0, 3).join(' | '));

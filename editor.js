@@ -788,7 +788,7 @@ function commands(){const c=[];const S=sel.size;
  if(S)Object.keys(RW.STYLE_PRE).forEach(n=>c.push({l:`Style selection: ${n}`,g:'Style',run:()=>styleSelection(n)}));
  [['Undo',undo,MOD+'Z'],['Redo',redo,'⇧'+MOD+'Z'],['Duplicate',()=>dup(),MOD+'D'],['Delete selection',del,'⌫'],['Group selection',group,MOD+'G'],['Ungroup',ungroup,'⇧'+MOD+'G'],['Select all',()=>select(doc.els.filter(o=>!o.hidden&&!o.locked).map(o=>o.id)),MOD+'A'],
   ['Bring to front',()=>order('front'),'⇧]'],['Send to back',()=>order('back'),'⇧['],['Zoom to fit',()=>fit(),'⇧1'],['Zoom to 100%',()=>zoomAt(3.7795/V.z),'⇧0'],['Zoom to selection',()=>{const u=union(selEls());u&&fit(u)},'⇧2'],
-  ['Toggle snapping',()=>tg('snap'),''],['Toggle grid',()=>tg('grid'),''],['Try it: play with your cards and counters',()=>PLAY.openPlay(),''],['Export…',openExport,MOD+'E'],['Save project file',saveProject,MOD+'S'],['Versions: compare and bring back',()=>VERS.openVersions(),''],['Back up all projects',backupAll,''],['Open project file…',()=>$('#f-open').click(),''],['Keyboard shortcuts',openKeys,'?'],
+  ['Toggle snapping',()=>tg('snap'),''],['Toggle grid',()=>tg('grid'),''],['Try it: play with your cards, counters and sheets',()=>PLAY.openPlay(),''],['Export…',openExport,MOD+'E'],['Save project file',saveProject,MOD+'S'],['Versions: compare and bring back',()=>VERS.openVersions(),''],['Back up all projects',backupAll,''],['Open project file…',()=>$('#f-open').click(),''],['Keyboard shortcuts',openKeys,'?'],
   ['Align left',()=>align('al'),''],['Align centre',()=>align('ac'),''],['Align right',()=>align('ar'),''],['Align top',()=>align('at'),''],['Align middle',()=>align('am'),''],['Align bottom',()=>align('ab'),''],['Distribute horizontally',()=>align('dh'),''],['Distribute vertically',()=>align('dv'),'']].forEach(([l,run,k])=>c.push({l,g:'Action',k,run}));
  return c}
 function openCmd(){closeModals();$('#m-cmd').hidden=false;const i=$('#cmd-in');i.value='';cmdIdx=0;listCmd();i.focus()}
@@ -1085,7 +1085,7 @@ First|Black|crown|1`),q={x:0,y:0,w:420,h:297},S2={id:'s2',name:'Player aid',pres
   d.els=[...top,mk('bank',b1,{x:X,y:r2(y),name:'Rounds'}),mk('bank',b2,{x:r2(X+W-size('bank',b2).w),y:r2(y),name:'Misses'})];y+=bh+g;
   for(const L of rows(k)){const r=row(y,L);d.els.push(...r.els);y+=r.h+g}
   d.els.push(mk('summary',sum,{x:r2(X+(W-size('summary',sum).w)/2),y:r2(y),name:'Score'}));
-  return'Print one sheet for each player and roll 3 dice. Select a part to change it.'},
+  return'Try it puts the sheet on the table with 3 dice. Select a part to change it.'},
  rpg(d){const L=startList('dcards','Cards','name|kind|numbers|text|icon',`Stand guard|Move|Roll Might|Take a hit that was meant for a friend. On 10 or more, nobody is hurt.|shield
 Heavy blow|Move|Roll Might|Hit for 2 more harm. On 7 to 9, you also drop your weapon.|hammer
 Slip past|Move|Roll Grace|Get past someone without being seen.|footprints
@@ -1915,7 +1915,7 @@ const whole=d=>{normSheets(d);d.theme={...RW.STYLE_DEF,...d.theme};d.icons=clean
 const VERS=window.DBVersions({$,esc,toast,PTX,pairRows,colName,before,setTable,draw,closeModals,projectParts,rawOf,asDoc,sound:whole,curId:()=>curId,doc:()=>doc,play:()=>PLAY,
  bringBack:async(d,f)=>{const at=doc;whole(d);await withFiles(d,f);if(doc!==at)throw new Error('another project was opened meanwhile');before();restore(state(d));fixIds();saveNow()},
  asNew:async(d,f,name)=>{whole(d);await withFiles(d,f);d.name=name;const id=newPid();if(!canLeave())return false;if(!persist(d,id)){toast('There is no room in this browser for another project',6000);return false}switchProject(id);return curId===id}});window.__versions=VERS;
-const PLAY=window.DBPlay({keep:VERS.keep,WRITE,hexSpots,spaceSpots,saveSoon:()=>{edited=true;saveSoon()},$,esc,toast,PTX,draw,closeModals,curId:()=>curId,doc:()=>doc});window.__play=PLAY;
+const PLAY=window.DBPlay({RW,keep:VERS.keep,WRITE,hexSpots,spaceSpots,saveSoon:()=>{edited=true;saveSoon()},$,esc,toast,PTX,draw,closeModals,curId:()=>curId,doc:()=>doc});window.__play=PLAY;
 window.__playtest=PTX;
 window.__forge={layout:LAYOUT,TPL:()=>TPL,checkEl,runChecks,runBlur,labelScan,clutterScan,blurFindings:()=>BLUR,built,inkBoxes,bundledFontCSS,blAct,blRef,previewFix,applyFix,cancelFix,preview:()=>PREVIEW,history:()=>H,findings:()=>FIND,ensureFonts,setExRun:o=>{EXRUN={...EXRUN,...o}},fmtOf,foldLines,openLibrary,openKeys,addPage,draw,switchProject,cur:()=>curId,doc:()=>doc,coreBox,aabb,tidy,select,add,sceneSVG,symbolSheet,toPDF,toPNG,bundledFont,ORIGINAL_TTF,PDF_FONTS,loadJS,align,group,ungroup,undo,redo,fit,V};
 })();

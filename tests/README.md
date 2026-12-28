@@ -16,6 +16,7 @@ What it covers, among other things:
 - `d81_backup.js`: a backup of all projects brings everything back into an emptied browser as it was stored, with pictures, fonts, styles and presets; into one with projects of its own it only adds, once, and says what had no room or could not be read (runs from any checkout)
 - `d83_game_starts.js`: the card game, the hex wargame, the board game, the roll-and-write and the roleplaying game a project can start from fit their sheets in every style, and the backs of a deck do not tell what is on the front (runs from any checkout)
 - `d84_font_names.js`: a project from a backup or a project file is drawn with its own font where another font of the same name is in use, and nothing that was there changes; a font file that replaces another leaves one (runs from any checkout)
+- `d85_hex_border.js`: a hex has no border colour until one is chosen, the border keeps inside its hex, and a list can colour each hex by its owner
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

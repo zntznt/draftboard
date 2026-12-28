@@ -1368,10 +1368,11 @@ function hueOf(c){const [L,a,b]=toLab(c);return{h:Math.atan2(b,a),C:Math.hypot(a
 function plate(role){const m=S.mapInks;if(m==='spot'){return role==='water'?S.accent:role==='relief'||role==='veg'?(S.accent2||S.accent):role==='road'?S.accent:S.ink}
  if(m==='palette'&&role!=='culture'){const t=hueOf(PLATE_HUE[role]);if(role==='urban')return mix(S.ink,.55,S.paper);let best=null,bd=1e9;[S.accent,S.accent2,...S.palette].forEach(c=>{if(!/^#[0-9a-f]{6}$/i.test(c))return;const q=hueOf(c);if(q.C<12)return;const dh=Math.abs(Math.atan2(Math.sin(q.h-t.h),Math.cos(q.h-t.h)));if(dh<bd){bd=dh;best=c}});return best&&bd<.9?best:PLATE_HUE[role]}
  return role==='culture'?S.ink:PLATE_HUE[role]}
-/* terrain table: plate, screen (tint strength), pattern, and whether it carries a symbol */
+/* terrain table: plate, screen (tint strength), pattern, and the size of its pattern in low ink, where no fill tells it from the
+   terrain with the same one */
 const TERRAIN={clear:{p:null},forest:{p:'veg',t:.34,pat:'trees'},woods:{p:'veg',t:.34,pat:'trees'},rough:{p:'relief',t:.22,pat:'rough'},hills:{p:'relief',t:.2,pat:'contour'},
- mountain:{p:'relief',t:.4,pat:'hachure'},marsh:{p:'water',t:.2,pat:'tufts'},swamp:{p:'water',t:.2,pat:'tufts'},water:{p:'water',t:.42,pat:'waves'},lake:{p:'water',t:.42,pat:'waves'},sea:{p:'water',t:.5,pat:'waves'},
- desert:{p:'relief',t:.14,pat:'stipple'},sand:{p:'relief',t:.14,pat:'stipple'},urban:{p:'urban',t:.3,pat:'blocks'},city:{p:'urban',t:.3,pat:'blocks'},town:{p:null,pat:null},farm:{p:'veg',t:.12,pat:'rows'},jungle:{p:'veg',t:.48,pat:'trees'},steppe:{p:'relief',t:.08,pat:'stipple'}};
+ mountain:{p:'relief',t:.4,pat:'hachure'},marsh:{p:'water',t:.2,pat:'tufts'},swamp:{p:'water',t:.2,pat:'tufts'},water:{p:'water',t:.42,pat:'waves'},lake:{p:'water',t:.42,pat:'waves'},sea:{p:'water',t:.5,pat:'waves',k:.6},
+ desert:{p:'relief',t:.14,pat:'stipple'},sand:{p:'relief',t:.14,pat:'stipple'},urban:{p:'urban',t:.3,pat:'blocks'},city:{p:'urban',t:.3,pat:'blocks'},town:{p:null,pat:null},farm:{p:'veg',t:.12,pat:'rows'},jungle:{p:'veg',t:.48,pat:'trees',k:.65},steppe:{p:'relief',t:.08,pat:'stipple',k:1.6}};
 const TERRAINS=Object.keys(TERRAIN);
 function terrainPat(kind,col,s){const id='tp'+kind+col.slice(1)+Math.round(s*100);if(DEFS[id])return id;const w=r2(s),sw=r2(Math.max(.1,s*.045));let g='';
  if(kind==='trees')g=`<path d="M${r2(s*.25)} ${r2(s*.36)}a${r2(s*.13)} ${r2(s*.13)} 0 1 1 .01 0M${r2(s*.75)} ${r2(s*.86)}a${r2(s*.13)} ${r2(s*.13)} 0 1 1 .01 0" fill="none" stroke="${col}" stroke-width="${sw}"/>`;
@@ -1385,7 +1386,7 @@ function terrainPat(kind,col,s){const id='tp'+kind+col.slice(1)+Math.round(s*100
  else if(kind==='rows')g=`<path d="M0 ${r2(s*.25)}H${w}M0 ${r2(s*.75)}H${w}" stroke="${col}" stroke-width="${sw}" stroke-dasharray="${r2(s*.2)} ${r2(s*.1)}"/>`;
  DEFS[id]=`<pattern id="${id}" patternUnits="userSpaceOnUse" width="${w}" height="${w}">${g}</pattern>`;return id}
 /* paint one terrain into a closed path (a hex, a swatch); s = pattern cell size */
-function terrainFill(L,kind,d,s,lk){const T_=TERRAIN[kind];const LF=L[lk?.fill||'terrain'],LP=L[lk?.pat||'tpattern'];if(!T_||!T_.p)return;const col=plate(T_.p),m=S.terrainMark,spot=S.mapInks==='spot';
+function terrainFill(L,kind,d,s,lk){const T_=TERRAIN[kind];const LF=L[lk?.fill||'terrain'],LP=L[lk?.pat||'tpattern'];if(!T_||!T_.p)return;const col=plate(T_.p),m=S.terrainMark,spot=S.mapInks==='spot';if(S.lowInk&&T_.k)s*=T_.k;
  const fc=mix(col,spot?T_.t*.9:T_.t,S.paper),hasPat=m!=='fill'&&!!T_.pat;if(m!=='pattern')LF.push(`<path d="${d}" fill="${fc}"/>`);
  /* what tells this terrain apart, for the colour-as-only-cue check: its fill, and its pattern when one is drawn */
  if(REP)REP.terrain[kind]={fill:m==='pattern'?null:fc,pat:hasPat?T_.pat:null};

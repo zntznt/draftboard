@@ -282,9 +282,9 @@ function ptFeedback(paper,letters,o){const pw=paper.w,ph=paper.h,x=PT_M+6,w=pw-2
  y+=10;T('4. Anything else?',3.2,700,8);line();line();line();
  return{pw,ph,body:s,feedback:true}}
 
-/* low ink: the same style on white paper, without textures, with light fills (the engine still picks text colours for each ground). A dark-paper style prints in its paper colour */
+/* low ink: the same style on white paper, without textures, with light fills, and with terrain as its pattern alone (the engine still picks text colours for each ground). A dark-paper style prints in its paper colour */
 const ptLum=c=>parseInt(c.slice(1,3),16)*.3+parseInt(c.slice(3,5),16)*.59+parseInt(c.slice(5,7),16)*.11;
-const PT_LOW=st=>({...st,lowInk:true,...(ptLum(st.ink)>ptLum(st.paper)?{ink:st.paper}:{}),paper:'#ffffff',page:'plain',texture:'none',wash:'none',crackle:'none',relief:'none',brush:'none',shadow:'none',tint:Math.min(+st.tint||14,10),container:st.container==='band'?'frame':st.container,badgeFill:['accent','ink'].includes(st.badgeFill)?'outline':st.badgeFill});
+const PT_LOW=st=>({...st,lowInk:true,...(ptLum(st.ink)>ptLum(st.paper)?{ink:st.paper}:{}),paper:'#ffffff',page:'plain',texture:'none',wash:'none',crackle:'none',relief:'none',brush:'none',shadow:'none',terrainMark:'pattern',tint:Math.min(+st.tint||14,10),container:st.container==='band'?'frame':st.container,badgeFill:['accent','ink'].includes(st.badgeFill)?'outline':st.badgeFill});
 /* run fn on a copy of the project's elements in another theme, laid out again for it as the editor does, then put the project
    back. Fonts come first, and what is put back is read after them: the project may change while they load, and nothing may
    wait while the copy is in place. */

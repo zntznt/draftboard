@@ -20,6 +20,7 @@ What it covers, among other things:
 - `d86_try_it.js`: *Try it* draws hands from the whole deck and loses no card, a card changed there changes in the hand and in the list, the other sheets lie beside it, notes are stored with the project, each try-out keeps a copy of a project that changed, and the table editor keeps the lines of a text (runs from any checkout)
 - `d87_try_board.js`: in *Try it* counters start on their set-up hex, land in the middle of a hex, turn over and can be taken back, a change to one shows at once and moves nothing, and a board is as large as its measures (runs from any checkout)
 - `d88_write_cards.js`: a double click on a card or counter opens its row at the text that was clicked, it is drawn again while it is written, and new, copied and deleted cards change the list and can be undone (runs from any checkout)
+- `d89_paint_map.js`: a brush stroke on a hex map changes only the lines of its text that it has to, draws terrain, rivers, roads and towns where the pointer goes, and is one step to undo (runs from any checkout)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

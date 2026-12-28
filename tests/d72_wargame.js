@@ -41,9 +41,9 @@ const { open } = require('./support/browser.js');
       await add('counter sheet'); m = await see(); ok(m.from === 'Units' && m.faces.length === 2, `counters come from ${m.from}`);
     }
     /* whose hex it is: a column of owners colours the borders, a hex without an owner has none, and a map without such a column stays as it was */
-    const borders = () => page.evaluate(() => { const e = __forge.doc().els.at(-1); return { by: e.p.bind.tone || '', at: [...__forge.built(e).b.body.matchAll(/Z" fill="none" stroke="([^"]+)" stroke-width="[\d.]+" stroke-linejoin="miter"/g)].map(x => x[1]) }; });
+    const borders = () => page.evaluate(() => { const e = __forge.doc().els.at(-1); return { by: e.p.bind.tone || '', at: [...((__forge.built(e).b.body.match(/<g id="[^"]*hexsides">(.*?)<\/g>/) || [])[1] || '').matchAll(/Z" fill="([^"]+)"/g)].map(x => x[1]) }; });
     await start([['Map', 'hex,terrain,Controlled by\n0101,forest,Red\n0102,hills,Blue\n0201,clear,\n0202,clear,red']]); await add('hex map from rows'); let w = await borders();
-    ok(w.by === 'Controlled by' && w.at.length === 3 && new Set(w.at).size === 2 && /Border colour to “Controlled by”/.test(await toast()), `owners: ${JSON.stringify(w)}, says "${await toast()}"`);
+    ok(w.by === 'Controlled by' && w.at.length === 2 && w.at[0] !== w.at[1] && /Border colour to “Controlled by”/.test(await toast()), `owners: ${JSON.stringify(w)}, says "${await toast()}"`);
     await start([['Map', HEX]]); await add('hex map from rows'); w = await borders(); ok(!w.by && !w.at.length, `no owners: ${JSON.stringify(w)}`);
     await start([['Map', 'hex,terrain\n0101,forrest\n0102,forest\nx,hills\n0102,clear']]); await add('hex map from rows'); let m = await see();
     ok(m.lost && /forrest/.test(m.warn.join()) && /1 of 4 rows/.test(m.warn.join()) && /0102 is in more than one row/.test(m.warn.join()), `a map with mistakes: ${m.warn}`);

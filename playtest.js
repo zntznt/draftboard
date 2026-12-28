@@ -373,12 +373,13 @@ const onPiece=(p,x,y)=>`<rect x="${r2(x)}" y="${r2(y)}" width="${r2(p.w)}" heigh
 const onSvg=(w,h,body)=>({W:w,H:h,svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${w}mm" height="${h}mm" viewBox="0 0 ${w} ${h}">${body}</svg>`});
 /* a file name in any alphabet, that Windows takes too */
 const onName=(s,or='piece')=>{const n=String(s).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu,'-').replace(/^-|-$/g,'').slice(0,60).replace(/-$/,'')||or;return/^(con|prn|aux|nul|com\d|lpt\d)$/.test(n)?n+'-':n};
+/* a sheet of the game as a picture of its own */
+const onPage=({q,on})=>{const s=sceneSVG(on,q.id||q.main?{sheet:q,guides:false,art:true,paper:true}:{margin:0,guides:false,art:true,paper:true}),bl=(s.W-q.w)/2;return onSvg(q.w,q.h,ptPlace(s,0,0,bl,bl,q.w,q.h))};
 /* the files: [{file, svg, make: () => a PNG}], and the text that says where each one goes */
 function onFiles(){const P=onParts(),files=[],say=[],taken=new Set(),mm=(w,h)=>`${r2(w)} × ${r2(h)} mm`,free=n=>{let k=n,i=2;while(taken.has(k))k=`${n}-${i++}`;taken.add(k);return k};
  /* returns the name the file got */
  const png=(name,p,s)=>{const f=free(name);files.push({file:f+'.png',svg:p.svg,make:()=>toPNG(p,s*25.4)});return f+'.png'};
- P.pages.forEach(({name,q,on})=>{const s=sceneSVG(on,q.id||q.main?{sheet:q,guides:false,art:true,paper:true}:{margin:0,guides:false,art:true,paper:true}),bl=(s.W-q.w)/2;
-  const f=png(onName(name,'sheet'),onSvg(q.w,q.h,ptPlace(s,0,0,bl,bl,q.w,q.h)),Math.min(ON_MAX/Math.max(q.w,q.h),300/25.4));say.push(`${f}\n  ${name}, ${mm(q.w,q.h)}. Tabletop Simulator: Custom > Board, or Tile for a small one. Screentop: 1 row, 1 column.`)});
+ P.pages.forEach(({name,q,on})=>{const f=png(onName(name,'sheet'),onPage({q,on}),Math.min(ON_MAX/Math.max(q.w,q.h),300/25.4));say.push(`${f}\n  ${name}, ${mm(q.w,q.h)}. Tabletop Simulator: Custom > Board, or Tile for a small one. Screentop: 1 row, 1 column.`)});
  P.decks.forEach(d=>onSets(d).forEach(({W,H,pieces,backs})=>{const n=pieces.length,parts=Math.ceil(n/ON_CARDS),per=Math.ceil(n/parts),plain={svg:`<svg><rect width="${W}" height="${H}" fill="${D().theme.accent}"/></svg>`,x:0,y:0,w:W,h:H,paper:D().theme.accent},base=onName(d.name,d.type+'s'),many=`${n} ${d.type}${n>1?'s':''}`,back=backs.length===1?png(base+'-back',onSvg(W,H,onPiece(backs[0],0,0)),onGrid(1,W,H).s):'';
   for(let k=0;k<parts;k++){const L=pieces.slice(k*per,(k+1)*per),B=backs.length>1?backs.slice(k*per,(k+1)*per):[],G=onGrid(L.length,W,H),end=parts>1?'-'+(k+1):'';
    const sheet=list=>{const at=(p,i)=>onPiece(p,(i%G.c)*W,Math.floor(i/G.c)*H);return onSvg(r2(G.c*W),r2(G.r*H),list.map(at).join('')+at(backs[0]||plain,G.c*G.r-1))},f=png(base+end,sheet(L),G.s),fb=B.length?png(base+end+'-backs',sheet(B),G.s):'';
@@ -397,6 +398,6 @@ async function exportOnline(){const at=D(),v=onVersion(),{files,say,left}=onFile
  for(const f of files){z.file(f.file,await f.make());/* a picture is made with the fonts of the open project */if(D()!==at)throw new Error('another project was opened meanwhile. Open the first one and export again')}const data=await z.generateAsync({type:'blob'});at.online={v};saveSoon();
  return{file:name+'.zip',data,note:`${files.length} picture${files.length>1?'s':''}, and READ ME.txt says where each one goes.${left.length?` Left out: ${left.slice(0,3).join(', ')}${left.length>3?` and ${left.length-3} more`:''}.`:''}`}}
 
-return{onParts,onSets,onPiece,onSvg,onFiles,onGrid,onlineOptions,exportOnline,withTheme:ptWithTheme,playtestOptions,playtestChange,exportPlaytest,buildPlaytest,ptStyleTest,ptLayout,PT_PAPER,PT_LOW,settings:()=>PT,set:o=>{Object.assign(PT,o)},ptCoverage,ptPage}
+return{onParts,onPage,onSets,onPiece,onSvg,onFiles,onGrid,onlineOptions,exportOnline,withTheme:ptWithTheme,playtestOptions,playtestChange,exportPlaytest,buildPlaytest,ptStyleTest,ptLayout,PT_PAPER,PT_LOW,settings:()=>PT,set:o=>{Object.assign(PT,o)},ptCoverage,ptPage}
 
 };

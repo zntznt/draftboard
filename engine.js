@@ -776,7 +776,7 @@ B.track=p=>{const L=lay(),n=Math.max(1,Math.min(200,p.count|0)),bw=+p.boxW,bh=+p
   if(p.startCap==='icon'&&!rev)icon(L,p.capIcon,capW/2,y+bh/2,bh*.8,{color:S.accent,layer:'caps'});
   if(p.startCap==='arrow'){const a=capW;L.caps.push(geo('custom',0,y+bh*.15,a,bh*.7,{pts:rev?[[a,0],[0,bh*.35],[a,bh*.7]]:[[0,0],[a,bh*.35],[0,bh*.7]]},`fill="${S.accent}"`));bb(0,y,a,bh)}}
  const BS=parseMap(p.boxShapes),ks0=i=>BS[i]&&SHAPES.includes(BS[i])?BS[i]:p.shape;
- for(let i=0;i<n;i++){const P=pos(i),ks=ks0(i);shp(L,ks,P.x,P.y,bw,bh);const cy=P.y+bh/2;
+ for(let i=0;i<n;i++){const P=pos(i),ks=ks0(i);SPACES.push([P.x,P.y,bw,bh,'']);shp(L,ks,P.x,P.y,bw,bh);const cy=P.y+bh/2;
   {/* a number of two figures or more moves away from a bonus in the corner */const q=p.bonusPos==='corner'&&i in MK&&String(V[i]||'').length>1?ms*.16:0;cell(L,V[i],P.x-q,P.y+q,bw,bh,TS,{style:p.valueStyle,shape:ks})}
   if(AV[i]){/* a word above a box (a month, a phase) keeps its descenders clear of the box */const dsc=/[gjpqy,]/.test(AV[i])?acap*.3:0;txt(L,AV[i],P.x+bw/2,P.y-(p.bonusPos==='above'?bsp:0)-1-dsc-acap/2,acap,{weight:700,maxW:bw+g*.8})}
   if(i in MK){const tok=MK[i];let mx=P.x+bw/2,my=p.bonusPos==='above'?P.y-.9-ms/2:P.y+bh+.9+ms/2,d=ms;if(p.bonusPos==='corner'){d=ms*.64;const e=d*.58+S.sw+.35+Math.max(skinInset(Math.min(bw,bh))*.5,RECTS.includes(ks0(i))?cornerCut(rrOf(ks0(i),bw,bh))*.35:0);mx=P.x+bw-e;my=P.y+e}
@@ -886,7 +886,7 @@ B.grid=p=>{const L=lay(),s=+p.cell,cap=Math.max(1.6,s*.3),M=parseCells(p.marked)
  const EX=String(p.exits||'').toUpperCase().split(/[,;]+/).map(t=>t.trim()).filter(Boolean).map(t=>{const m=t.match(/^([TBLR])(\d+)(?::(.+))?$/);return m?{side:m[1],i:+m[2]-1,t:(m[3]||p.exitStyle).toLowerCase()}:null}).filter(Boolean);
  const exD=EX.length?s*.6:0,dm=p.kind==='square'&&!String(p.mask||'').trim()?decoMargin(+p.cols*s,+p.rows*s)+(FRAME_DECOR.includes(minorSkin())?.8:0):0,off=(p.coords?cap*1.5+1.2:0)+exD+dm;
  const cellTok=(c,r)=>(V[r]||[])[c];
- if(p.kind==='square'){const W=C*s,H=R*s,X=c=>off+c*s,Y=r=>off+r*s;
+ if(p.kind==='square'){const W=C*s,H=R*s,X=c=>off+c*s,Y=r=>off+r*s;for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(here(c,r))SPACES.push([X(c),Y(r),s,s,'']);
   if(!useMask)decoFrame(L,off,off,W,H);paneDo(()=>{const fz=faint();
   if(!useMask){shp(L,'square',off,off,W,H,{sw:+p.outer||S.outer,single:true,surface:true,noShadow:FRAME_DECOR.includes(minorSkin())});
    for(let c=1;c<C;c++)ln(L,X(c),off,X(c),off+H,{sw:p.region>0&&c%p.region===0?1.4:.55,cap:'butt'});
@@ -1097,7 +1097,7 @@ B.perimeter=p=>{const L=lay(),c=Math.max(3,Math.min(40,p.cols|0)),r=Math.max(3,M
  const pos=[];for(let i=0;i<c;i++)pos.push([i,0]);for(let j=1;j<r;j++)pos.push([c-1,j]);for(let i=c-2;i>=0;i--)pos.push([i,r-1]);for(let j=r-2;j>=1;j--)pos.push([0,j]);
  const bonus={};String(p.bonus||'').split(/[,;]+/).forEach(t=>{const i=t.indexOf(':');if(i>0){const v=t.slice(i+1).trim();const k=t.slice(0,i).trim();(/^-?\d+$/.test(k)?[+k]:posList(k)).forEach(n=>{bonus[String(n)]=v})}});
  if(p.inner){const q=d+g+1.2;L.guides.push(`<rect x="${r2(q)}" y="${r2(q)}" width="${r2(W-2*q)}" height="${r2(H-2*q)}" fill="none" stroke="${S.ink}" stroke-opacity=".25" stroke-width=".15" stroke-dasharray="1 1"/>`)}
- const TS=+p.textSize>0?+p.textSize:0;pos.forEach(([i,j],ix)=>{const x=i*(d+g),y=j*(d+g),val=st+ix*sp,mile=M&&ix>0&&val%M===0,v=V.length?(V[ix]??''):String(val);
+ const TS=+p.textSize>0?+p.textSize:0;pos.forEach(([i,j],ix)=>{const x=i*(d+g),y=j*(d+g),val=st+ix*sp,mile=M&&ix>0&&val%M===0,v=V.length?(V[ix]??''):String(val);SPACES.push([x,y,d,d,'']);
   shp(L,k,x,y,d,d,{fill:mile?mix(S.accent,.28,paneOf()||S.paper):undefined,sw:mile?1.25:1});const bn=bonus[String(val)];
   if(bn){cell(L,v,x,y,d,d,TS||d*.3,{shape:k,style:p.valueStyle});const t=asTok(bn),bx=d*.32/.6;/^[ia]:/.test(t)?cell(L,'a:'+t.slice(2),x+d*.78-bx/2,y+d*.22-bx/2,bx,bx,d*.25):txt(L,t,x+d*.78,y+d*.22,d*.2,{color:S.accent,weight:800})}else if(v!=='')cell(L,v,x,y,d,d,TS?TS*(mile?1.15:1):(mile?.4:.34)*d,{shape:k,style:p.valueStyle})});
  if(p.arrow){const a=d*.22;L.marks.push(`<path d="M${r2(d*.15)} ${r2(-a*1.2)}H${r2(d*1.1)}m${r2(-a)} ${r2(-a*.6)}l${r2(a)} ${r2(a*.6)}l${r2(-a)} ${r2(a*.6)}" fill="none" stroke="${S.accent}" stroke-width="${r2(S.sw*1.1)}" stroke-linecap="round" stroke-linejoin="round"/>`);bb(0,-a*2,d*1.2,a*2)}
@@ -1106,7 +1106,7 @@ B.perimeter=p=>{const L=lay(),c=Math.max(3,Math.min(40,p.cols|0)),r=Math.max(3,M
 /* where a card, a die or a token goes on a board or mat: outline, faint label or icon, optional cost and tag */
 B.slot=p=>{const L=lay(),n=Math.max(1,Math.min(12,p.count|0)),[w,h]=sizeOf(p.kind,p.w,p.h),gp=+p.gap,round=p.kind==='token',rr=round?0:Math.min(w,h)*(p.kind==='die'?.14:.05);
  const labs=list(p.labels).filter(v=>v!==''),costs=list(p.costs).filter(v=>v!==''),tags=list(p.tags).filter(v=>v!==''),dash=p.line==='dashed'?` stroke-dasharray="${r2(Math.max(1.2,S.sw*4))} ${r2(Math.max(.9,S.sw*3))}"`:'',fill=p.line==='tint'?mix(S.accent,.14):S.paper;
- for(let i=0;i<n;i++){const x=i*(w+gp),cx=x+w/2,cy=h/2,lab=labs.length?labs[i%labs.length]:'',cost=costs[i]??'',tag=tags[i]??'';
+ for(let i=0;i<n;i++){const x=i*(w+gp),cx=x+w/2,cy=h/2,lab=labs.length?labs[i%labs.length]:'',cost=costs[i]??'',tag=tags[i]??'';SPACES.push([x,0,w,h,lab]);
   L.cells.push(round?`<circle cx="${r2(cx)}" cy="${r2(cy)}" r="${r2(w/2)}" fill="${fill}" stroke="${S.ink}" stroke-width="${r2(S.sw)}"${dash}/>`:`<rect x="${r2(x)}" y="0" width="${r2(w)}" height="${r2(h)}" rx="${r2(rr)}" fill="${fill}" stroke="${S.ink}" stroke-width="${r2(S.sw)}"${dash}/>`);
   const m=Math.min(w,h),tk=/^(~?[ia]:|d:)/.test(lab),ic=tk?'':p.icon&&p.icon!=='none'?p.icon:'',tl=tk?'':lab;if(tk){const bx=m*.36/.6;cell(L,lab.replace(/^i:/,'~i:'),cx-bx/2,cy-bx/2,bx,bx,m*.3)}
   if(ic)icon(L,ic,cx,cy-(tl?m*.08:0),m*(tl?.28:.36),{color:mix(S.ink,.28,S.paper)});
@@ -2252,7 +2252,7 @@ T.merge.internal=['tp','bind','tone'];
 const LINE_MIN=.25*25.4/72;
 const printableLines=b=>b.replace(/(<g data-fin="1"[\s\S]*?<\/g>)|(<g transform="[^"]*scale\([\s\S]*?<\/g>)|stroke-width="(\d*\.?\d+)"/g,(m,fin,sc,w)=>fin||sc?m:+w>0&&+w<LINE_MIN?`stroke-width="${Math.ceil(LINE_MIN*1000)/1000}"`:m);
 /* cut pieces placed by a merged sheet, in sheet coordinates: {type,x,y,w,h,bleed}, for the print checks */
-let PIECES=[],HEXES=null;/* where a map's hexes lie: {H, at: [[x, y, column, row], …]}, so a counter can be put in the middle of one */
+let PIECES=[],SPACES=[],HEXES=null;/* SPACES: the boxes of a slot, a track, a score track or a square grid, where a piece can lie: [x, y, w, h, label] *//* where a map's hexes lie: {H, at: [[x, y, column, row], …]}, so a counter can be put in the middle of one */
 /* where a counter starts and when it comes: its set-up hex as [column, row], and its turn */
 const startsAt=u=>({hex:hexId(u.hex??''),turn:parseInt(u.turn)||0});
 /* Write space and text size: a style scales what players write in, and the words, on every piece alike, so a sheet stays consistent.
@@ -2271,7 +2271,7 @@ function scaleSizes(type,P){const {write,words}=scalesOf(type,P,S),by=(keys,k,fl
 const ROOM_GIVES=.07,ROOM_MIN=4,ROOMY={track:[['boxW','gap'],['boxH','rowGap']],pyramid:[['boxW','gap'],['boxH','rowGap']],equation:[['slotW','gap'],['slotH','rowGap']],column:[['boxH','gap']],bank:[['size','gap','rowGap']],unlock:[['boxSize','gap','rowGap']],fork:[['boxSize','gap','laneGap']],letters:[['cell','gap']]};
 function giveRoom(type,P){const room=Math.max(0,Math.min(1,S.room||0));if(!room||!ROOMY[type]||(type==='letters'&&P.mode==='tiles')||!(P.gap>0))return;
  ROOMY[type].forEach(([box,...gaps])=>{const give=Math.max(0,Math.min(P[box]*ROOM_GIVES*room,P[box]-ROOM_MIN));P[box]-=give;gaps.forEach(g=>P[g]+=give)})}
-function build(type,p,style,opt={}){PIECES=[];HEXES=null;S=resolve(style);REP=repNew();BB={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};CB={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};const P={...T[type].def,...p};
+function build(type,p,style,opt={}){PIECES=[];SPACES=[];HEXES=null;S=resolve(style);REP=repNew();BB={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};CB={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};const P={...T[type].def,...p};
  /* every field binds to data, and a data merge hands values over as text: numbers and checkboxes are read back here, once, so no builder sees "8" for 8 */
  for(const f of T[type].f){const k=f[0],v=P[k];if(typeof v!=='string')continue;if(f[2]==='n'&&v.trim()!==''&&isFinite(+v))P[k]=+v;else if(f[2]==='c')P[k]=!['','0','false','no','off'].includes(v.trim().toLowerCase())}
  scaleSizes(type,P);giveRoom(type,P);
@@ -2282,7 +2282,7 @@ function build(type,p,style,opt={}){PIECES=[];HEXES=null;S=resolve(style);REP=re
  const DK=['die','crease','perf','kiss'],keys=Object.keys(L).filter(k=>L[k].length&&!(opt.noGuides&&k==='guides')&&!(opt.die==='none'&&DK.includes(k))&&!(opt.die==='only'&&!DK.includes(k)));
  const body=printableLines(keys.map(k=>`<g id="${opt.prefix||type}-${LN[k]}">${L[k].join('')}</g>`).join(''));
  const core=CB.x0<CB.x1?{x:CB.x0,y:CB.y0,w:CB.x1-CB.x0,h:CB.y1-CB.y0}:null;
- const report=REP;REP=null;return{x:BB.x0,y:BB.y0,w:BB.x1-BB.x0,h:BB.y1-BB.y0,body,core,report,hexes:HEXES,/* cuts: pieces a print may lift out; pieces: those the print checks look at one by one too */cuts:PIECES.length?PIECES:null,pieces:PIECES.length&&type!=='counters'?PIECES:null}}
+ const report=REP;REP=null;return{x:BB.x0,y:BB.y0,w:BB.x1-BB.x0,h:BB.y1-BB.y0,body,core,report,hexes:HEXES,spaces:SPACES.length&&['slot','track','perimeter','grid'].includes(type)?SPACES:null,/* cuts: pieces a print may lift out; pieces: those the print checks look at one by one too */cuts:PIECES.length?PIECES:null,pieces:PIECES.length&&type!=='counters'?PIECES:null}}
 
 /* Style specimen: a fixed composition that shows a game style at a glance. */
 function compose(items,style){const parts=[];let defs='';items.forEach(it=>{const b=build(it.type,it.p,style);defs+=takeDefs();parts.push({...it,b})});

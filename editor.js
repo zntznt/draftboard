@@ -548,8 +548,12 @@ function align(m){const S=selEls().filter(e=>!e.locked);if(!S.length)return;befo
 
 /* ---------------- pointer interaction ---------------- */
 /* the middles of all hexes on the page, also of a map that is turned or in a group; the topmost map comes last */
+/* points of an element where it lies on the page, also when it is turned */
+const onPage=(o,b,at)=>{const a=(o.rot||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),mx=o.x+b.w/2,my=o.y+b.h/2;return at.map(q=>{const dx=q.x-b.x-b.w/2,dy=q.y-b.y-b.h/2;return{...q,x:mx+dx*c-dy*s,y:my+dx*s+dy*c}})};
+/* the middles of the spaces of a board: slots, the boxes of a track, the squares of a grid */
+const spaceSpots=L=>L.filter(o=>!o.hidden).flatMap(o=>{if(o.type==='group')return spaceSpots(loosen(o));const b=built(o).b;return b.spaces?onPage(o,b,b.spaces.map(([x,y,w,h,label])=>({x:x+w/2,y:y+h/2,w,h,label}))):[]});
 const hexSpots=L=>L.filter(o=>!o.hidden).flatMap(o=>{if(o.type==='group')return hexSpots(loosen(o));if(!['hexmap','merge'].includes(o.type))return[];const b=built(o).b;if(!b.hexes)return[];
- const a=(o.rot||0)*Math.PI/180,c=Math.cos(a),s=Math.sin(a),mx=o.x+b.w/2,my=o.y+b.h/2;return b.hexes.at.map(([x,y,col,row])=>{const dx=x-b.x-b.w/2,dy=y-b.y-b.h/2;return{H:b.hexes.H,col,row,x:mx+dx*c-dy*s,y:my+dx*s+dy*c}})});
+ return onPage(o,b,b.hexes.at.map(([x,y,col,row])=>({H:b.hexes.H,col,row,x,y})))});
 /* how far a piece has to move to lie in the middle of the hex it is nearly in the middle of. Farther out it goes where it is put, as in a stack */
 function toHex(el,spots){if(!['counter','icon','image','group'].includes(el.type))return null;const k=coreBox(el),x=k.x+k.w/2,y=k.y+k.h/2;let best=null;
  for(const q of spots){if(Math.max(k.w,k.h)>q.H*1.5)continue;const d=Math.hypot(q.x-x,q.y-y);if(d<=Math.max(q.H*.2,6/V.z)&&(!best||d<=best.d))best={d,dx:q.x-x,dy:q.y-y,x:q.x,y:q.y}}return best}
@@ -1894,7 +1898,7 @@ try{refreshAll()}catch(e){const bad=doc.name;let up=false;for(const x of [...ind
 requestAnimationFrame(()=>fit());
 const PTX=window.DBPlaytest?window.DBPlaytest({sceneSVG,allSheets,toPDF,visRaster,saveSoon:()=>{edited=true;saveSoon()},slug,r2,RW,KEY,loadJS,EX,aabb,built,loosen,toPNG,fmtOf,panelsOf,doc:()=>doc,layout:LAYOUT,fontsIn}):null;
 const playtestOptions=()=>PTX.playtestOptions(),playtestChange=t=>PTX?PTX.playtestChange(t):false,exportPlaytest=()=>PTX.exportPlaytest();
-const PLAY=window.DBPlay({hexSpots,saveSoon:()=>{edited=true;saveSoon()},$,esc,toast,PTX,before,setTable,draw,closeModals,projectParts,rawOf,curId:()=>curId,doc:()=>doc});window.__play=PLAY;
+const PLAY=window.DBPlay({hexSpots,spaceSpots,saveSoon:()=>{edited=true;saveSoon()},$,esc,toast,PTX,before,setTable,draw,closeModals,projectParts,rawOf,curId:()=>curId,doc:()=>doc});window.__play=PLAY;
 window.__playtest=PTX;
 window.__forge={layout:LAYOUT,TPL:()=>TPL,checkEl,runChecks,runBlur,labelScan,clutterScan,blurFindings:()=>BLUR,built,inkBoxes,bundledFontCSS,blAct,blRef,previewFix,applyFix,cancelFix,preview:()=>PREVIEW,history:()=>H,findings:()=>FIND,ensureFonts,setExRun:o=>{EXRUN={...EXRUN,...o}},fmtOf,foldLines,openLibrary,openKeys,addPage,draw,switchProject,cur:()=>curId,doc:()=>doc,coreBox,aabb,tidy,select,add,sceneSVG,symbolSheet,toPDF,toPNG,bundledFont,ORIGINAL_TTF,PDF_FONTS,loadJS,align,group,ungroup,undo,redo,fit,V};
 })();

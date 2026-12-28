@@ -9,11 +9,11 @@
    - A try-out keeps a full copy of the project first, when it differs from the last copy (Versions, at the end of this file).
    The editor hands in what this needs (window.DBPlay(api)). */
 window.DBPlay=function(api){
-const {$,esc,toast,PTX,before,setTable,draw,closeModals,curId,projectParts,rawOf,saveSoon,hexSpots}=api,D=api.doc,r2=n=>Math.round(n*100)/100;
+const {$,esc,toast,PTX,before,setTable,draw,closeModals,curId,projectParts,rawOf,saveSoon,hexSpots,spaceSpots}=api,D=api.doc,r2=n=>Math.round(n*100)/100;
 /* G, the table: {pid, view: 'cards' or 'board', on: the piece looked at, pasts: what each view was before each move, sheets: [{name, svg}], v: the
    number of this try-out,
    cards: list: names of the decks, deck: which one, all: key to card, pile, hand, down (played, in front of you), out: keys, n: cards in a new hand,
-   board: {name, w, h, svg, spots: its hexes}, bits: key to counter or card, at: key to {x, y, b: turned over}, the last on top, z: zoom, die, roll} */
+   board: {name, w, h, svg, spots: its hexes, spaces: its slots and boxes}, bits: key to counter or card, at: key to {x, y, b: turned over}, the last on top, z: zoom, die, roll} */
 let G=null;
 const shown=()=>!$('#m-play').hidden,cards=()=>G.view==='cards',past=()=>G.pasts[G.view],pieceAt=k=>(cards()?G.all:G.bits).get(k),mixed=L=>{const a=[...L];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 /* the pieces of a type, each deck and each size by itself */
@@ -40,10 +40,12 @@ function cardTable(){const top=G.pile.at(-1),last=G.out.at(-1),pile=(a,label,n,f
 
 /* ---- counters on a map or board, in millimetres from its corner ----
    The sheet with hexes is the board, or else the largest one. Beside it the counters lie in piles of the same kind */
-function findBoard(P){const L=P.pages.map((p,i)=>({i,name:p.name,w:p.q.w,h:p.q.h,/* one unit of the table is 1 mm */svg:G.sheets[i].svg.replace(/(<svg[^>]* width="[\d.]+)mm(" height="[\d.]+)mm/,'$1$2'),spots:hexSpots(p.on).map(s=>({...s,x:s.x-p.q.x,y:s.y-p.q.y}))}));return L.find(b=>b.spots.length)||L.sort((a,b)=>b.w*b.h-a.w*a.h)[0]||{i:-1,name:'Table',w:210,h:148,svg:'',spots:[]}}
+function findBoard(P){const L=P.pages.map((p,i)=>({i,name:p.name,w:p.q.w,h:p.q.h,/* one unit of the table is 1 mm */svg:G.sheets[i].svg.replace(/(<svg[^>]* width="[\d.]+)mm(" height="[\d.]+)mm/,'$1$2'),spots:hexSpots(p.on).map(s=>({...s,x:s.x-p.q.x,y:s.y-p.q.y})),spaces:spaceSpots(p.on).map(s=>({...s,x:s.x-p.q.x,y:s.y-p.q.y}))}));return L.find(b=>b.spots.length)||L.sort((a,b)=>b.w*b.h-a.w*a.h)[0]||{i:-1,name:'Table',w:210,h:148,svg:'',spots:[],spaces:[]}}
 const lookOf=p=>p.home?'deck '+p.home:p.key+'|'+(p.back?p.back.key:''),GAP=5;
+/* a deck goes on the space for it: one with its name, or simply Deck or Draw pile when there is one deck */
+const fits=(p,s)=>p.w<=s.w*1.1&&p.h<=s.h*1.1,deckSpace=p=>p.home&&G.board.spaces.find(s=>s.label&&fits(p,s)&&(s.label.trim().toLowerCase()===p.home.toLowerCase()||G.list.length===1&&/^(deck|draw|(draw )?(pile|deck))$/i.test(s.label.trim())));
 /* the piles beside the board, from the top down, then the next column */
-function piles(){const at=new Map();let x=G.board.w+12,y=0,wide=0;for(const p of G.bits.values()){const k=lookOf(p);if(at.has(k))continue;if(y&&y+p.h>G.board.h){x+=wide+GAP+6;y=0;wide=0}at.set(k,{x,y});y+=p.h+GAP;wide=Math.max(wide,p.w)}return{at,w:x+wide}}
+function piles(){const at=new Map();let x=G.board.w+12,y=0,wide=0;for(const p of G.bits.values()){const k=lookOf(p);if(at.has(k))continue;const s=deckSpace(p);if(s){at.set(k,{x:r2(s.x-p.w/2),y:r2(s.y-p.h/2)});continue}if(y&&y+p.h>G.board.h){x+=wide+GAP+6;y=0;wide=0}at.set(k,{x,y});y+=p.h+GAP;wide=Math.max(wide,p.w)}return{at,w:x+wide}}
 function aside(k,p){G.at.delete(k);G.at.set(k,{...(G.spare||(G.spare=piles())).at.get(lookOf(p))||{x:G.board.w+12,y:0},b:!!p.home})}
 /* what lies in the same place as k, from the bottom up */
 const pile=k=>{const a=G.at.get(k);return[...G.at.keys()].filter(j=>{const q=G.at.get(j);return q.x===a.x&&q.y===a.y})};
@@ -57,9 +59,12 @@ function bitsNow(){G.spare=piles();const n=new Map();for(const a of G.at.values(
  const low=new Map();return[...G.at].map(([k,a])=>{const xy=a.x+' '+a.y,at=low.get(xy)||0,first=!at,seen=at>=n.get(xy).c-2;low.set(xy,at+1);const p=G.bits.get(k),q=a.b&&p.back||p;return`<g data-bit="${esc(k)}" transform="translate(${a.x} ${a.y})" tabindex="0" role="button" aria-pressed="${k===G.on}" aria-label="${p.home&&a.b?esc(p.home)+', a card face down':esc(p.name||'Counter')+(a.b?', turned over':'')}">${first?`<rect x=".5" y=".7" width="${p.w}" height="${p.h}" rx=".6" fill="#000" opacity=".28"/>`:''}${seen?PTX.onPiece(q,0,0):`<rect width="${p.w}" height="${p.h}" fill="${q.paper}"/>`}<rect class="pring" width="${p.w}" height="${p.h}" fill="none"/></g>`}).join('')+[...n.values()].filter(q=>q.c>1).map(q=>`<text x="${q.x-1.5}" y="${q.y+5}" font-size="4.4" text-anchor="end" class="pcount">${q.c}</text>`).join('')}
 function boardTable(){const b=G.board,g=bitsNow(),w=Math.max(b.w,G.spare.w)+8;return`<svg id="play-board" viewBox="-8 -4 ${r2(w+8)} ${r2(b.h+8)}" style="width:${G.z*100}%;height:${G.z*100}%"><g id="play-ground">${b.svg||`<rect width="${b.w}" height="${b.h}" fill="#fff" opacity=".35"/>`}</g><g id="play-bits">${g}</g></svg>`}
 const bitsAgain=()=>{const had=document.activeElement&&document.activeElement.dataset.bit;$('#play-bits').innerHTML=bitsNow();if(had){const n=[...document.querySelectorAll('#play-bits [data-bit]')].find(e=>e.dataset.bit===had);if(n)n.focus({preventScroll:true})}};
-/* pieces to a place, on top of what is there: in the middle of a hex they fit, or square on a pile of their size that is nearly there */
+/* pieces to a place, on top of what is there: in the middle of a hex they fit, square on a pile of their size that is nearly there, or in the
+   middle of a space of the board; a card goes square on the card in that space, other pieces beside each other's middle */
 function put(L,x,y){const p=G.bits.get(L.at(-1)),near=Math.max(p.w,p.h)<=(G.board.spots[0]||{H:0}).H*1.5&&nearest(x,y),was=L.map(k=>G.at.get(k)),fit=[...G.at].find(([k,a])=>{const q=G.bits.get(k),m=mid(k);return!L.includes(k)&&Math.abs(q.w-p.w)<.1&&Math.abs(q.h-p.h)<.1&&Math.hypot(m[0]-x,m[1]-y)<p.w*.22});
- for(const k of L)G.at.delete(k);L.forEach((k,i)=>G.at.set(k,{...(near&&near.d<near.s.H*.6?onSpot(k,near.s):fit?{x:fit[1].x,y:fit[1].y}:{x:r2(x-p.w/2),y:r2(y-p.h/2)}),b:was[i].b}))}
+ for(const k of L)G.at.delete(k);
+ const box=G.board.spaces.filter(s=>fits(p,s)&&Math.abs(s.x-x)<s.w/2&&Math.abs(s.y-y)<s.h/2).sort((a,b)=>a.w*a.h-b.w*b.h)[0],inBox=k=>p.home?{x:r2(box.x-p.w/2),y:r2(box.y-p.h/2)}:onSpot(k,{...box,H:Math.min(box.w,box.h)});
+ L.forEach((k,i)=>G.at.set(k,{...(near&&near.d<near.s.H*.6?onSpot(k,near.s):box?inBox(k):fit?{x:fit[1].x,y:fit[1].y}:{x:r2(x-p.w/2),y:r2(y-p.h/2)}),b:was[i].b}))}
 function flip(k){const p=G.bits.get(k);if(!p.back)return toast('This piece has nothing on its back');mark();const a=G.at.get(k);G.at.set(k,{...a,b:!a.b});bitsAgain();sideNow()}
 function roll(){const n=1+Math.floor(Math.random()*G.die);G.roll=n;const o=$('#play-roll');o.textContent=n;o.classList.remove('on');void o.offsetWidth;o.classList.add('on')}
 let drag=null,tap={};const inMm=e=>{const s=$('#play-board'),p=new DOMPoint(e.clientX,e.clientY).matrixTransform(s.getScreenCTM().inverse());return[p.x,p.y]};

@@ -1539,15 +1539,17 @@ function hexTrack(L,p,G,E,H){const P=trackPaths(p.track,G,E),stop=p.stop==='town
  const rv=String(p.revenue||'').trim();if(rv&&(stop||P.length)){const c=order.shift().c,rr=rad*.15;L.marks.push(`<circle cx="${r2(c[0])}" cy="${r2(c[1])}" r="${r2(rr)}" fill="${S.paper}" stroke="${ink}" stroke-width="${r2(tw*.35)}"/>`);txt(L,rv,c[0],c[1],rr*.95,{weight:700,maxW:rr*1.7,layer:'caps'})}
  const lb=String(p.tileLabel||'').trim();if(lb){const c=order.shift().c;txt(L,lb,c[0],c[1],rad*.2,{role:'title',maxW:rad*.6,halo:S.paper,haloW:r2(rad*.05),layer:'caps'})}}
 /* a tone that gives a hex a border colour: any but the default, and not a word for nothing */
-const bordered=t=>t!=='accent'&&!!String(t||'').trim()&&!NOTHING.test(String(t).trim()),BORDER=.045;/* × hex */
+const bordered=t=>t!=='accent'&&!!String(t||'').trim()&&!NOTHING.test(String(t).trim()),BORDER=.045,RIVER={stream:.035,river:.065,majorriver:.11};/* widths, × hex */
+/* the corners of a closed run of hexsides, each side moved inward by its own amount; it runs clockwise round what it encloses */
+const inset=(C,d)=>C.map((v,i)=>{const n=C.length,j=(i+n-1)%n,nrm=(a,b)=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1]);return[(a[1]-b[1])/l,(b[0]-a[0])/l]},[ax,ay]=nrm(C[j],v),[bx,by]=nrm(v,C[(i+1)%n]),k=ax*by-ay*bx;return[v[0]+(d[j]*by-d[i]*ay)/k,v[1]+(d[i]*ax-d[j]*bx)/k]});
 B.hex=p=>{const L=lay(),H=+p.hex,flat=p.orient!=='pointy',G=hexGeom(H,flat),E=HEX_EDGES[flat?'flat':'pointy'];
  if(p.terrain&&p.terrain!=='clear')terrainFill(L,p.terrain,G.d,H*.3);
  if(String(p.art||'').trim()){if(p.artMode==='fill')imageSlot(L,p.art,0,0,G.w,G.h,{fit:'cover',shape:flat?'hexflat':'hexagon',treatment:p.treatment,layer:'terrain'});else{const s=H*(+p.artSize||.45);imageSlot(L,p.art,G.cx-s/2,G.cy-s/2+H*.04,s,s,{fit:'contain',treatment:p.treatment})}}
- /* whose hex it is: a band just inside the outline, under rivers and roads, so two neighbours each show their own colour */
- const w=bordered(p.tone)?H*BORDER:0;
- if(w&&!p.joined){const k=1-w/H;L.hexsides.push(`<path d="M${G.C.map(q=>r2(G.cx+(q[0]-G.cx)*k)+' '+r2(G.cy+(q[1]-G.cy)*k)).join('L')}Z" fill="none" stroke="${S.accent}" stroke-width="${r2(w)}" stroke-linejoin="miter"/>`)}
+ /* whose hex it is: a band just inside the outline, and beside a river on it, under roads, so two neighbours each show their own colour */
+ const w=bordered(p.tone)?H*BORDER:0,wet=w?p.wet||E.map(nm=>(RIVER[p[nm]]||0)*H/2):[];
+ if(w&&!p.joined)L.hexsides.push(`<path d="M${inset(G.C,wet.map(d=>d+w/2)).map(q=>r2(q[0])+' '+r2(q[1])).join('L')}Z" fill="none" stroke="${S.accent}" stroke-width="${r2(w)}" stroke-linejoin="miter"/>`);
  E.forEach((nm,i)=>{const k=p[nm];if(!k)return;const u=G.C[i],v=G.C[(i+1)%6];
-  if(k==='river'||k==='majorriver'||k==='stream'){const w0=k==='majorriver'?H*.11:k==='river'?H*.065:H*.035;L.hexsides.push(`<path d="M${r2(u[0])} ${r2(u[1])}L${r2(v[0])} ${r2(v[1])}" stroke="${plate('water')}" stroke-width="${r2(w0)}" stroke-linecap="round"/>`)}
+  if(RIVER[k]){const w0=H*RIVER[k];L.hexsides.push(`<path d="M${r2(u[0])} ${r2(u[1])}L${r2(v[0])} ${r2(v[1])}" stroke="${plate('water')}" stroke-width="${r2(w0)}" stroke-linecap="round"/>`)}
   else if(k==='escarpment'){let d=`M${r2(u[0])} ${r2(u[1])}L${r2(v[0])} ${r2(v[1])}`;for(let j=1;j<6;j++){const t=j/6,px=u[0]+(v[0]-u[0])*t,py=u[1]+(v[1]-u[1])*t,dx=G.cx-px,dy=G.cy-py,l=Math.hypot(dx,dy)||1;d+=`M${r2(px)} ${r2(py)}l${r2(dx/l*H*.08)} ${r2(dy/l*H*.08)}`}L.hexsides.push(`<path d="${d}" stroke="${plate('relief')}" stroke-width="${r2(H*.025)}" stroke-linecap="round"/>`)}
   else if(k==='border')L.hexsides.push(`<path d="M${r2(u[0])} ${r2(u[1])}L${r2(v[0])} ${r2(v[1])}" stroke="${plate('culture')}" stroke-width="${r2(H*.04)}" stroke-dasharray="${r2(H*.12)} ${r2(H*.05)} ${r2(H*.02)} ${r2(H*.05)}"/>`)});
  const mid=nm=>{const i=E.indexOf(nm);if(i<0)return null;const u=G.C[i],v=G.C[(i+1)%6];return[(u[0]+v[0])/2,(u[1]+v[1])/2]};
@@ -1558,7 +1560,7 @@ B.hex=p=>{const L=lay(),H=+p.hex,flat=p.orient!=='pointy',G=hexGeom(H,flat),E=HE
  if(p.settlement==='town'||p.settlement==='city')placeMark(L,p.settlement,G.cx,G.cy,G.rad);
  if(p.grid)L.hexgrid.push(`<path d="${G.d}" fill="none" stroke="${mix(S.ink,.62,S.paper)}" stroke-width="${r2(Math.max(.12,S.sw*.55))}" stroke-linejoin="round"/>`);
  const tk_=TERRAIN[p.terrain],tb=S.terrainMark==='pattern'||!tk_||!tk_.p?S.paper:mix(plate(tk_.p),(S.mapInks==='spot'?.9:1)*(tk_.t||0),S.paper);
- if(String(p.number||'').trim()){const nz=Math.max(1.2,H*.085),up=flat&&/(^|[\s,])n($|[\s,])/i.test(p.roads+','+p.rails);/* a way out through the top side takes the middle, so the number stands beside it, a little lower where the hex is wider */txt(L,p.number,G.cx-(up?textW(p.number,nz)/2+H*.06+nz*.2:0),G.cy-(flat?H/2:G.rad*.866)+nz*(up?2:1.05)+w/2/* its halo clears the band */,nz,{weight:500,halo:tb,haloW:r2(nz*.35),color:mix(S.ink,.8,S.paper),bg:tb})}
+ if(String(p.number||'').trim()){const nz=Math.max(1.2,H*.085),up=flat&&/(^|[\s,])n($|[\s,])/i.test(p.roads+','+p.rails);/* a way out through the top side takes the middle, so the number stands beside it, away from a border moved in by a river, a little lower where the hex is wider */txt(L,p.number,G.cx+(up?textW(p.number,nz)/2+H*.06+nz*.2:0)*(wet[3]>wet[5]?1:-1),G.cy-(flat?H/2:G.rad*.866)+nz*(up?2:1.05)+(w&&w/2+(flat?wet[4]:Math.max(wet[4],wet[5])/.866))/* its halo clears the band */,nz,{weight:500,halo:tb,haloW:r2(nz*.35),color:mix(S.ink,.8,S.paper),bg:tb})}
  if(String(p.name||'').trim()){const cap=Math.max(1.4,H*.1);const ny=G.rad*.62,artB=String(p.art||'').trim()&&p.artMode!=='fill'?H*.04+H*(+p.artSize||.45)/2:-1e9,room=Math.min(G.rad*.5,(ny-artB-.4)*1.25);txt(L,p.name,G.cx,G.cy+ny,cap,{role:'label',maxWAt:d=>hexChord(G,flat,ny+d)*.9-cap*.4,maxH:Math.max(0,room),wrap:'up',halo:tb,haloW:r2(cap*.32),color:S.ink,bg:tb})}
  bb(0,0,G.w,G.h);cb(0,0,G.w,G.h);return L};
 
@@ -1627,27 +1629,29 @@ B.merge=p=>{const L=lay(),src=DATA[p.source];if(!src||!Array.isArray(src.rows)||
   const sz0=+((type==='table'&&tp.size)||2.8),cwid=ci.map(i=>{const vals=[String(src.cols[i]).replace(/^@/,''),...src.rows.map(r=>String(r[i]??''))];return r2(Math.max(8,Math.min(48,Math.max(...vals.map((v,j)=>textW(v,j?sz0:sz0*.8,j?undefined:'label')))+3)))});
   const inst=subBuild('table',{...(type==='table'?tp:{}),colW:type==='table'&&String(tp.colW||'').trim()&&tp.colW!==T.table.def.colW?tp.colW:cwid.join(','),cols:ci.map(i=>String(src.cols[i]).replace(/^@/,'')).join(','),rows:'',corner:'',totalRow:false,totalCol:false,cells:src.rows.map(r=>ci.map(i=>String(r[i]??'').replace(/\|/g,'/')||'_').join(' | ')).join('\n')});place(L,inst,0,0,'table');return L}
  if(p.layout==='map'){/* each row is one hex placed by its number; the hex template's size and orientation set the grid */
-  const H0=+((tp.hex!=null)?tp.hex:T.hex.def.hex),flat=(tp.orient||T.hex.def.orient)!=='pointy',rad=H0/Math.sqrt(3),up=p.offset==='up'?1:0,seen={},nohex=[];HEXES={H:H0,at:[]};
+  const H0=+((tp.hex!=null)?tp.hex:T.hex.def.hex),flat=(tp.orient||T.hex.def.orient)!=='pointy',rad=H0/Math.sqrt(3),up=p.offset==='up'?1:0,seen={},nohex=[],cells=[],G=hexGeom(H0,flat);HEXES={H:H0,at:[]};
+  const E=HEX_EDGES[flat?'flat':'pointy'],opp={n:'s',s:'n',ne:'sw',sw:'ne',nw:'se',se:'nw',e:'w',w:'e'},nb=(c,rr,nm)=>{const odd=((flat?c:rr)+up)%2;if(flat){const D={n:[0,-1],s:[0,1],ne:[1,odd?0:-1],se:[1,odd?1:0],nw:[-1,odd?0:-1],sw:[-1,odd?1:0]}[nm];return D?[c+D[0],rr+D[1]]:null}const D={e:[1,0],w:[-1,0],ne:[odd?1:0,-1],nw:[odd?0:-1,-1],se:[odd?1:0,1],sw:[odd?0:-1,1]}[nm];return D?[c+D[0],rr+D[1]]:null};
   rows.forEach((r,i)=>{if(r.every(v=>!String(v??'').trim()))return;let c,rr;if(p.colCol&&p.rowCol){c=parseInt(rowVal(src,r,p.colCol))-1;rr=parseInt(rowVal(src,r,p.rowCol))-1}else{const v=String(rowVal(src,r,p.hexCol||'hex')??'').trim(),id=hexId(v);if(!id){nohex.push(`row ${i+1}${v?` “${v.slice(0,12)}”`:''}`);return}[c,rr]=id}
    if(!isFinite(c)||!isFinite(rr)||c<0||rr<0){nohex.push(`row ${i+1}`);return}if(seen[c+','+rr])lose(`hex ${String(c+1).padStart(2,'0')}${String(rr+1).padStart(2,'0')} is in more than one row; the last one is on top`);const P=fillTemplate('hex',tp,bind,src,r);P.hex=H0;P.orient=flat?'flat':'pointy';P.joined=!!bind.tone;if(!P.number&&p.numbers!==false)P.number=String(c+1).padStart(2,'0')+String(rr+1).padStart(2,'0');
-   const cx=flat?rad+c*1.5*rad:H0/2+c*H0+(((rr+up)%2)?H0/2:0),cy=flat?H0/2+rr*H0+(((c+up)%2)?H0/2:0):rad+rr*1.5*rad,inst=subBuild('hex',P),G=hexGeom(H0,flat);
-   seen[c+','+rr]={P,c,rr,x:cx-G.cx,y:cy-G.cy,own:bind.tone&&bordered(P.tone)?String(rowVal(src,r,bind.tone)??P.tone).trim().toLowerCase():''};HEXES.at.push([cx,cy]);place(L,inst,cx-G.cx,cy-G.cy,nameOf(r,i))});
+   const cx=flat?rad+c*1.5*rad:H0/2+c*H0+(((rr+up)%2)?H0/2:0),cy=flat?H0/2+rr*H0+(((c+up)%2)?H0/2:0):rad+rr*1.5*rad;
+   cells.push(seen[c+','+rr]={P,c,rr,name:nameOf(r,i),x:cx-G.cx,y:cy-G.cy,own:bind.tone&&bordered(P.tone)?String(rowVal(src,r,bind.tone)??P.tone).trim().toLowerCase():''});HEXES.at.push([cx,cy])});
   if(nohex.length)lose(`${nohex.length} of ${rows.length} rows have no hex number like 0304, so they are not on the map: ${nohex.slice(0,4).join(', ')}${nohex.length>4?' …':''}`);if(!Object.keys(seen).length){txt(L,'No row has a hex number: choose the map’s table, and its hex column',0,3,3,{anchor:'start',role:'label',color:faint()});bb(0,0,90,6)}
-  /* a hexside described differently by its two hexes is reported, not silently resolved */
-  const E=HEX_EDGES[flat?'flat':'pointy'],opp={n:'s',s:'n',ne:'sw',sw:'ne',nw:'se',se:'nw',e:'w',w:'e'},nb=(c,rr,nm)=>{const odd=((flat?c:rr)+up)%2;if(flat){const D={n:[0,-1],s:[0,1],ne:[1,odd?0:-1],se:[1,odd?1:0],nw:[-1,odd?0:-1],sw:[-1,odd?1:0]}[nm];return D?[c+D[0],rr+D[1]]:null}const D={e:[1,0],w:[-1,0],ne:[odd?1:0,-1],nw:[odd?0:-1,-1],se:[odd?1:0,1],sw:[odd?0:-1,1]}[nm];return D?[c+D[0],rr+D[1]]:null};
-  /* owners from a column: one outline round each territory, a band inside the sides where it ends, under rivers and roads. Owners are told
-     apart by their word, as more than six share colours. One path each, so no hairline shows where two hexes meet */
-  const land={},G0=hexGeom(H0,flat),bw=H0*BORDER,at=([x,y])=>[x*2/(flat?rad:H0),y*2/(flat?H0:rad)].map(Math.round).join();
-  Object.values(seen).forEach(({P,c,rr,x,y,own})=>{if(!own)return;const ends=E.map(nm=>{const q=nb(c,rr,nm),o=q&&seen[q[0]+','+q[1]];return!o||o.own!==own}),C=G0.C;
-   /* the inner corner: where two bands meet, or on the side shared with the next hex, where its band goes on */
-   const inner=(k,side,other)=>{const [vx,vy]=C[k];if(ends[other]){const t=1-2*bw/H0;return[G0.cx+(vx-G0.cx)*t,G0.cy+(vy-G0.cy)*t]}const [ux,uy]=C[other===k?(k+1)%6:other],l=bw/Math.sin(Math.PI/3)/G0.rad;return[vx+(ux-vx)*l,vy+(uy-vy)*l]};
-   ends.forEach((e,i)=>{if(!e)return;const j=(i+1)%6,q=[C[i],C[j],inner(j,i,j),inner(i,i,(i+5)%6)].map(v=>[x+v[0],y+v[1]]);(land[own]=land[own]||{t:P.tone,from:new Map()}).from.set(at(q[0]),q)})});
-  /* a hole in a territory has a dashed outline, or it reads as a hex somebody owns. Pieces run clockwise round their own hex, so a loop
-     round a hole runs the other way and its area is negative; three hexes meet in a corner, so only one piece starts there */
-  const outline=from=>{let d='';const piece=q=>{d+='M'+q.map(v=>r2(v[0])+' '+r2(v[1])).join('L')+'Z'},on=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
-   while(from.size){const loop=[];let k=from.keys().next().value,q,area=0;while(q=from.get(k)){from.delete(k);loop.push(q);area+=q[0][0]*q[1][1]-q[1][0]*q[0][1];k=at(q[1])}
-    loop.forEach(q=>area>0?piece(q):[[0,.14],[.29,.43],[.57,.71],[.86,1]].forEach(([s,t])=>piece([on(q[0],q[1],s),on(q[0],q[1],t),on(q[3],q[2],t),on(q[3],q[2],s)])))}return d};
+  /* owners from a column: one outline round each territory, a band inside the sides where it ends, or beside the river there. Owners are
+     told apart by their word, as more than six share colours. One path each, so no hairline shows where two hexes meet */
+  const land={},at=([x,y])=>[x*2/(flat?rad:H0),y*2/(flat?H0:rad)].map(Math.round).join();
+  cells.forEach(o=>{const {P,c,rr,x,y,own}=o,next=E.map(nm=>{const q=nb(c,rr,nm);return q&&seen[q[0]+','+q[1]]}),ends=next.map(q=>!P.joined||!q||q.own!==own);
+   /* either of its two hexes may name the river on a side */
+   P.wet=E.map((nm,i)=>ends[i]?Math.max(RIVER[P[nm]]||0,next[i]&&RIVER[next[i].P[opp[nm]]]||0)*H0/2:0);
+   if(own&&seen[c+','+rr]===o){const V=G.C.map(v=>[x+v[0],y+v[1]]);ends.forEach((e,i)=>{if(e)(land[own]=land[own]||{t:P.tone,from:new Map()}).from.set(at(V[i]),{v:V[i],to:at(V[(i+1)%6]),wet:P.wet[i]})})}
+   place(L,subBuild('hex',P),x,y,o.name)});
+  /* a hole in a territory has a dashed outline, or it reads as a hex somebody owns. Sides run clockwise round their own hex, so a loop
+     round a hole runs the other way and its area is negative; three hexes meet in a corner, so only one side starts there */
+  const bw=H0*BORDER,outline=from=>{let d='';const piece=q=>{d+='M'+q.map(v=>r2(v[0])+' '+r2(v[1])).join('L')+'Z'},on=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+   while(from.size){const loop=[];let k=from.keys().next().value,o;while(o=from.get(k)){from.delete(k);loop.push(o);k=o.to}
+    const C=loop.map(o=>o.v),a=inset(C,loop.map(o=>o.wet)),b=inset(C,loop.map(o=>o.wet+bw)),hole=C.reduce((s,v,i)=>{const q=C[(i+1)%C.length];return s+v[0]*q[1]-q[0]*v[1]},0)<0;
+    a.forEach((v,i)=>{const j=(i+1)%a.length;(hole?[[0,.14],[.29,.43],[.57,.71],[.86,1]]:[[0,1]]).forEach(([s,t])=>piece([on(v,a[j],s),on(v,a[j],t),on(b[i],b[j],t),on(b[i],b[j],s)]))})}return d};
   L.hexsides.unshift(...Object.values(land).map(o=>`<path d="${outline(o.from)}" fill="${toneInk(o.t)}"/>`));
+  /* a hexside described differently by its two hexes is reported, not silently resolved */
   Object.values(seen).forEach(({P,c,rr})=>E.forEach(nm=>{const q=nb(c,rr,nm),o=q&&seen[q[0]+','+q[1]];if(!o)return;const a=P[nm]||'',b=o.P[opp[nm]]||'';if(a&&b&&a!==b&&(c<q[0]||(c===q[0]&&rr<q[1]))&&REP)REP.warn.push(`hexside ${String(c+1).padStart(2,'0')}${String(rr+1).padStart(2,'0')}/${String(q[0]+1).padStart(2,'0')}${String(q[1]+1).padStart(2,'0')}: ${a} vs ${b}`)}));
   return L}
  /* sheet */

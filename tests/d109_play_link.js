@@ -9,7 +9,7 @@ const { open } = require('./support/browser.js');
   const go = async (hash = '', fresh) => { await page.goto(away); if (fresh) await page.evaluate(() => localStorage.clear()); await page.goto(url + hash); await page.waitForFunction(() => window.__play); await page.waitForTimeout(450); };
   const S = () => page.evaluate(() => ({ names: JSON.parse(localStorage.getItem('rwforge-index')).map(x => x.name), table: !document.querySelector('#m-play').hidden, free: (__forge.doc().tester || {}).free || null, hash: location.hash, yours: !!document.querySelector('#m-play:not([hidden]) [data-pown]'), id: __forge.cur() })), hand = () => page.evaluate(() => __play.state().hand.join());
   try {
-    page.setDefaultTimeout(6000);
+    page.setDefaultTimeout(6000); page.setDefaultNavigationTimeout(40000);
     /* what is said at the table is seen there, and lets a click through */
     const seen = () => page.evaluate(() => { const t = document.querySelector('#toast'), r = t.getBoundingClientRect(), at = () => document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); const under = at(); t.style.pointerEvents = 'auto'; const top = at(); t.style.pointerEvents = ''; return t.classList.contains('on') && /Make it yours/.test(t.textContent) && top === t && under !== t && r.x >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
     await go('#play=board', true); ok(await seen(), 'what is said at the table is hidden behind it');
@@ -19,6 +19,8 @@ const { open } = require('./support/browser.js');
     /* a reload, the link again, and leaving */
     await page.reload(); await page.waitForFunction(() => window.__play); await page.waitForTimeout(600); let s = await S(); same([s.names.length, s.id, s.table, await hand()], [1, id, true, h], 'after a reload'); await go('#play=cards'); s = await S(); same([s.names.length, s.id, await hand()], [1, id, h], 'the same link again');
     await page.click('#m-play [data-close]'); ok(await page.isVisible('#m-sent [data-yours]') && !await page.locator('#m-sent textarea').count(), 'leaving does not ask'); await page.click('[data-pback]'); s = await S(); ok(s.table, 'no way back to the table');
+    /* what was said in the editor does not lie on a window that opens */
+    await page.click('#m-play [data-close]'); await page.click('#m-sent [data-close]'); await page.evaluate(() => { const t = document.querySelector('#toast'); t.textContent = 'Said before'; t.classList.add('on'); }); await page.click('#b-export'); ok(!await page.locator('#toast.on').count() && await page.isVisible('#m-export'), 'an old message lies on a window'); await page.keyboard.press('Escape'); await go('#play=cards');
     /* made one's own, in the middle of the game */
     await page.click('.plook [data-pown]'); await page.waitForTimeout(100); s = await S(); same([s.free, s.hash, s.yours, s.table, s.id, await hand()], [null, '', false, true, id, h], 'made yours'); await page.click('[data-pcard="0"]'); await page.fill('#play-side textarea >> nth=0', 'My own card'); await page.waitForTimeout(700); ok(await page.evaluate(() => __forge.doc().data[0].rows.some(r => r[0] === 'My own card')), 'its words cannot be changed');
     await page.click('#m-play [data-close]'); ok(await page.isHidden('#m-sent'), 'an own game asks on leaving'); await page.waitForTimeout(700); await page.reload(); await page.waitForFunction(() => window.__play); await page.waitForTimeout(400); s = await S(); same([s.table, s.free, s.names.length], [false, null, 1], 'an own game after a reload');

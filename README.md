@@ -17,7 +17,7 @@ It is for the stage where a game changes every day and has no graphic designer y
 - **Try it.** Draw, turn over and move cards, look through a deck and put it in another order, hold a hidden hand for each of two players, put counters on the board, roll dice, tick boxes and write numbers on a sheet. A die you make with your own sides is rolled here and cut out of the print. Close it, change the game, and carry on from where you were, also after a reload.
 - **See it in another look.** Switch between 38 styles while the game is on the table, or tick *Draft* for a look that says the game is still open to change.
 - **Remember.** Notes from a try-out stay with the project. Draftboard keeps a version at each try-out, print and online export, shows what changed since, and can bring an old one back.
-- **Play with others.** Print at home on A4 or US Letter at true size, save the pictures for Tabletop Simulator and Screentop, or send a tester one file that opens on the table.
+- **Play with others.** Print at home on A4 or US Letter at true size, save the pictures for Tabletop Simulator and Screentop, or send a tester a link or a file that opens on the table.
 
 | Write on a card | A sheet in the draft look | The same sheet in another style |
 |---|---|---|
@@ -29,7 +29,7 @@ It is for the stage where a game changes every day and has no graphic designer y
 
 **Playing at a distance.** Export → Play online saves the game as pictures: each sheet, each deck in a grid with its back, and the counters, with a text file that says what to fill in for each in Tabletop Simulator and Screentop.
 
-**Sending it to a tester.** Export → Send to a tester saves the game as one file, with a message that says where to open it. The tester is at the table at once, on their own screen, and can play and write notes but not change the game there. The table works on a phone too, with a finger. *Copy my notes* puts the notes in a reply, and Versions → Add a tester’s notes files that reply under the version they played. Your own notes, older versions, hidden parts and spreadsheet links are not in the file; the lists its pieces are made from are, with all their columns.
+**Sending it to a tester.** Export → Send to a tester copies a link that holds the whole game: nothing is uploaded, and whoever has the link can play. A game with pictures or fonts of its own, or a very large one, goes as one file instead, with a message that says where to open it. The tester is at the table at once, on their own screen, and can play and write notes but not change the game there. The table works on a phone too, with a finger. *Copy my notes* puts the notes in a reply, and Versions → Add a tester’s notes files that reply under the version they played. Your own notes, older versions, hidden parts and spreadsheet links are in neither; the lists its pieces are made from are, with all their columns.
 
 **Your files.** Projects are kept in your browser and nowhere else. Projects → Back up all saves every project with its pictures, fonts and saved styles in one file; Open file… brings them back, in any browser, without touching what is there.
 

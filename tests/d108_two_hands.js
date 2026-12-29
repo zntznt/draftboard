@@ -14,7 +14,7 @@ const { open } = require('./support/browser.js');
   try {
     page.setDefaultTimeout(5000); await page.setViewportSize({ width: 1400, height: 900 });
     await page.evaluate(() => { __ed.createProject({ name: 'Duel', styleName: 'Clean Euro', sample: false, board: 'A4' }); const D = __forge.doc(); D.data = ['A', 'B'].map(q => ({ id: 'd' + q, name: 'Deck ' + q, cols: ['name', 'text', 'copies'], rows: [1, 2, 3, 4, 5, 6, 7, 8].map(i => [q + i, 'Rule ' + q + i, '1']), src: { kind: 'local' }, v: 1 })); D.els = ['A', 'B'].map((q, i) => __ed.mk('merge', { source: 'd' + q, tpl: 'card', bind: { titleText: 'name', textBody: 'text' }, qtyCol: 'copies', nameCol: 'name', cols: 4, gap: 4, faces: 'duplex', backFrom: '0', tp: { deck: q } }, { x: 230, y: i * 300, name: 'Deck ' + q })); __forge.draw(); }); await wait(400);
-    await page.click('#b-play'); await wait(300); await page.selectOption('#play-deck', { label: 'Table' }); await wait(200); await page.click('[data-pclose]').catch(() => {});
+    await page.click('#b-play'); await wait(300); await page.selectOption('#play-deck', { label: 'Play at the table' }); await wait(200); await page.click('[data-pclose]').catch(() => {});
     let s = await S(); same([s.who, s.hands, await page.locator('[data-pheld]').count()], [0, [[], []], 0], 'at the start');
     /* each from their own deck: the pile is clicked once, then drawn from */
     const top = (s, d) => s.at.filter(a => a.deck === d && a.b).at(-1), click = async d => { const t = top(await S(), d); await page.mouse.click(t.x, t.y); await wait(500); };

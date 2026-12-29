@@ -17,7 +17,7 @@ const { open } = require('./support/browser.js');
     /* written on, and with jokers */
     await change(18, 4, 'Take one card from the player on your left.'); await change(-1, 5, '2'); L = await built(); ok(L.length === 54 && L.filter(n => n === 'Joker').length === 2, `with jokers: ${L.length}`); ok(await page.evaluate(() => /player on/.test(__forge.built(__forge.doc().els[0]).b.body)), 'what is written on a card is not on it'); await change(-1, 5, '0');
     /* at the table: a wide one, each card once, seven beside each other without reaching the deck */
-    await page.click('#b-play'); await wait(400); await page.selectOption('#play-deck', { label: 'Table' }); await wait(300); const t = await page.evaluate(() => { const G = __play.state(), P = [...G.at].map(([k, a]) => ({ n: G.bits.get(k).name, x: a.x, w: G.bits.get(k).w })); return { w: G.board.w, n: P.length, names: new Set(P.map(p => p.n)).size, x: Math.min(...P.map(p => p.x)), card: P[0].w }; });
+    await page.click('#b-play'); await wait(400); await page.selectOption('#play-deck', { label: 'Play at the table' }); await wait(300); const t = await page.evaluate(() => { const G = __play.state(), P = [...G.at].map(([k, a]) => ({ n: G.bits.get(k).name, x: a.x, w: G.bits.get(k).w })); return { w: G.board.w, n: P.length, names: new Set(P.map(p => p.n)).size, x: Math.min(...P.map(p => p.x)), card: P[0].w }; });
     ok(t.n === 52 && t.names === 52, `at the table: ${t.n}, ${t.names} different`); ok(t.w >= 7 * t.card && t.x >= t.w, `the table is ${t.w} wide, the deck at ${t.x}`);
     ok(!errors.length, 'page errors: ' + errors.slice(0, 3).join(' | '));
   } catch (e) { fails.push('stuck: ' + String(e.stack || e).split('\n').slice(0, 6).join(' ')); }

@@ -57,6 +57,7 @@ timeout 300 node /home/claude/rw-forge-tests/d101_map_first.js | tail -8
 timeout 300 node /home/claude/rw-forge-tests/d102_sheet_and_cards.js | tail -8
 timeout 300 node /home/claude/rw-forge-tests/d103_dice.js | tail -8
 timeout 300 node /home/claude/rw-forge-tests/d104_free_table.js | tail -8
+timeout 300 node /home/claude/rw-forge-tests/d105_dice_pieces.js | tail -8
 timeout 600 python3 /home/claude/rw-forge-tests/d41_playtest.py | tail -8
 node /home/claude/rw-forge-tests/d42_style_schema.js | tail -8
 timeout 300 python3 /home/claude/rw-forge-tests/d43_style_ui.py | tail -8

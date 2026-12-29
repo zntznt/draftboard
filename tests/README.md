@@ -35,6 +35,7 @@ What it covers, among other things:
 - `d101_map_first.js`: one click makes a map of whole hexes that fits its page, another makes units with numbers, everyday words find ready-made tables and tracks, and at the table the places of the units become their set-up (runs from any checkout)
 - `d102_sheet_and_cards.js`: a sheet to fill in has the cards below it at the table, with one history for both; an empty pile takes the discards back, and a look at the cards alone, another style or a reload loses nothing (runs from any checkout)
 - `d103_dice.js`: a die is cut out of the print and rolled at the table with the same sides; dice of 4 to 20 sides unfold cleanly, and one without room gets a sheet for dice (runs from any checkout)
+- `d104_free_table.js`: a game of cards has a bare table besides the hand, where cards lie anywhere, are turned, and line up by their edges or on a grid; a card can have a face of its own on its back (runs from any checkout)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

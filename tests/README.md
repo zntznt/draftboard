@@ -33,6 +33,7 @@ What it covers, among other things:
 - `d99_resume.js`: a game that is going on is there again after a reload, for the designer and for a tester, takes along what was changed in between, and goes with its project (runs from any checkout)
 - `d100_board_first.js`: one click makes a board with places, a score track a counter fits on and room for a deck, on every page and in several styles with nothing on top of anything else, also when a rule gets longer; pieces settle in its spaces (runs from any checkout)
 - `d101_map_first.js`: one click makes a map of whole hexes that fits its page, another makes units with numbers, everyday words find ready-made tables and tracks, and at the table the places of the units become their set-up (runs from any checkout)
+- `d102_sheet_and_cards.js`: a sheet to fill in has the cards below it at the table, with one history for both; an empty pile takes the discards back, and a look at the cards alone, another style or a reload loses nothing (runs from any checkout)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

@@ -9,7 +9,7 @@ with sync_playwright() as p:
     ctx.route('https://cdn.jsdelivr.net/**',route); ctx.route('https://cdnjs.cloudflare.com/**',route)
     pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: errs.append('console:'+m.text) if m.type=='error' else None)
     pg.add_init_script("""window.__saved=[];window.claude={use:async n=>n==='downloads'?{save:async o=>{const d=o.data;let size=d.size||d.byteLength||d.length;window.__saved.push({f:o.filename,size});return{status:'saved'}}}:null}""")
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(1200)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(1200)
     print('errs',errs)
     pg.screenshot(path='/tmp/ed1.png')
     b.close()

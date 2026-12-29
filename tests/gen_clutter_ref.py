@@ -3,7 +3,7 @@
 from playwright.sync_api import sync_playwright
 import json,statistics
 with sync_playwright() as p:
-    b=p.chromium.launch();pg=b.new_page(viewport={'width':1440,'height':1000});pg.goto('file:///home/claude/rw-forge/index.html');pg.wait_for_timeout(1500)
+    b=p.chromium.launch();pg=b.new_page(viewport={'width':1440,'height':1000});pg.goto('file:///home/claude/rw-forge/index.html#sample');pg.wait_for_timeout(1500)
     res={}
     for smp in ['1','2','3']:
         pg.click('#b-proj'); pg.click('[data-pf=new]'); pg.wait_for_timeout(300)

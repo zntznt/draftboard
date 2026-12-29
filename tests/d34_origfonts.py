@@ -8,7 +8,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT))
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-URL = f'http://127.0.0.1:{srv.server_port}/index.html'
+URL = f'http://127.0.0.1:{srv.server_port}/index.html#sample'
 fails = []
 files = sorted(glob.glob(ROOT + '/fonts/*.ttf'))
 with sync_playwright() as p:

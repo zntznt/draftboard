@@ -6,7 +6,7 @@ bad=[]
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':os.environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']);pg=b.new_page(viewport={'width':1500,'height':1000})
     errs=[];pg.on('pageerror',lambda e:errs.append(str(e)[:300]))
-    pg.goto('file:///home/claude/rw-forge/index.html');pg.wait_for_timeout(1500)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample');pg.wait_for_timeout(1500)
     r=pg.evaluate("""()=>{const RW=window.RW,st=RW.STYLE_DEF,out={};
       for(const t of ['tuckbox','fold','dieNet','counter']){const b=RW.build(t,{...RW.T[t].def},st),n=RW.build(t,{...RW.T[t].def},st,{die:'none'}),o=RW.build(t,{...RW.T[t].def},st,{die:'only'});
         out[t]={cut:/id="[^"]*-die-lines"/.test(b.body),noneHas:/data-die=/.test(n.body),onlyArt:/<(text|circle)/.test(o.body.replace(/<g id="[^"]*-(die-lines|crease|perforation|kiss-cut)">[\\s\\S]*?<\\/g>/g,'')),mag:/#ec008c/.test(RW.build(t,{...RW.T[t].def,dieColor:'magenta'},st).body)}}

@@ -13,7 +13,7 @@ with sync_playwright() as p:
     ctx.route('https://cdn.jsdelivr.net/**',route); ctx.route('https://cdnjs.cloudflare.com/**',route)
     pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e))); dialogs=[]; pg.on('dialog',lambda d:(dialogs.append(d.message),d.dismiss()))
     pg.add_init_script("""window.__saved=[];window.claude={use:async n=>n==='downloads'?{save:async o=>{window.__saved.push({f:o.filename,d:typeof o.data==='string'?o.data:null});return{status:'saved'}}}:null}""")
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(1500)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(1500)
     pg.click('#b-proj'); pg.click('[data-pf=new]'); pg.wait_for_timeout(300)
     pg.fill('#np-name','Icons'); pg.click('text=Empty'); pg.check('input[name=np-style][value=s0]',force=True); pg.click('#np-go'); pg.wait_for_timeout(800)
     pg.click('[data-tab=style]'); pg.wait_for_timeout(300)

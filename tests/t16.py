@@ -2,7 +2,7 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':__import__('os').environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']); ctx=b.new_context(viewport={'width':1440,'height':900}); ctx.route('https://fonts.googleapis.com/**',lambda r:r.abort())
     pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(900)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(900)
     pg.evaluate("()=>{}")
     pg.click('#b-proj'); pg.click('[data-pf=new]'); pg.fill('#np-name','Riso test'); pg.check('input[name=np-style][value=s3]',force=True); pg.click('#np-go'); pg.wait_for_timeout(500)
     pg.screenshot(path='/tmp/r1.png')

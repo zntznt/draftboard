@@ -43,7 +43,7 @@ async ([styles,types,ovr])=>{const RW=window.RW,K=24,out=[];const ST=n=>({...RW.
 """
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':__import__('os').environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']); pg=b.new_page()
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(800)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(800)
     import os,base64
     for fp in [x for x in os.environ.get('FONTFILES','').split(',') if x]:
         path,fam,wt,it=fp.split('|');data=base64.b64encode(open(path,'rb').read()).decode()

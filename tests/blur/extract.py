@@ -55,7 +55,7 @@ async ([styles,types,PER,XH,packs])=>{const RW=window.RW;const out=[];styles=sty
 """
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':os.environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']); pg=b.new_page()
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(1000)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(1000)
     styles=STY or pg.evaluate('RW.STYLES.map(s=>s.name)')
     types=TYPES or pg.evaluate("Object.keys(RW.T).filter(t=>t!=='backdrop'&&RW.T[t].cat!=='Legacy')")
     packs={}

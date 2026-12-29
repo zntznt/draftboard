@@ -1,20 +1,39 @@
 # Draftboard
 
-A browser tool for making game surfaces for tabletop prototypes: roll-and-write sheets, tracks, score pads, cards, counters, hex tiles, die nets, tuck boxes and more. Every surface is parametric, can be filled from a spreadsheet, takes its look from a project-wide style, and is checked for how people actually play on it (reading distance, colour vision, pencil marks on the printed ground).
+Make a tabletop game and try it the same evening. Draftboard is a free editor in your browser for cards, sheets, boards, hex maps and counters, with a small table to play them on.
 
-It makes templates for testing and prototyping, not finished art. Final art happens in other tools.
+**[Open Draftboard](https://zntznt.com/draftboard/)**. There is no account and nothing to install.
 
-For playtests, Export → Playtest print lays the sheets out on A4 or US Letter at 100% (copies per page, tiles for anything bigger, cut guides), stamps each page with a draft version and a 50 mm scale bar, and can print the same pages in two to four styles under blind letters with a feedback page and a separate key. After an edit it can print only the pages, cards and counters that changed since an earlier version. Tiles with nothing but white paper stay out unless you ask for them, and are named. A print test page puts type at 1.6 to 3.2 mm, line weights, pencil grounds and the palette on your own printer and paper, since only a real print shows what toner saving or a copier does.
+![A board game on the table in Try it, with workers, a score track, a row of order cards, a die and a note](docs/img/try.jpg)
 
-For a playtest at a distance, Export → Play online saves the game as pictures: each sheet, each deck in a grid with its back, and the counters, with a text file that says what to fill in for each in Tabletop Simulator and Screentop.
+It is for the stage where a game changes every day and has no graphic designer yet. It makes templates for testing, not finished art.
 
-Projects are kept in your browser and nowhere else. Projects → Back up all saves every project with its pictures, fonts and saved styles in one file; Open file… brings them back, in any browser, without touching what is there.
+## What you can do
 
-What gets checked, and against what: pencil marks on every writing ground (3:1, WCAG 1.4.11), tick boxes of at least 4 mm, lines of at least 0.25 pt, bleed and safe zones for die-cut pieces, borders inside the 1/16 in trim drift, home duplex offset on fronts-and-backs sheets, colour as the only cue (WCAG 1.4.1), text that collides or overflows, and on demand reading size and contrast from a chosen seat, an OCR blur test and clutter as edge density. Gates warn before export; everything else is a badge. The test suite builds every style on every element and preset, as set and with 0.12 em letter spacing (WCAG 1.4.12), and requires nothing lost and no findings at the defaults.
+- **Start** from nothing with one click (a deck, counters, a sheet to fill in, a hex map, a board), or open one of five ready games and change it: a card game, a roll-and-write, a board game, a hex wargame and a roleplaying game.
+- **Write in the game.** Double-click a card and type on it, or change any words on a sheet the same way. Paint terrain onto a hex map. Lists from a spreadsheet work too: one row for each card, counter or hex.
+- **Try it.** Draw, turn over and move cards, put counters on the board, roll dice, tick boxes and write numbers on a sheet. Close it, change the game, and carry on from where you were.
+- **See it in another look.** Switch between 38 styles while the game is on the table, or tick *Draft* for a look that says the game is still open to change.
+- **Remember.** Notes from a try-out stay with the project. Draftboard keeps a version at each try-out, print and online export, shows what changed since, and can bring an old one back.
+- **Play with others.** Print at home on A4 or US Letter at true size, or save the pictures for Tabletop Simulator and Screentop.
 
-Lay a sheet out by hand and it holds in every style. Styles differ in how much room their frames and type take, so when you change style Draftboard reads the rows, columns and panels you made and lays the sheet out again from them; changing back restores your layout exactly. Select something to see the row, column or panel it was read as. If the reading is wrong, select the elements and use *Keep together* or *Let go*. A sheet too full for a style says so.
+| Write on a card | A sheet in the draft look | The same sheet in another style |
+|---|---|---|
+| ![Writing on a card in the editor](docs/img/write.jpg) | ![A roll-and-write in the draft look](docs/img/draft.jpg) | ![The same roll-and-write in the Dungeon Scrawl style](docs/img/look.jpg) |
 
-To make your own style, start from a built-in one in the Style tab and change it. The tab checks the style while you edit: text contrast, pencil on the paper, colour-blind safety, line weight and fonts. *Check on every element type* compares your style with the one it started from. A style records its sources and exports as a `.style.json` file that follows a versioned schema (`schema/style.v1.json`, generated from the editor's own field table). *Copy brief* gives an AI assistant the method and the schema, so you can import its reply like any style file. See [docs/making-a-style.md](docs/making-a-style.md).
+## In more detail
+
+**Printing.** Export → Playtest print lays the sheets out on A4 or US Letter at 100% (copies per page, tiles for anything bigger, cut guides), stamps each page with a draft version and a 50 mm scale bar, and can print the same pages in two to four styles under blind letters with a feedback page and a separate key. After an edit it can print only the pages, cards and counters that changed since an earlier version. Tiles with nothing but white paper stay out unless you ask for them, and are named. A print test page puts type at 1.6 to 3.2 mm, line weights, pencil grounds and the palette on your own printer and paper, since only a real print shows what toner saving or a copier does.
+
+**Playing at a distance.** Export → Play online saves the game as pictures: each sheet, each deck in a grid with its back, and the counters, with a text file that says what to fill in for each in Tabletop Simulator and Screentop.
+
+**Your files.** Projects are kept in your browser and nowhere else. Projects → Back up all saves every project with its pictures, fonts and saved styles in one file; Open file… brings them back, in any browser, without touching what is there.
+
+**What gets checked, and against what:** pencil marks on every writing ground (3:1, WCAG 1.4.11), tick boxes of at least 4 mm, lines of at least 0.25 pt, bleed and safe zones for die-cut pieces, borders inside the 1/16 in trim drift, home duplex offset on fronts-and-backs sheets, colour as the only cue (WCAG 1.4.1), text that collides or overflows, and on demand reading size and contrast from a chosen seat, an OCR blur test and clutter as edge density. Gates warn before export; everything else is a badge. The test suite builds every style on every element and preset, as set and with 0.12 em letter spacing (WCAG 1.4.12), and requires nothing lost and no findings at the defaults.
+
+**Changing the style.** Lay a sheet out by hand and it holds in every style. Styles differ in how much room their frames and type take, so when you change style Draftboard reads the rows, columns and panels you made and lays the sheet out again from them; changing back restores your layout exactly. Select something to see the row, column or panel it was read as. If the reading is wrong, select the elements and use *Keep together* or *Let go*. A sheet too full for a style says so.
+
+**Your own style.** Start from a built-in one in the Style tab and change it. The tab checks the style while you edit: text contrast, pencil on the paper, colour-blind safety, line weight and fonts. *Check on every element type* compares your style with the one it started from. A style records its sources and exports as a `.style.json` file that follows a versioned schema (`schema/style.v1.json`, generated from the editor's own field table). *Copy brief* gives an AI assistant the method and the schema, so you can import its reply like any style file. See [docs/making-a-style.md](docs/making-a-style.md).
 
 ## Running it
 
@@ -23,7 +42,7 @@ Use it at **https://zntznt.com/draftboard/**, or run your own copy: it is a stat
 ## Layout
 
 - `index.html`, `app.css`, `editor.js`: the editor
-- `checks.js`: print-and-play checks; `playtest.js`: playtest print layout; `write.js`: writing on a card or counter where it lies; `paint.js`: painting a hex map; `play.js`: *Try it*, the small table where you draw your own cards,; `versions.js`: a copy of the game at each try-out, print and export, to compare and bring back; `stylekit.js`: style files, provenance and style checks; `templates.js`: group templates with exposed fields and repeats; `layout.js`: reads each sheet's rows, columns and panels and lays it out again when a style changes sizes
+- `checks.js`: print-and-play checks; `playtest.js`: playtest print layout; `write.js`: writing on a card or counter where it lies; `paint.js`: painting a hex map; `play.js`: *Try it*, the small table where you play your own game; `versions.js`: a copy of the game at each try-out, print and export, to compare and bring back; `stylekit.js`: style files, provenance and style checks; `templates.js`: group templates with exposed fields and repeats; `layout.js`: reads each sheet's rows, columns and panels and lays it out again when a style changes sizes
 - `schema/`: the style file schema (generated: `node tests/gen_schema.js`); `docs/`: guides (making a style, the element contract)
 - `engine.js`: the surface engine (also runs headless in Node, which the tests use)
 - `ext/`: pattern modules used by some styles

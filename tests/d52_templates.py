@@ -5,7 +5,7 @@ fails, notes = [], []
 def ok(c, m): (notes if c else fails).append(m)
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1440, 'height': 1000}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(1500)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(1500)
     pg.click('#b-proj'); pg.click('[data-pf=new]'); pg.wait_for_timeout(300); pg.fill('#np-name', 'campaign'); pg.check('input[name=np-sample][value="0"]', force=True); pg.click('#np-go'); pg.wait_for_timeout(1500)
     pg.evaluate("""()=>{const F=window.__forge,RW=window.RW;F.add('text',{...RW.T.text.def,text:'Game {n}',font:'title',size:4},{x:20,y:20});F.add('box',{...RW.T.box.def,w:20,h:14,content:'faint',value:'0'},{x:20,y:32});const d=F.doc();F.select(d.els.slice(-2).map(e=>e.id));F.group()}""")
     pg.wait_for_timeout(300)

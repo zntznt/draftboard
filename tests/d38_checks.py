@@ -12,7 +12,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(**({'proxy': {'server': px, 'bypass': '127.0.0.1'}, 'args': ['--ignore-certificate-errors']} if px else {}))
     ctx = b.new_context(viewport={'width': 1440, 'height': 900}, accept_downloads=True); pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto(f'http://127.0.0.1:{srv.server_port}/index.html'); pg.wait_for_timeout(1500)
+    pg.goto(f'http://127.0.0.1:{srv.server_port}/index.html#sample'); pg.wait_for_timeout(1500)
     # 1. units on synthetic input: lines (scaled, guides, magenta die), collisions, pencil, boxes
     u = pg.evaluate("""()=>{const C=window.DBChecks,host=document.createElement('div');document.body.appendChild(host);
      const mount=b=>{host.innerHTML=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50" width="50" height="50">${b}</svg>`;return host.firstChild};

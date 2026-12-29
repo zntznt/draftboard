@@ -1,7 +1,7 @@
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':__import__('os').environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']); ctx=b.new_context(viewport={'width':1440,'height':900}); pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(900)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(900)
     pg.fill('#ins-filter','card'); pg.wait_for_timeout(100); pg.click('[data-add=card]'); pg.wait_for_timeout(200)
     pg.click('[data-ic]'); pg.wait_for_timeout(150); pg.screenshot(path='/tmp/u1.png')
     pg.click('[data-pi=skull]'); pg.wait_for_timeout(150)

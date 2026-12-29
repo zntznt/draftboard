@@ -13,7 +13,7 @@ with sync_playwright() as p:
     px = os.environ.get('HTTPS_PROXY')
     b = p.chromium.launch(**({'proxy': {'server': px, 'bypass': '127.0.0.1'}, 'args': ['--ignore-certificate-errors']} if px else {}))
     pg = b.new_page(viewport={'width': 1440, 'height': 900}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto(f'http://127.0.0.1:{srv.server_port}/index.html'); pg.wait_for_timeout(1500)
+    pg.goto(f'http://127.0.0.1:{srv.server_port}/index.html#sample'); pg.wait_for_timeout(1500)
     pg.click('#t-vis')
     for seat, (d, flip) in SEATS.items():
         D, el = math.hypot(490, d), math.degrees(math.atan2(490, d)); fore = math.sin(math.radians(el))

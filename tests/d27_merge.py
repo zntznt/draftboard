@@ -9,7 +9,7 @@ bad=[]
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':os.environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']);pg=b.new_page(viewport={'width':1500,'height':1000})
     errs=[];pg.on('pageerror',lambda e:errs.append(str(e)[:300]))
-    pg.goto('file:///home/claude/rw-forge/index.html');pg.wait_for_timeout(1500)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample');pg.wait_for_timeout(1500)
     pg.click('[data-tab=data]');pg.set_input_files('#f-data','/tmp/d27.csv');pg.wait_for_timeout(400)
     pg.set_input_files('#f-img','/tmp/d27_tank.png');pg.wait_for_timeout(1200)
     d=pg.evaluate("()=>window.__forge.doc().data.map(x=>[x.name,x.cols.length,x.rows.length])")

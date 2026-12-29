@@ -36,7 +36,7 @@ async function open({ expose = {} } = {}) {
     const url = `http://127.0.0.1:${server.address().port}/index.html`;
     /* the editor on a fresh sample project, with its fonts in */
     const fresh = async () => {
-      await page.goto(url);
+      await page.goto(url + '#sample');
       await page.evaluate(() => localStorage.clear());
       await page.reload();
       await page.waitForFunction(() => window.__forge && window.RW);

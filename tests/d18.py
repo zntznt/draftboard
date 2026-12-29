@@ -11,7 +11,7 @@ with sync_playwright() as p:
     ctx.route('https://cdn.jsdelivr.net/**',route)
     pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.add_init_script("""window.__f={};window.claude={use:async n=>n==='downloads'?{save:async o=>{let d=o.data;if(d instanceof Blob)d=await d.arrayBuffer();let b='';new Uint8Array(d).forEach(c=>b+=String.fromCharCode(c));window.__f[o.filename]=btoa(b);return{status:'saved'}}}:null}""")
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(1200)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(1200)
     for sv in ['s0','s4','s11']:
         pg.click('#b-proj'); pg.click('[data-pf=new]'); pg.wait_for_timeout(300)
         pg.fill('#np-name','Kit '+sv); pg.check('input[name=np-sample][value="3"]',force=True); pg.check(f'input[name=np-style][value={sv}]',force=True); pg.click('#np-go'); pg.wait_for_timeout(3000)

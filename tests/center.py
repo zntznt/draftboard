@@ -12,7 +12,7 @@ JS=r"""async()=>{const RW=window.RW,K=40;const fams=new Set();RW.STYLES.forEach(
    const L=x-m.actualBoundingBoxLeft/K,R=x+m.actualBoundingBoxRight/K,T=y-m.actualBoundingBoxAscent/K,B=y+m.actualBoundingBoxDescent/K;rs.push([v,+((L+R)/2-5).toFixed(2),+((T+B)/2-5).toFixed(2),+(B-T).toFixed(2)])}
   out[s.name]=rs}return out}"""
 with sync_playwright() as p:
-    b=p.chromium.launch(proxy={'server':__import__('os').environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']); pg=b.new_page(); pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(600)
+    b=p.chromium.launch(proxy={'server':__import__('os').environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']); pg=b.new_page(); pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(600)
     r=pg.evaluate(JS)
     for k,v in r.items(): print(k.ljust(18),' '.join(f"{a}:{dx:+.2f},{dy:+.2f}" for a,dx,dy,h in v), ' h=',v[0][3])
     b.close()

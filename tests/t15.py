@@ -10,7 +10,7 @@ with sync_playwright() as p:
     pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.add_init_script("window.claude={use:async n=>n==='downloads'?{save:async o=>({status:'saved'})}:null}")
     # simulate old storage
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(900)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(900)
     print('proj', pg.text_content('#proj-name'), 'errs',errs)
     pg.click('[data-tab=style]'); pg.wait_for_timeout(400); pg.screenshot(path='/tmp/s1.png')
     pg.click('[data-sp="4"]'); pg.wait_for_timeout(400); pg.screenshot(path='/tmp/s2.png')

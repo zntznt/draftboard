@@ -9,7 +9,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 1440, 'height': 1000}, accept_downloads=True)
     ctx.grant_permissions(['clipboard-read', 'clipboard-write'])
     pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(1500)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(1500)
     pg.click('#b-proj'); pg.click('[data-pf=new]'); pg.wait_for_timeout(300)
     pg.fill('#np-name', 'styles'); pg.check('input[name=np-sample][value="1"]', force=True); pg.check('input[name=np-style][value=s0]', force=True); pg.click('#np-go'); pg.wait_for_timeout(2500)
     pg.click('[data-tab=style]'); pg.wait_for_timeout(500)

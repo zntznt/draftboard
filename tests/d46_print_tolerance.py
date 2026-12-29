@@ -9,7 +9,7 @@ fails, notes = [], []
 def ok(c, m): (notes if c else fails).append(m)
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1440, 'height': 1000}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(1500)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(1500)
     r = pg.evaluate("""async()=>{const F=window.__forge,o={};for(const ins of [0.6,1,1.4,2,2.5]){const f=await F.checkEl({id:'d'+ins,type:'card',p:{inset:ins},style:{}});o['i'+ins]=f.filter(x=>x.check==='drift').map(x=>x.msg)}
       o.def=(await F.checkEl({id:'dd',type:'card',p:{},style:{}})).map(x=>x.check);return o}""")
     ok(r['i0.6'] and r['i1'] and r['i1.4'], f"thin borders badged: {r['i1']}")

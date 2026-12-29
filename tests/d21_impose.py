@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':os.environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']);pg=b.new_page(viewport={'width':1400,'height':900})
     errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('file:///home/claude/rw-forge/index.html');pg.wait_for_timeout(1000)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample');pg.wait_for_timeout(1000)
     pg.click('#b-proj');pg.click('[data-pf=new]');pg.wait_for_timeout(300);pg.check('input[name=np-sample][value="0"]',force=True);pg.click('#np-go');pg.wait_for_timeout(1500)
     for typ,pre in [('card',{}),('note',{}),('tokens',{'count':1,'cols':1,'cropMarks':False})]:
         pg.evaluate("""([t,pp])=>{const f=window.__forge,d=f.doc();d.els=[];const RW=window.RW;const e={id:'e1',type:t,name:t,x:20,y:20,rot:0,op:1,p:{...JSON.parse(JSON.stringify(RW.T[t].def)),...pp},style:{},hidden:false,locked:false};d.els.push(e);f.draw();f.select(['e1'])}""",[typ,pre])
@@ -19,7 +19,7 @@ with sync_playwright() as p:
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':os.environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']);pg=b.new_page(viewport={'width':1400,'height':900})
     errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('file:///home/claude/rw-forge/index.html');pg.wait_for_timeout(1000)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample');pg.wait_for_timeout(1000)
     pg.click('#b-proj');pg.click('[data-pf=new]');pg.wait_for_timeout(300);pg.check('input[name=np-sample][value="0"]',force=True);pg.click('#np-go');pg.wait_for_timeout(1500)
     pg.evaluate("""()=>{const f=window.__forge,d=f.doc();d.els=[];const RW=window.RW;d.els.push({id:'e1',type:'card',name:'card',x:20,y:20,rot:0,op:1,p:{...JSON.parse(JSON.stringify(RW.T.card.def)),cutMarks:false},style:{},hidden:false,locked:false});f.draw();f.select(['e1'])}""")
     pg.wait_for_timeout(300);pg.click('[data-act=impose]');pg.wait_for_timeout(600)
@@ -38,7 +38,7 @@ with sync_playwright() as p:
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':os.environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']);pg=b.new_page(viewport={'width':1400,'height':900})
     errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('file:///home/claude/rw-forge/index.html');pg.wait_for_timeout(1000)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample');pg.wait_for_timeout(1000)
     pg.click('#b-proj');pg.click('[data-pf=new]');pg.wait_for_timeout(300);pg.check('input[name=np-sample][value="0"]',force=True);pg.click('#np-go');pg.wait_for_timeout(1500)
     pg.evaluate("""()=>{const f=window.__forge,d=f.doc();d.els=[];const RW=window.RW;d.els.push({id:'e1',type:'card',name:'card',x:20,y:20,rot:0,op:1,p:{...JSON.parse(JSON.stringify(RW.T.card.def)),cutMarks:false,bleed:0},style:{},hidden:false,locked:false});f.draw();f.select(['e1'])}""")
     pg.wait_for_timeout(300);pg.click('[data-act=impose]');pg.wait_for_timeout(600)
@@ -55,7 +55,7 @@ with sync_playwright() as p:
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':os.environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']);pg=b.new_page(viewport={'width':1400,'height':900})
     errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('file:///home/claude/rw-forge/index.html');pg.wait_for_timeout(1000)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample');pg.wait_for_timeout(1000)
     pg.click('#b-proj');pg.click('[data-pf=new]');pg.wait_for_timeout(300);pg.check('input[name=np-sample][value="0"]',force=True);pg.click('#np-go');pg.wait_for_timeout(1500)
     pg.evaluate("""()=>{const f=window.__forge,d=f.doc();d.els=[];const RW=window.RW;d.els.push({id:'e1',type:'card',name:'card',x:20,y:20,rot:0,op:1,p:{...JSON.parse(JSON.stringify(RW.T.card.def)),cutMarks:false},style:{},hidden:false,locked:false});f.draw();f.select(['e1'])}""")
     pg.wait_for_timeout(300);pg.check('#imp-b');pg.fill('#imp-m','6');pg.click('[data-act=impose]');pg.wait_for_timeout(600)

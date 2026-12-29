@@ -9,7 +9,7 @@ with sync_playwright() as p:
     ctx.route('https://cdn.jsdelivr.net/**',route); ctx.route('https://cdnjs.cloudflare.com/**',route); ctx.route('https://fonts.googleapis.com/**',lambda r:r.abort())
     pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: errs.append('console:'+m.text) if m.type=='error' and 'net::' not in m.text else None)
     pg.add_init_script("""window.__saved=[];window.claude={use:async n=>n==='downloads'?{save:async o=>{const d=o.data;let size=d.size||d.byteLength||d.length;window.__saved.push({f:o.filename,size});return{status:'saved'}}}:null}""")
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(1000)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(1000)
     for sty in [11,3,7,12]:
         pg.click('[data-tab=style]'); pg.wait_for_timeout(200); pg.click(f'#stylepane [data-sp="{sty}"]'); pg.wait_for_timeout(200)
         if sty==11: pg.click('#stylepane [data-sa=spec]'); pg.click('#stylepane [data-sa=page]'); pg.wait_for_timeout(300)

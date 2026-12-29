@@ -2,7 +2,7 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':__import__('os').environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']); ctx=b.new_context(viewport={'width':1440,'height':1100})
     pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(1500)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(1500)
     pg.click('[data-tab=style]'); pg.wait_for_timeout(300)
     pg.click('[data-sec=st-start] .sh'); pg.wait_for_timeout(300)
     pg.evaluate("()=>{const p=document.querySelector('#pane-style');p.scrollTop=380}"); pg.wait_for_timeout(300)

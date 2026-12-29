@@ -18,7 +18,7 @@ MOCK = """
 class _O(dict):
     def __setitem__(s, k, v): print(k, '→', v, flush=True); dict.__setitem__(s, k, v)
 OUT = _O()
-URL = 'file:///home/claude/rw-forge/index.html'
+URL = 'file:///home/claude/rw-forge/index.html#sample'
 with sync_playwright() as p:
     b = p.chromium.launch(proxy={'server': os.environ['HTTPS_PROXY']}, args=['--ignore-certificate-errors'])
     errs = []

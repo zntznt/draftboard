@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 icons=json.load(open('/tmp/icons.json'))
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':__import__('os').environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']); pg=b.new_page(viewport={'width':1300,'height':800})
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(600)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(600)
     html=pg.evaluate('''(icons)=>{const RW=window.RW;RW.setIcons(icons);const ids=[...Object.keys(icons),'star','skull','coin'];let h='';
      for(const [sn,ov] of [['Clean Euro',{}],['Clean Euro',{iconStyle:'outline'}],['Playground',{}],['8-bit Arcade',{}],['Blueprint',{}],['Dungeon Scrawl',{}]]){const st={...RW.STYLE_DEF,...RW.STYLES.find(s=>s.name===sn).style,...ov};
       h+='<div style="background:'+st.paper+';margin:4px;padding:6px;display:flex;gap:10px;align-items:center"><span style="font:11px sans-serif;color:#888;width:120px">'+sn+' '+(ov.iconStyle||st.iconStyle)+'</span>';

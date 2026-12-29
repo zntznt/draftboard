@@ -17,7 +17,7 @@ def check(dl, want_ext, label):
 with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 1440, 'height': 900}, accept_downloads=True)
     pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto(f'http://127.0.0.1:{srv.server_port}/index.html'); pg.wait_for_timeout(1500)
+    pg.goto(f'http://127.0.0.1:{srv.server_port}/index.html#sample'); pg.wait_for_timeout(1500)
     if pg.evaluate('typeof window.claude') != 'undefined': fails.append('a Claude host is present')
     pg.click('#b-proj'); pg.click('[data-pf=new]'); pg.wait_for_timeout(300)
     pg.fill('#np-name', 'pages'); pg.check('input[name=np-sample][value="1"]', force=True); pg.click('#np-go'); pg.wait_for_timeout(2500)

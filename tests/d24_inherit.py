@@ -9,7 +9,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(proxy={'server': os.environ['HTTPS_PROXY']}, args=['--ignore-certificate-errors'])
     pg = b.new_page(viewport={'width': 1400, 'height': 950})
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.evaluate("localStorage.clear()"); pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(1000)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.evaluate("localStorage.clear()"); pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(1000)
     E = lambda js: pg.evaluate(js)
     def newproj(name, style):
         pg.click('#b-proj'); pg.click('[data-pf=new]'); pg.wait_for_timeout(300); pg.fill('#np-name', name)

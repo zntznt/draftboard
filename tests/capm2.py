@@ -2,7 +2,7 @@ from playwright.sync_api import sync_playwright
 import json
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':__import__('os').environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']); pg=b.new_page()
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(500)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(500)
     fams=pg.evaluate("Object.keys(window.RW.FONT_META)")
     meta=pg.evaluate("window.RW.FONT_META")
     links=''.join(f'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family={f.replace(" ","+")}:wght@{meta[f]}&display=block">' for f in fams)

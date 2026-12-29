@@ -4,7 +4,7 @@ types=sys.argv[1].split(',')
 styles=sys.argv[2].split(',') if len(sys.argv)>2 else ['Clean Euro','Dungeon Scrawl','8-bit Arcade','Blueprint']
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':__import__('os').environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']); pg=b.new_page(viewport={'width':1500,'height':900})
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(700); pg.evaluate('w=>window.__CW=w', int(sys.argv[3]) if len(sys.argv)>3 else 340)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(700); pg.evaluate('w=>window.__CW=w', int(sys.argv[3]) if len(sys.argv)>3 else 340)
     for t in types:
         html=pg.evaluate('''([t,names])=>{const RW=window.RW;const S=names.map(n=>RW.STYLES.find(s=>s.name===n));const fams=new Set();S.forEach(s=>{const st={...RW.STYLE_DEF,...s.style};[st.font,st.labelFont,st.bodyFont].forEach(f=>fams.add(f))});
          const link=[...fams].filter(f=>RW.FONT_META[f]).map(f=>'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family='+f.replace(/ /g,'+')+'&display=block">').join('');

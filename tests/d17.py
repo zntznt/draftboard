@@ -11,7 +11,7 @@ with sync_playwright() as p:
     ctx.route('https://cdn.jsdelivr.net/**',route); ctx.route('https://cdnjs.cloudflare.com/**',route)
     pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.add_init_script("""window.__f={};window.claude={use:async n=>n==='downloads'?{save:async o=>{let d=o.data;if(d instanceof Blob)d=await d.arrayBuffer();let s;if(typeof d==='string')s=btoa(unescape(encodeURIComponent(d)));else{let b='';new Uint8Array(d).forEach(c=>b+=String.fromCharCode(c));s=btoa(b)}window.__f[o.filename]=s;return{status:'saved'}}}:null}""")
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(1200)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(1200)
     pg.click('#b-proj'); pg.click('[data-pf=new]'); pg.wait_for_timeout(300); pg.fill('#np-name','Sheets'); pg.click('#np-go'); pg.wait_for_timeout(1500)
     pg.evaluate("()=>window.__forge.select([])"); pg.wait_for_timeout(200)
     pg.select_option('#sh-new','Half A4 (landscape)'); pg.click('[data-act=sheetadd]'); pg.wait_for_timeout(400)

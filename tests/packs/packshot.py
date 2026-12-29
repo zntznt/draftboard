@@ -6,7 +6,7 @@ name,out=sys.argv[1],sys.argv[2];sample=sys.argv[3] if len(sys.argv)>3 else '1'
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':os.environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']);pg=b.new_page(viewport={'width':1500,'height':1100})
     errs=[];pg.on('pageerror',lambda e:errs.append(str(e)[:300]))
-    pg.goto('file:///home/claude/rw-forge/index.html');pg.wait_for_timeout(1200)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample');pg.wait_for_timeout(1200)
     i=pg.evaluate('n=>window.RW.STYLES.findIndex(s=>s.name===n)',name)
     if i<0: print('no style named',name); sys.exit(1)
     pg.click('#b-proj');pg.click('[data-pf=new]');pg.wait_for_timeout(300)

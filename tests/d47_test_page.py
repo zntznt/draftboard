@@ -8,7 +8,7 @@ fails, notes = [], []
 def ok(c, m): (notes if c else fails).append(m)
 with sync_playwright() as p:
     b = p.chromium.launch(); ctx = b.new_context(viewport={'width': 1440, 'height': 1000}, accept_downloads=True); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(2500)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(2500)
     r = pg.evaluate("""async()=>{const X=window.__playtest;X.set({testPage:true,compare:[],duplex:false,lowInk:false});const a=await X.buildPlaytest();
       X.set({compare:['Riso Pop','Ledger & Ink']});const c=await X.buildPlaytest();X.set({compare:[],testPage:false});const z=await X.buildPlaytest();
       return{n:a.main.length,last:a.main[a.main.length-1].svg,cmpTests:c.main.filter(p=>/Print test/.test(p.svg)).map(p=>p.svg),off:z.main.filter(p=>/Print test/.test(p.svg)).length,th:window.__forge.doc().theme}}""")

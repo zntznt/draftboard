@@ -14,7 +14,7 @@ with sync_playwright() as p:
     ctx.route('https://cdn.jsdelivr.net/**',route)
     pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e))); toasts=[]
     pg.add_init_script("""window.__f={};window.claude={use:async n=>n==='downloads'?{save:async o=>{let d=o.data;if(d instanceof Blob)d=await d.arrayBuffer();let s;if(typeof d==='string')s=btoa(unescape(encodeURIComponent(d)));else{let b='';new Uint8Array(d).forEach(c=>b+=String.fromCharCode(c));s=btoa(b)}window.__f[o.filename]=s;return{status:'saved'}}}:null}""")
-    pg.goto(f'http://127.0.0.1:{srv.server_port}/index.html'); pg.wait_for_timeout(1200)
+    pg.goto(f'http://127.0.0.1:{srv.server_port}/index.html#sample'); pg.wait_for_timeout(1200)
     for sv,name in [('s18','tal'),('s20','sur'),('s21','grn'),('s22','led')]:
         pg.click('#b-proj'); pg.click('[data-pf=new]'); pg.wait_for_timeout(300)
         pg.fill('#np-name',name); pg.check('input[name=np-sample][value="1"]',force=True); pg.check(f'input[name=np-style][value={sv}]',force=True); pg.click('#np-go'); pg.wait_for_timeout(3500)

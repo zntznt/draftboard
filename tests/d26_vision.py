@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':os.environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']);pg=b.new_page(viewport={'width':1500,'height':1000})
     errs=[];pg.on('pageerror',lambda e:errs.append(str(e)[:300]))
-    pg.goto('file:///home/claude/rw-forge/index.html');pg.wait_for_timeout(1500)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample');pg.wait_for_timeout(1500)
     pg.click('#b-proj');pg.click('[data-pf=new]');pg.wait_for_timeout(300)
     pg.check('input[name=np-sample][value="1"]',force=True);pg.check('input[name=np-style][value=s0]',force=True);pg.click('#np-go');pg.wait_for_timeout(3000)
     pg.click('#t-vis');pg.click('#vis-c [data-v="protan"]');pg.click('#vis-a [data-v="40"]')

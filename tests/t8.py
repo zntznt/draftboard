@@ -10,7 +10,7 @@ with sync_playwright() as p:
     ctx.route('https://cdn.jsdelivr.net/**',route); ctx.route('https://cdnjs.cloudflare.com/**',route)
     pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.add_init_script("""window.__f={};window.claude={use:async n=>n==='downloads'?{save:async o=>{let d=o.data;if(d instanceof Blob)d=await d.arrayBuffer();let s;if(typeof d==='string')s=btoa(unescape(encodeURIComponent(d)));else{let b='';new Uint8Array(d).forEach(c=>b+=String.fromCharCode(c));s=btoa(b)}window.__f[o.filename]=s;return{status:'saved'}}}:null}""")
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(900)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(900)
     pg.keyboard.press('Control+e'); pg.wait_for_timeout(200)
     for scope,fmt in [('board','svg'),('board','pdf'),('each','svg'),('all','sym')]:
         pg.check(f'input[name=scope][value={scope}]',force=True); pg.check(f'input[name=fmt][value={fmt}]',force=True); pg.click('#ex-go'); pg.wait_for_timeout(2500)

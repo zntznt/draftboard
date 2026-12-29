@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 cases=[c.split('|') for c in sys.argv[2].split(';')]; CW=int(sys.argv[3]) if len(sys.argv)>3 else 600
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':__import__('os').environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']); pg=b.new_page(viewport={'width':1300,'height':800})
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(600)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(600)
     html=pg.evaluate('''([cases,CW])=>{const RW=window.RW;const fams=new Set();let h='';
      for(const [t,pn,sn] of cases){const s=RW.STYLES.find(x=>x.name===sn);const st={...RW.STYLE_DEF,...s.style};[st.font,st.labelFont,st.bodyFont].forEach(f=>fams.add(f));const T=RW.T[t];const pp=pn==='default'?{}:(T.pre.find(q=>q[0]===pn)||[0,{}])[1];
       const b=RW.build(t,{...T.def,...pp},st),d=RW.takeDefs();const sc=Math.min(CW/b.w,500/b.h,30);

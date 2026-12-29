@@ -3,7 +3,7 @@ Change = doc JSON, localStorage, DOM, view, toast, download, clipboard, file-pic
 import os, json, sys
 from playwright.sync_api import sync_playwright
 
-URL = 'file:///home/claude/rw-forge/index.html'
+URL = 'file:///home/claude/rw-forge/index.html#sample'
 HOOK = """
 window.__fx={dl:0,clip:0,file:0,open:0};
 const _c=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.download)window.__fx.dl++;else _c.call(this)};

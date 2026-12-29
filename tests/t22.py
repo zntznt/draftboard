@@ -12,7 +12,7 @@ with sync_playwright() as p:
         r.continue_()
     ctx.route('**/cdnjs.cloudflare.com/**',route); ctx.route('**/cdn.jsdelivr.net/**',route)
     pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e))); pg.on('console',lambda m: errs.append(m.text) if m.type=='error' and 'font' not in m.text.lower() else None)
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(1200)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(1200)
     # insert tab has Layout items
     print('layout items',pg.evaluate("()=>[...document.querySelectorAll('#pane-insert *')].filter(e=>/Panel|Divider|Page texture/.test(e.textContent)&&e.children.length<3).length"))
     # style tab

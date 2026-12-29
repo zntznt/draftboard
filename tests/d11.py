@@ -4,7 +4,7 @@ F='/mnt/skills/examples/canvas-design/canvas-fonts/'
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':__import__('os').environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']); ctx=b.new_context(viewport={'width':1440,'height':1000})
     pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(1500)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(1500)
     pg.click('[data-tab=style]'); pg.wait_for_timeout(300)
     pg.set_input_files('#f-font',[F+'NothingYouCouldDo-Regular.ttf',F+'InstrumentSerif-Italic.ttf',F+'InstrumentSerif-Regular.ttf',F+'WorkSans-Bold.ttf',F+'WorkSans-BoldItalic.ttf',F+'WorkSans-Regular.ttf'])
     pg.wait_for_timeout(1500)

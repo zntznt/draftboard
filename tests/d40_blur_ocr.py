@@ -14,7 +14,7 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={'width': 1440, 'height': 900}); errs = []; ext = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.on('request', lambda r: None if r.url.startswith(('http://127.0.0.1', 'data:', 'blob:')) else ext.append(r.url))
-    pg.goto(f'http://127.0.0.1:{srv.server_port}/index.html'); pg.wait_for_timeout(2000)
+    pg.goto(f'http://127.0.0.1:{srv.server_port}/index.html#sample'); pg.wait_for_timeout(2000)
     t = time.time(); r = pg.evaluate("async()=>window.__forge.runBlur()"); info['sample'] = f"{r['labels']} labels, {r['fails']} flagged, {time.time()-t:.1f} s"
     if r['labels'] < 50: fails.append(f'sample sheet: only {r["labels"]} labels read')
     if r['fails']: fails.append(f'sample sheet: {r["fails"]} flagged ' + json.dumps([x['msg'] for v in pg.evaluate("()=>[...window.__forge.blurFindings().values()]") for x in v]))

@@ -6,7 +6,7 @@ ovr=json.loads(sys.argv[2]); styles=sys.argv[3].split(',') if len(sys.argv)>3 el
 FILES=[f for f in (sys.argv[4].split(',') if len(sys.argv)>4 else []) if f]
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':__import__('os').environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']); pg=b.new_page(viewport={'width':1400,'height':900})
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(800)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(800)
     for fp in FILES:
         fam,wt,it=fp.split('|')[1:] if '|' in fp else (None,None,None)
         path=fp.split('|')[0]; data=base64.b64encode(open(path,'rb').read()).decode()

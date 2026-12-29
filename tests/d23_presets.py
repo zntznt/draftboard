@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     b=p.chromium.launch(proxy={'server':os.environ['HTTPS_PROXY']},args=['--ignore-certificate-errors']);pg=b.new_page(viewport={'width':1400,'height':900})
     errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-    pg.goto('file:///home/claude/rw-forge/index.html');pg.wait_for_timeout(1000)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample');pg.wait_for_timeout(1000)
     pg.click('#b-proj');pg.click('[data-pf=new]');pg.wait_for_timeout(300);pg.check('input[name=np-sample][value="0"]',force=True);pg.click('#np-go');pg.wait_for_timeout(1500)
     pg.evaluate("""()=>{const f=window.__forge,d=f.doc(),RW=window.RW;const mk=(id,p)=>({id,type:'track',name:id,x:20,y:20+(id==='b'?30:0),rot:0,op:1,p:{...JSON.parse(JSON.stringify(RW.T.track.def)),...p},style:{},hidden:false,locked:false});d.els=[mk('a',{count:7,marks:'*/2:+1'}),mk('b',{})];f.draw();f.select(['a'])}""");pg.wait_for_timeout(300)
     pg.fill('#pre-name','Bonus every 2nd');pg.click('[data-act=presave]');pg.wait_for_timeout(300)

@@ -5,7 +5,7 @@ fails, notes = [], []
 def ok(c, m): (notes if c else fails).append(m)
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1440, 'height': 1000}); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(1500)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(1500)
     r = pg.evaluate("""async()=>{const RW=window.RW,F=window.__forge,o={};
       const run=async(p,st)=>(await F.checkEl({id:'h'+Math.random(),type:'hexmap',p,style:{...RW.STYLE_DEF,...st}})).filter(x=>x.check==='cue');
       o.fill=await run({},{terrainMark:'fill'});o.both=await run({},{terrainMark:'fill+pattern'});o.pat=await run({},{terrainMark:'pattern'});

@@ -9,7 +9,7 @@ with sync_playwright() as p:
     ctx.route('https://cdn.jsdelivr.net/**',route)
     pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
     pg.add_init_script("""window.__saved=null;window.claude={use:async n=>n==='downloads'?{save:async o=>{window.__saved={filename:o.filename,size:(o.data.byteLength||o.data.length),head:typeof o.data==='string'?o.data.slice(0,60):String.fromCharCode(...new Uint8Array(o.data).slice(0,8))};return{status:'saved'}}}:null}""")
-    pg.goto('file:///home/claude/rw-forge/index.html'); pg.wait_for_timeout(800)
+    pg.goto('file:///home/claude/rw-forge/index.html#sample'); pg.wait_for_timeout(800)
     # composite: track preset, ladder, summary
     pg.click('#presets button[data-pr="2"]'); pg.click('#add')
     pg.click('#types button[data-t=ladder]'); pg.click('#add')

@@ -18,7 +18,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(**({'proxy': {'server': px, 'bypass': '127.0.0.1'}, 'args': ['--ignore-certificate-errors']} if px else {}))
     ctx = b.new_context(viewport={'width': 1440, 'height': 900}, accept_downloads=True); pg = ctx.new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.goto(f'http://127.0.0.1:{srv.server_port}/index.html'); pg.wait_for_timeout(2000)
+    pg.goto(f'http://127.0.0.1:{srv.server_port}/index.html#sample'); pg.wait_for_timeout(2000)
     # 1. layout arithmetic
     L = pg.evaluate("""()=>{const P=window.__playtest,A=P.PT_PAPER;return{
       a4onA4:P.ptLayout(210,297,A.a4,'fit'),a4onLetter:P.ptLayout(210,297,A.letter,'fit'),pad:P.ptLayout(100,120,A.letter,'fit'),padOne:P.ptLayout(100,120,A.letter,'one'),

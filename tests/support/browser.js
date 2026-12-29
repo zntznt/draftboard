@@ -1,6 +1,6 @@
 /* Serves this checkout on a free port and opens the editor in headless Chrome, for the node tests that need the real app.
    PLAYWRIGHT: path of the playwright module, if require('playwright') does not find it.
-   CHROMIUM: path of a browser, if playwright's own is not installed. BROWSER: firefox or webkit instead of Chrome, with playwright's own. */
+   CHROMIUM, FIREFOX, WEBKIT: path of a browser, if playwright's own is not installed. BROWSER: firefox or webkit instead of Chrome, with playwright's own. */
 const http = require('http'), fs = require('fs'), path = require('path');
 const browsers = require(process.env.PLAYWRIGHT || 'playwright'), BROWSER = process.env.BROWSER || 'chromium';
 const ROOT = path.join(__dirname, '..', '..');
@@ -23,7 +23,7 @@ async function open({ expose = {} } = {}) {
   let browser;
   const close = async () => { if (browser) await browser.close(); server.close(); };
   try {
-    browser = await browsers[BROWSER].launch(process.env.CHROMIUM && BROWSER === 'chromium' ? { executablePath: process.env.CHROMIUM } : {});
+    browser = await browsers[BROWSER].launch(process.env[BROWSER.toUpperCase()] ? { executablePath: process.env[BROWSER.toUpperCase()] } : {});
     const page = await (await browser.newContext({ viewport: { width: 1500, height: 1000 } })).newPage();
     page.setDefaultTimeout(120000);
     page.on('pageerror', e => errors.push(String(e)));

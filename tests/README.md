@@ -30,6 +30,7 @@ What it covers, among other things:
 - `d96_send_to_tester.js`: the file for a tester holds the game and nothing that is only for the designer; in another browser it opens on the table, where nothing in the game can be changed, and notes are kept and copied (runs from any checkout)
 - `d97_tester_notes.js`: a tester's pasted reply goes under the version it names, beside the designer's own note, shows in *Try it*, survives a reload, is never sent to another tester and is removed only after a second click (runs from any checkout)
 - `d98_phone.js`: every kind of game a tester opens on a phone is played with real touches: nothing is out of reach or too small, two fingers zoom, pieces and piles move, boxes are written in, and rules and notes are in a drawer (Chrome only; runs from any checkout)
+- `d99_resume.js`: a game that is going on is there again after a reload, for the designer and for a tester, takes along what was changed in between, and goes with its project (runs from any checkout)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks
@@ -64,6 +65,6 @@ bash tests/setup.sh
 bash tests/run_all.sh
 ```
 
-`d55` to `d74` run from any checkout. `d55`, `d56`, `d59`, `d60` and `d62` to `d74` drive the editor through Playwright for node: set `PLAYWRIGHT` to the module's path if `require('playwright')` does not find it, and `CHROMIUM` to a browser if Playwright's own is not installed.
+`d55` to `d74` run from any checkout. `d55`, `d56`, `d59`, `d60` and `d62` to `d74` drive the editor through Playwright for node: set `PLAYWRIGHT` to the module's path if `require('playwright')` does not find it, and `CHROMIUM` to a browser if Playwright's own is not installed. `BROWSER=firefox` or `BROWSER=webkit` runs them in another browser; WebKit is the engine of Safari.
 
 Making the other scripts path-independent is an open task.

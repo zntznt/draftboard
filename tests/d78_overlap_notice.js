@@ -25,7 +25,7 @@ const { open } = require('./support/browser.js');
     ok(await at() === places, 'something was moved');
     await clear(); await field('Map', 'rows', 8); await rest(); ok(!await said(), `what overlaps already is said again: "${await said()}"`);
     /* typed figure by figure, it is said once the typing rests, against what was there before */
-    await start(); await page.evaluate(() => __forge.select([__forge.doc().els[0].id])); await page.locator('#inspector [data-src=p][data-k=cols]').first().click(); await page.keyboard.press('Control+a'); await page.keyboard.type('11', { delay: 120 }); await rest(); ok(/Map now overlaps Key and Turns\b/.test(await said()), `typed: "${await said()}"`);
+    await start(); await page.evaluate(() => __forge.select([__forge.doc().els[0].id])); await page.locator('#inspector [data-src=p][data-k=cols]').first().click(); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('11', { delay: 120 }); await rest(); ok(/Map now overlaps Key and Turns\b/.test(await said()), `typed: "${await said()}"`);
     await start([], { cols: 11 }); await field('Map', 'cols', 1); await page.waitForTimeout(150); await field('Map', 'cols', 11); await rest(); ok(!await said(), `made smaller and as large again at once: "${await said()}"`);
     /* larger hexes, a longer text, a deck that gets more cards from its table */
     await start(); await field('Map', 'hex', 40); await rest(); ok(/Map now overlaps Key/.test(await said()), `larger hexes: "${await said()}"`);

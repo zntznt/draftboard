@@ -9,9 +9,10 @@
    - The game's other sheets lie beside the table, and so do notes. A note belongs to the state of the game it was written about: it is kept
      in the project, by the number of its try-out, so it is in every file and backup, and undoing a change to the game leaves it alone.
    - A try-out keeps a full copy of the project first, when it differs from the last copy (versions.js).
+   - A game that is going on is kept in this browser after every move, so it is there again after a reload, or when a phone has put the page away.
    The editor hands in what this needs (window.DBPlay(api)). */
 window.DBPlay=function(api){
-const {$,esc,toast,PTX,draw,closeModals,curId,keep,saveSoon,hexSpots,spaceSpots,WRITE,RW,styles,applyStyle,fontsIn}=api,D=api.doc,r2=n=>Math.round(n*100)/100;
+const {$,esc,toast,PTX,draw,closeModals,curId,keep,saveSoon,hexSpots,spaceSpots,WRITE,RW,styles,applyStyle,fontsIn,rawOf}=api,D=api.doc,r2=n=>Math.round(n*100)/100;
 /* G, the table: {pid, view: 'cards', 'board' or 's:' and the id of a sheet to fill in, papers: those sheets, as a board is, ink: what is written, by the
    id of its sheet, pen: 't' write, and cross small boxes, 'x' cross any, 'd' draw, 'rub' or '' for moving pieces, nd: how many dice, dice: [{v, held}], on: the piece looked at, pasts: what each view was before each move, sheets: [{name, svg}], v: the
    number of this try-out,
@@ -206,11 +207,25 @@ function render(){const V=[...(G.bits.size?[['board',G.board.name]]:[]),...(G.al
 function act(a,d){if(a==='undo')return undo();if(a==='roll')return roll();if(a==='in-z'||a==='out-z'){const r=$('#play-table').getBoundingClientRect();return zoomTo(G.z*(a==='in-z'?1.4:1/1.4),r.x+r.width/2,r.y+r.height/2)}if(a==='draw'&&!cards())return drawOn();
  mark();if(a==='setup'){begin();G.ink[here().id]=[];G.dice=[];G.roll='';if(G.view==='board')setUp();$('#play-roll').textContent='';tableNow();return sideNow()}
  if(a==='draw')take(1,d);else if(a==='out'){if(G.out.length)G.hand.push(G.out.pop())}else if(a==='new'){G.out.push(...G.hand);G.hand=[];G.on=null;take(G.n)}else if(a==='shuffle'){begin();deal()}tableNow();if(a!=='draw'&&a!=='out')sideNow()}
+/* ---- a game that is going on, kept in a database of its own: {id: the project, and what G needs to go on}, with the boxes and hexes as they were,
+   so that what lies on them goes with them when the project has changed since. Taking moves back does not go further than the reload ---- */
+const tables=(mode,ask)=>new Promise((ok,no)=>{const r=indexedDB.open('rwforge-tables',1);r.onupgradeneeded=()=>r.result.createObjectStore('tables',{keyPath:'id'});r.onerror=()=>no(r.error);r.onsuccess=()=>{const db=r.result,t=db.transaction('tables',mode),q=ask(t.objectStore('tables'));t.oncomplete=()=>{db.close();ok(q&&q.result)};t.onerror=t.onabort=()=>{db.close();no(t.error)}}});
+const KEPT=['v','view','deck','pile','hand','down','out','at','ink','dice','roll','nd','die','n','pen','look'],going=()=>!!G&&(G.going||Object.values(G.pasts).some(L=>L.length)),plan=({id,i,name,w,h,spots,spaces,parts})=>({id,i,name,w,h,spots,spaces,parts});
+let keepT=0;
+/* without room or a database a game lasts as long as the page, as before */
+function keepTable(){clearTimeout(keepT);if(!going()||rawOf(G.pid)===null)return;const t={id:G.pid,board:plan(G.board),papers:G.papers.map(plan),bits:new Map([...G.bits].map(([k,p])=>[k,{w:p.w,h:p.h}]))};for(const k of KEPT)t[k]=G[k];return tables('readwrite',s=>s.put(t)).catch(()=>{})}
+for(const t of ['pointerup','click','keydown','change'])$('#m-play').addEventListener(t,()=>{clearTimeout(keepT);keepT=setTimeout(keepTable,200)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)keepTable()});
+/* the tables of projects that are gone */
+tables('readwrite',s=>{const q=s.getAllKeys();q.onsuccess=()=>{for(const id of q.result)if(rawOf(id)===null&&id!==curId())s.delete(id)};return q}).catch(()=>{});
+/* the table as it was left in this browser */
+async function kept(){const pid=curId(),t=await tables('readonly',s=>s.get(pid)).catch(()=>null);if(!t||curId()!==pid||G&&G.pid===pid&&going())return;const g={pid,pasts:{},z:1,on:null,going:true,board:t.board,papers:t.papers,bits:t.bits};for(const k of KEPT)g[k]=t[k];if(g.look.i>=styles().length)g.look={i:-1,draft:g.look.draft};
+ /* boxes are where they were only once the fonts are in */await fontsIn(PTX.turn(g.look.i<0?D().theme:{...RW.STYLE_DEF,...styles()[g.look.i].style},false,g.look.draft)).catch(()=>{});if(curId()===pid&&!(G&&G.pid===pid&&going()))G=g}
 /* how many dice the game's own words ask for: "Roll 3 dice" */
 const asks=()=>{const m=JSON.stringify(D().els).match(/\b([2-9]) (?:dice|d(?:4|6|8|10|12|20))\b/i);return m?+m[1]:0};
-async function openPlay(){closeModals();
+async function openPlay(){closeModals();if(!(G&&G.pid===curId()&&going()))await kept();
  /* a game that was going on goes on, with the pieces and sheets as they are now */
- if(G&&G.pid===curId()&&Object.values(G.pasts).some(L=>L.length)){/* what was moved or made larger meanwhile takes along what lies on it */const was={board:G.board,papers:G.papers,bits:G.bits},some=read();if(some||G.papers.length){carryAll(was);settle();if(cards()?!G.all.size:!here()||G.view==='board'&&!G.bits.size)G.view=firstView();render();$('#m-play').hidden=false;$('#m-play .phead .pri').focus();toast(`This game goes on where you were. ${cards()?'Shuffle all':G.view==='board'?'Set up again':'New sheet'} starts over`,4000);return begin()}}
+ if(G&&G.pid===curId()&&going()){/* what was moved or made larger meanwhile takes along what lies on it */const was={board:G.board,papers:G.papers,bits:G.bits},some=read();if(some||G.papers.length){carryAll(was);settle();if(cards()?!G.all.size:!here()||G.view==='board'&&!G.bits.size)G.view=firstView();render();$('#m-play').hidden=false;$('#m-play .phead .pri').focus();toast(`This game goes on where you were. ${cards()?'Shuffle all':G.view==='board'?'Set up again':'New sheet'} starts over`,4000);return begin()}}
  const n=G?G.n:5;G={pid:curId(),look:{i:-1,draft:false},pasts:{},n,die:6,nd:1,dice:[],ink:{},pen:'',papers:[],roll:'',z:1,at:new Map(),on:null,view:'cards',pile:[],hand:[],down:[],out:[]};const some=read();if(!some&&!G.papers.length){G=null;return toast('There is nothing to play with yet: no cards, no counters and no sheet to fill in. Add some, or start a new project from one of the games.',7000)}
  if(G.all.size)deal();setUp();G.view=firstView();if(G.view[1]===':')G.pen='t';G.nd=asks()||(G.view[1]===':'?2:1);render();$('#m-play').hidden=false;$('#m-play .phead .pri').focus();begin()}
 let redrawT=0;const redraw=()=>{draw();if(shown()&&G&&G.pid===curId()){follow();if(shown()){tableNow();const b=$('#play-side .pbig');if(b&&G.on)b.innerHTML=art(pieceAt(G.on),!cards()&&G.at.has(G.on)&&G.at.get(G.on).b)}}};

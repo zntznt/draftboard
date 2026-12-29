@@ -61,7 +61,7 @@ function rowBack(i){const r=W.diff.rows[i],t=(D().data||[]).find(q=>q.id===r.now
 async function act(a){const v=W.all.find(q=>q.n===W.n);
  if(a==='form'){W.form=W.form||{text:'',by:'',v:0};render();$('#vt-text').focus();return}
  if(a==='untell'){W.form=null;render();$('#ver-body [data-ver="form"]').focus();return}
- if(a==='tell'){const F=W.form,/* without the marks a mail program puts before quoted lines */text=F.text.replace(HEAD,'').replace(/^[ \t]*(>[ \t]?)+/gm,'').replace(/\n\s*\n(\s*\n)+/g,'\n\n').trim();if(!text){$('#vt-text').focus();return toast('Paste what they wrote first')}if(!F.v){$('#vt-v').focus();return toast('Pick the version they played')}
+ if(a==='tell'){const F=W.form,/* without the marks a mail program puts before quoted lines */text=F.text.replace(/\r\n?/g,'\n').replace(HEAD,'').replace(/^[ \t]*(>[ \t]?)+/gm,'').replace(/\n\s*\n(\s*\n)+/g,'\n\n').trim();if(!text){$('#vt-text').focus();return toast('Paste what they wrote first')}if(!F.v){$('#vt-v').focus();return toast('Pick the version they played')}
   play().tell(F.v,F.by,text);W.form=null;look(F.v);$(`#ver-body [data-vn="${F.v}"]`).focus();return toast(`Added to version ${F.v}`)}
  if(a==='save'){const had=W.all[0]&&W.all[0].n,n=await keep('hand');if(n)toast(n===had?`Nothing has changed since version ${n}`:`Saved version ${n}`);return openVersions()}
  const files=await filesOf(v).catch(()=>({images:[],fonts:[]}));if(!W||W.pid!==curId())return;

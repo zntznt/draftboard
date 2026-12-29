@@ -26,7 +26,7 @@ const { open } = require('./support/browser.js');
     await kept('a piece\'s name', async () => { await page.evaluate(() => __forge.select([__forge.doc().els[0].id])); await field('#inspector [data-src=nm]', 'North edge'); }, () => __forge.doc().els[0].name, 'North edge');
     await kept('a size of the designer\'s own', async () => { await page.evaluate(() => { __forge.select([]); document.querySelector('#inspector [data-act=sizeadd]').click(); }); }, () => __forge.doc().sizes.length, 1);
     await kept('a swatch', async () => { await page.evaluate(() => { __forge.select([]); document.querySelector('#inspector [data-act=addsw]').click(); }); }, () => __forge.doc().swatches.length, 1);
-    await kept('a name given in the layers list', async () => { await page.evaluate(() => __forge.select([])); await page.click('.tabs [data-tab=layers]'); await page.dblclick('#layers [data-lid]'); await page.keyboard.press('Control+a'); await page.keyboard.type('Top'); await page.keyboard.press('Enter'); }, () => __forge.doc().els.filter(e => e.name === 'Top').length, 1);
+    await kept('a name given in the layers list', async () => { await page.evaluate(() => __forge.select([])); await page.click('.tabs [data-tab=layers]'); await page.dblclick('#layers [data-lid]'); await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.type('Top'); await page.keyboard.press('Enter'); }, () => __forge.doc().els.filter(e => e.name === 'Top').length, 1);
     /* the page closes at once, or with the cursor still in the field; and while edits keep coming */
     await start(); await edit(page, 'Low water'); await reload();
     ok(await text(page) === 'Low water', `an edit right before a reload: ${await text(page)}`);

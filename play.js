@@ -223,7 +223,7 @@ async function kept(){const pid=curId(),t=await tables('readonly',s=>s.get(pid))
  /* boxes are where they were only once the fonts are in */await fontsIn(PTX.turn(g.look.i<0?D().theme:{...RW.STYLE_DEF,...styles()[g.look.i].style},false,g.look.draft)).catch(()=>{});if(curId()===pid&&!(G&&G.pid===pid&&going()))G=g}
 /* how many dice the game's own words ask for: "Roll 3 dice" */
 const asks=()=>{const m=JSON.stringify(D().els).match(/\b([2-9]) (?:dice|d(?:4|6|8|10|12|20))\b/i);return m?+m[1]:0};
-async function openPlay(){closeModals();if(!(G&&G.pid===curId()&&going()))await kept();
+async function openPlay(){closeModals();$('#sent-body').innerHTML='';/* it may hold the same notes */if(!(G&&G.pid===curId()&&going()))await kept();
  /* a game that was going on goes on, with the pieces and sheets as they are now */
  if(G&&G.pid===curId()&&going()){/* what was moved or made larger meanwhile takes along what lies on it */const was={board:G.board,papers:G.papers,bits:G.bits},some=read();if(some||G.papers.length){carryAll(was);settle();if(cards()?!G.all.size:!here()||G.view==='board'&&!G.bits.size)G.view=firstView();render();$('#m-play').hidden=false;$('#m-play .phead .pri').focus();toast(`This game goes on where you were. ${cards()?'Shuffle all':G.view==='board'?'Set up again':'New sheet'} starts over`,4000);return begin()}}
  const n=G?G.n:5;G={pid:curId(),look:{i:-1,draft:false},pasts:{},n,die:6,nd:1,dice:[],ink:{},pen:'',papers:[],roll:'',z:1,at:new Map(),on:null,view:'cards',pile:[],hand:[],down:[],out:[]};const some=read();if(!some&&!G.papers.length){G=null;return toast('There is nothing to play with yet: no cards, no counters and no sheet to fill in. Add some, or start a new project from one of the games.',7000)}
@@ -247,6 +247,9 @@ $('#m-play').addEventListener('click',e=>{const b=e.target.closest('button');if(
  if(d.pcard||d.pdown)drawer('side');else if(G.drawer==='side'&&(d.psheet||d.plift!==undefined||d.paside!==undefined||had&&!G.on))drawer('')});
 $('#m-play').addEventListener('change',e=>{const t=e.target;if(t.id==='play-look')return setLook({...G.look,i:+t.value});if(t.id==='play-draft')return setLook({...G.look,draft:t.checked});if(t.id==='play-deck'){G.on=null;if(t.value==='board'||t.value.startsWith('s:')){G.view=t.value;G.pen=t.value==='board'?'':G.pen||'t'}else G.view='cards';render();$('#play-deck').focus()}else if(t.id==='play-n'){G.n=Math.max(1,Math.min(20,Math.round(+t.value)||5));t.value=G.n}else if(t.id==='play-nd'){G.nd=Math.max(1,Math.min(12,Math.round(+t.value)||1));t.value=G.nd}else if(t.id==='play-die'){G.die=Math.max(2,Math.min(100,Math.round(+t.value)||6));t.value=G.die}});
 $('#m-play').addEventListener('input',e=>{if(e.target.dataset.pnote)return write(+e.target.dataset.pnote,e.target.value);const c=e.target.dataset.pcol,at=c!==undefined&&G&&rowOf(G.on);if(!at)return;WRITE.put(at.t,at.row,+c,e.target.value);WRITE.grow(e.target);clearTimeout(redrawT);redrawT=setTimeout(redraw,250)});
+/* the same notes on the page a tester leaves by */
+$('#m-sent').addEventListener('input',e=>{if(e.target.dataset.pnote)write(+e.target.dataset.pnote,e.target.value)});
+$('#m-sent').addEventListener('click',e=>{if(e.target.closest('[data-pcopy]'))copyNotes()});
 /* Escape puts a large sheet away first; the editor's own Escape closes the window */
 addEventListener('keydown',e=>{if(e.key==='Escape'&&shown()&&!$('#play-zoom').hidden){e.stopImmediatePropagation();zoom(null)}},true);
 addEventListener('keydown',e=>{if(!shown()||!G||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;const k=e.key.toLowerCase(),held=(e.target.dataset||{}).bit,bit=G.view==='board'&&(held||G.bits.has(G.on)&&G.on),pen=!cards()&&{x:'x',w:'t',p:'d',e:'rub',...(G.view==='board'?{m:''}:{})}[k];if(e.metaKey||e.ctrlKey){if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}return}
@@ -254,4 +257,4 @@ addEventListener('keydown',e=>{if(!shown()||!G||e.altKey||/^(INPUT|TEXTAREA|SELE
  if(pen!==undefined&&pen!==false){e.preventDefault();takePen(pen)}else if(a){e.preventDefault();act(a)}else if(bit&&way){e.preventDefault();step(bit,...way)}else if(bit&&k==='f'){e.preventDefault();flip(bit)}else if(e.target.dataset&&e.target.dataset.bit&&(k==='enter'||k===' ')){e.preventDefault();G.on=e.target.dataset.bit;bitsAgain();sideNow()}});
 /* whether there is anything to play with */
 const playable=()=>PTX.onParts(true).decks.length>0||PTX.onParts(true).pages.some(p=>p.on.some(toFill));
-return{openPlay,playable,boxes,write,notesOf,toldOf,tell,untell,day,state:()=>G}};
+return{openPlay,notes,playable,boxes,write,notesOf,toldOf,tell,untell,day,state:()=>G}};

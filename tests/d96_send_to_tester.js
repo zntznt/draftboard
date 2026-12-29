@@ -1,5 +1,5 @@
 /* Send to a tester: one file with the game and nothing that is only for the designer; opened in another browser it is on the table at once, where a
-   card is read and played but not changed, notes are kept and copied, and a reload comes back to the table. Needs a browser (see
+   card is read and played but not changed, notes are kept and copied, and a reload comes back to the table, and leaving it shows the notes first. Needs a browser (see
    support/browser.js). Runs from any checkout: node tests/d96_send_to_tester.js. SHOT=folder also saves pictures.
    ONLY=cards, roll, board, hexwar or rpg: one game, for a browser with little memory. */
 const { open } = require('./support/browser.js'), fs = require('fs');
@@ -29,6 +29,10 @@ const { open } = require('./support/browser.js'), fs = require('fs');
     await p.click('[data-pput="0"]'); await p.click('[data-pdown]'); ok(await p.locator('[data-pcol]').count() === 0 && await p.locator('#play-side .pbig > svg').count() === 1, 'a played card can be changed');
     await p.click('[data-pcopy]'); ok(await p.evaluate(() => window.copied === undefined), 'no notes were copied'); await p.fill('[data-pnote]', 'Too few coins'); await p.click('[data-pcopy]'); ok(await p.evaluate(() => window.copied) === `Small <town>, version ${v}\n\nToo few coins`, `copied: ${await p.evaluate(() => window.copied)}`);
     await p.waitForTimeout(900); await p.reload(); await p.waitForSelector('.pcard'); await p.waitForFunction(() => [...document.querySelectorAll('[data-pnote]')].some(n => n.value === 'Too few coins'));
+    /* Done, or Escape: their notes and the way back, not the editor */
+    const table = () => p.evaluate(() => { const G = __play.state(); return JSON.stringify([G.hand, G.down, G.pile]); }), left = await table(); await p.click('.phead [data-close]'); await p.waitForTimeout(100); await shot(p, 'bye'); ok(await p.isVisible('#m-sent [data-pback]') && !await p.isVisible('#m-play') && /Thanks for playing “Small <town>”/.test(await p.textContent('#m-sent h2')), 'Done drops a tester into the editor'); ok(await p.locator('[data-pnote]').count() === 1 && await p.inputValue('[data-pnote]') === 'Too few coins', 'the notes are not on the page they leave by');
+    await p.fill('[data-pnote]', 'Too few coins, but fun'); await p.click('#m-sent [data-pcopy]'); ok(/Too few coins, but fun$/.test(await p.evaluate(() => window.copied)), 'notes changed there are not copied'); await p.click('[data-pback]'); await p.waitForSelector('.pcard'); await p.waitForSelector('[data-pnote]'); ok(await table() === left && await p.inputValue('[data-pnote]') === 'Too few coins, but fun', 'going back loses the game or the notes');
+    await p.keyboard.press('Escape'); ok(await p.isVisible('#m-sent [data-pback]'), 'Escape drops a tester into the editor'); await p.keyboard.press('Escape'); ok(!await p.isVisible('#m-sent') && await p.isVisible('#b-play'), 'a tester cannot get to the editor');
     }
     /* the other kinds of game open too, from the first visit's own button; a project of the tester's stays */
     for (const [kind, there] of [['roll', '#play-board'], ['board', '[data-bit]'], ['hexwar', '[data-bit]'], ['rpg', '.ppiles']].filter(k => !process.env.ONLY || process.env.ONLY === k[0])) {

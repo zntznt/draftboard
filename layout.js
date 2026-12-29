@@ -258,10 +258,12 @@ function describe(doc, node, boxesOf, frame) {
       return p.length === q.length && p.every((c, k) =>
         SPOTS.some(spot => ['outer', 'core'].some(by => near(at(c[by], 'x', spot), at(q[k][by], 'x', spot)))));
     };
+    const columnsOf = grid => grid[0].map((_, k) => hull(grid.map(row => row[k].outer)));
+    /* rows split at different places are no table: their columns would run into each other */
+    const apart = run => columnsOf(run.map(i => cells(rows[i]))).every((c, k, all) => !k || c.x0 - all[k - 1].x1 > -TOUCH);
     const finish = run => {
       if (run.length < 2) return;
-      const grid = run.map(i => cells(rows[i]));
-      const columns = grid[0].map((_, k) => hull(grid.map(row => row[k].outer)));
+      const grid = run.map(i => cells(rows[i])), columns = columnsOf(grid);
       const aligned = columns.map((c, k) => lineUp(grid.map(row => row[k]), c, 'x'));
       run.forEach((i, j) => {
         rows[i].table = run[0];
@@ -273,7 +275,7 @@ function describe(doc, node, boxesOf, frame) {
     rows.forEach((row, i) => {
       if (row.kind !== 'row') { finish(run); run = []; return; }
       row.items.sort((a, b) => rect(a).outer.x0 - rect(b).outer.x0);
-      if (run.length && !sameColumns(rows[run[0]], row)) { finish(run); run = []; }
+      if (run.length && !(sameColumns(rows[run[0]], row) && apart([...run, i]))) { finish(run); run = []; }
       run.push(i);
     });
     finish(run);

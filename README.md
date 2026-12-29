@@ -27,7 +27,7 @@ It is for the stage where a game changes every day and has no graphic designer y
 
 **Playing at a distance.** Export → Play online saves the game as pictures: each sheet, each deck in a grid with its back, and the counters, with a text file that says what to fill in for each in Tabletop Simulator and Screentop.
 
-**Sending it to a tester.** Export → Send to a tester saves the game as one file, with a message that says where to open it. The tester is at the table at once, on their own screen, and can play and write notes but not change the game there. *Copy my notes* puts the notes in a reply. Your own notes, older versions, hidden parts and spreadsheet links are not in the file; the lists its pieces are made from are, with all their columns.
+**Sending it to a tester.** Export → Send to a tester saves the game as one file, with a message that says where to open it. The tester is at the table at once, on their own screen, and can play and write notes but not change the game there. *Copy my notes* puts the notes in a reply, and Versions → Add a tester’s notes files that reply under the version they played. Your own notes, older versions, hidden parts and spreadsheet links are not in the file; the lists its pieces are made from are, with all their columns.
 
 **Your files.** Projects are kept in your browser and nowhere else. Projects → Back up all saves every project with its pictures, fonts and saved styles in one file; Open file… brings them back, in any browser, without touching what is there.
 

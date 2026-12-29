@@ -29,6 +29,7 @@ What it covers, among other things:
 - `d95_first_visit.js`: a first visit asks what to make, each ready game opens on the table and replaces the empty project, a project somebody has touched stays, and a returning visitor sees the last one (runs from any checkout)
 - `d96_send_to_tester.js`: the file for a tester holds the game and nothing that is only for the designer; in another browser it opens on the table, where nothing in the game can be changed, and notes are kept and copied (runs from any checkout)
 - `d97_tester_notes.js`: a tester's pasted reply goes under the version it names, beside the designer's own note, shows in *Try it*, survives a reload, is never sent to another tester and is removed only after a second click (runs from any checkout)
+- `d98_phone.js`: every kind of game a tester opens on a phone is played with real touches: nothing is out of reach or too small, two fingers zoom, pieces and piles move, boxes are written in, and rules and notes are in a drawer (Chrome only; runs from any checkout)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

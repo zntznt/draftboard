@@ -79,7 +79,8 @@ function cardTable(){const last=G.out.at(-1),pile=(a,label,n,face,d,more)=>`<div
 
 /* ---- counters on a map or board, in millimetres from its corner ----
    The sheet with hexes is the board, or else the largest one. Beside it the counters lie in piles of the same kind */
-const bareTable=()=>({i:-1,id:'table',name:'Table',w:420,h:270,svg:'',spots:[],spaces:[],parts:[]});
+/* with room for seven or eight cards side by side when the deck is a large one */
+const bareTable=()=>({i:-1,id:'table',name:'Table',...(G.all.size>40?{w:560,h:380}:{w:420,h:270}),svg:'',spots:[],spaces:[],parts:[]});
 function findBoard(P){const L=P.pages.map((p,i)=>({i,id:String(p.q.id||i),write:p.on.some(toFill),name:p.name,w:p.q.w,h:p.q.h,/* one unit of the table is 1 mm */svg:G.sheets[i].svg.replace(/(<svg[^>]* width="[\d.]+)mm(" height="[\d.]+)mm/,'$1$2'),parts:p.parts,spots:hexSpots(p.on).map(s=>({...s,x:s.x-p.q.x,y:s.y-p.q.y})),spaces:spaceSpots(p.on).map(s=>({...s,x:s.x-p.q.x,y:s.y-p.q.y}))}));G.papers=L.filter(p=>p.write);/* a sheet with nothing but dice to cut out is no board */return L.find(b=>b.spots.length)||L.filter(b=>!G.sheets[b.i].dice).sort((a,b)=>b.w*b.h-a.w*a.h)[0]||(G.all.size?bareTable():{...bareTable(),w:210,h:148})}
 /* a sheet that is a board: pieces lie on it, also when the game has cards only */
 const isBoard=e=>e.type==='group'?(e.children||[]).some(isBoard):['slot','perimeter','hexmap','nodemap'].includes(e.type);

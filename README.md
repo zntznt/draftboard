@@ -10,7 +10,7 @@ It is for the stage where a game changes every day and has no graphic designer y
 
 ## What you can do
 
-- **Start** from nothing with one click (a deck, counters, a sheet to fill in, a hex map, a board), or open one of five ready games and change it: a card game, a roll-and-write, a board game, a hex wargame and a roleplaying game.
+- **Start** from nothing with one click (a deck, 52 playing cards, counters, a sheet to fill in, a hex map, a board), or open one of five ready games and change it: a card game, a roll-and-write, a board game, a hex wargame and a roleplaying game.
 - **Write in the game.** Double-click a card and type on it, or change any words on a sheet the same way. Paint terrain onto a hex map. Lists from a spreadsheet work too: one row for each card, counter or hex.
 - **Try it.** Draw, turn over and move cards, look through a deck and put it in another order, put counters on the board, roll dice, tick boxes and write numbers on a sheet. A die you make with your own sides is rolled here and cut out of the print. Close it, change the game, and carry on from where you were, also after a reload.
 - **See it in another look.** Switch between 38 styles while the game is on the table, or tick *Draft* for a look that says the game is still open to change.

@@ -40,6 +40,7 @@ What it covers, among other things:
 - `d106_look_through.js`: a pile is looked through and put in another order, on the table and in a hand of cards (runs from any checkout)
 - `d107_playing_cards.js`: 52 playing cards made with one click, read from both ends in every style, written on, with jokers, and laid on a table with room for them (runs from any checkout)
 - `d108_two_hands.js`: two players' hands at one screen, one open at a time and handed over covered; nothing on the page tells what is hidden (runs from any checkout)
+- `d109_play_link.js`: a link to a ready game opens it on the table for a visitor, who can make it their own; what is said at the table is seen in front of it (runs from any checkout)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

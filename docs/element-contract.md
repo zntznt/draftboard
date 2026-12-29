@@ -18,6 +18,7 @@ it, and `tests/d49_contract.js` and `tests/d44_style_survival.py` hold every typ
   | `ta` | long text |
   | `tone` | a style colour role |
   | `icon`, `iconn` | an icon name |
+  | `sides` | what is on each side of a die, one box a side |
   | `size` | a named size |
   | `src` | a data source |
 

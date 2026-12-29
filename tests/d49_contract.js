@@ -1,7 +1,7 @@
 /* The element contract (docs/element-contract.md), checked on every type in the engine with the bundled packs loaded. */
 const fs=require('fs'),path=require('path'),R=path.join(__dirname,'..');global.window={};require(R+'/icons/core.js');require(R+'/engine.js');
 for(const m of fs.readFileSync(R+'/index.html','utf8').matchAll(/<script src="(ext\/[^"]+)"><\/script>/g))require(path.join(R,m[1]));
-const RW=window.RW,V=[],add=(t,m)=>V.push(`${t}: ${m}`),KINDS=new Set(['n','s','c','t','ta','tone','icon','iconn','size','src']),CATS=new Set();let builds=0;
+const RW=window.RW,V=[],add=(t,m)=>V.push(`${t}: ${m}`),KINDS=new Set(['n','s','c','t','ta','tone','icon','iconn','size','src','sides']),CATS=new Set();let builds=0;
 const optsOf=f=>f[3].map(o=>Array.isArray(o)?String(o[0]):String(o));
 for(const [t,T] of Object.entries(RW.T)){const F=(T.f||[]).filter(f=>f[0]!=='#'),keys=new Set(F.map(f=>f[0])),intl=new Set(T.internal||[]);CATS.add(T.cat);
  ['name','cat','ui','def','f'].forEach(k=>{if(!T[k])add(t,'missing '+k)});if(!keys.has('tone')&&t!=='merge')add(t,'no tone field');

@@ -4,6 +4,8 @@ Make a tabletop game and try it the same evening. Draftboard is a free editor in
 
 **[Open Draftboard](https://zntznt.com/draftboard/)**. There is no account and nothing to install.
 
+Or play first: [a card game](https://zntznt.com/draftboard/#play=cards), [a roll-and-write](https://zntznt.com/draftboard/#play=roll), [a board game](https://zntznt.com/draftboard/#play=board), [a hex wargame](https://zntznt.com/draftboard/#play=hexwar) or [a roleplaying game](https://zntznt.com/draftboard/#play=rpg). Each opens on the table, and *Make it yours* turns it into your own project.
+
 ![A board game on the table in Try it, with workers, a score track, a row of order cards, a die and a note](docs/img/try.jpg)
 
 It is for the stage where a game changes every day and has no graphic designer yet. It makes templates for testing, not finished art.

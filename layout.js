@@ -858,7 +858,10 @@ function readAgain(doc, rec, now, strays, shifted) {
     });
 
     const leaves = leavesOf(doc, rec.home), home = new Map();
-    restoreFitted(leaves, rec); // a length typed by hand
+    /* a length typed by hand; but a panel that had to grow for what is in it stays as high, or what is in it would stick out and be read as beside it */
+    const grown = [...leaves].filter(([id, leaf]) => leaf.el.type === 'panel' && rec.own[id] && +leaf.el.p.h > +rec.own[id].h + TOUCH).map(([, leaf]) => [leaf.el, leaf.el.p.h]);
+    restoreFitted(leaves, rec);
+    grown.forEach(([el, h]) => { el.p.h = h; });
     leaves.forEach((leaf, id) => home.set(id, placeBoxes(measure(leaf.el), leaf.x, leaf.y)));
     /* what stands under crop marks stays on the spot the cutter expects */
     const cut = [...now].filter(([id]) => leaves.has(id)).map(([id, b]) => ({ type: leaves.get(id).el.type, core: b.core }));

@@ -31,6 +31,7 @@ What it covers, among other things:
 - `d97_tester_notes.js`: a tester's pasted reply goes under the version it names, beside the designer's own note, shows in *Try it*, survives a reload, is never sent to another tester and is removed only after a second click (runs from any checkout)
 - `d98_phone.js`: every kind of game a tester opens on a phone is played with real touches: nothing is out of reach or too small, two fingers zoom, pieces and piles move, boxes are written in, and rules and notes are in a drawer (Chrome only; runs from any checkout)
 - `d99_resume.js`: a game that is going on is there again after a reload, for the designer and for a tester, takes along what was changed in between, and goes with its project (runs from any checkout)
+- `d100_board_first.js`: one click makes a board with places, a score track a counter fits on and room for a deck, on every page and in several styles with nothing on top of anything else, also when a rule gets longer; pieces settle in its spaces (runs from any checkout)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

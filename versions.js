@@ -3,12 +3,12 @@
    database of their own, so an older copy of the app in another tab can still open the one with the pictures.
    The editor hands in what this needs (window.DBVersions(api)). */
 window.DBVersions=function(api){
-const {$,esc,toast,curId,projectParts,rawOf,asDoc,PTX,pairRows,colName,before,setTable,draw,closeModals,bringBack,asNew,sound,play}=api,D=api.doc;
+const {$,esc,toast,curId,projectParts,rawOf,asDoc,PTX,pairRows,colName,before,setTable,idsOf,draw,closeModals,bringBack,asNew,sound,play}=api,D=api.doc;
 /* ---- the store ---- */
 const openDb=()=>new Promise((res,rej)=>{const r=indexedDB.open('rwforge-versions',1);r.onupgradeneeded=()=>{r.result.createObjectStore('versions',{keyPath:['project','n']});r.result.createObjectStore('files',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const of=pid=>IDBKeyRange.bound([pid],[pid,[]]),asked=q=>new Promise((res,rej)=>{q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}),done=t=>new Promise((res,rej)=>{t.oncomplete=res;t.onerror=t.onabort=()=>rej(t.error||new Error('there is no room in this browser'))});
 /* what makes it another version: not that it was printed or exported, or a note on it */
-const gist=raw=>{const {playtest,online,notes,...d}=JSON.parse(raw);/* undoing a change leaves empty fields behind */return JSON.stringify(Object.entries(d).filter(([,v])=>v&&(typeof v!=='object'||Object.keys(v).length)).sort(([a],[b])=>a<b?-1:1))};
+const gist=raw=>{const {playtest,online,notes,...d}=JSON.parse(raw);/* nor which mark a row has */if(Array.isArray(d.data))d.data=d.data.map(({ids,...t})=>t);/* undoing a change leaves empty fields behind */return JSON.stringify(Object.entries(d).filter(([,v])=>v&&(typeof v!=='object'||Object.keys(v).length)).sort(([a],[b])=>a<b?-1:1))};
 /* a short name for the contents of a file */
 const print=(buf,s='')=>{let a=0xdeadbeef,b=0x41c6ce57;for(const c of new Uint8Array(buf)){a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}return`${s}${buf.byteLength}-${(a>>>0).toString(36)}-${(b>>>0).toString(36)}`};
 let busy=Promise.resolve();
@@ -17,7 +17,7 @@ function keep(from='hand'){const pid=curId(),raw=JSON.stringify(D()),name=D().na
  const db=await openDb();try{const t=db.transaction(['versions','files'],'readwrite'),V=t.objectStore('versions'),F=t.objectStore('files'),end=done(t);end.catch(()=>{});
   const cur=await asked(V.openCursor(of(pid),'prev')),last=cur&&cur.value,use=files.map(({f,id})=>{const {data,...about}=f;return{...about,id}});
   if(last&&gist(last.raw)===gist(raw)&&JSON.stringify(last.files)===JSON.stringify(use))return last.n;
-  /* a project from a file or a copy may bring notes of earlier try-outs */const n=Math.max(last?last.n:0,...(JSON.parse(raw).notes||[]).map(x=>x.v))+1;for(const {f,id} of files)F.put({id,data:f.data});V.add({project:pid,n,at:new Date().toISOString(),from,name,raw,files:use});await end;return n}finally{db.close()}})
+  /* a project from a file or a copy may bring notes of earlier try-outs */const n=Math.max(last?last.n:0,...(JSON.parse(raw).notes||[]).map(x=>x.v))+1;for(const {f,id} of files)F.put({id,data:f.data});V.add({project:pid,n,at:new Date().toISOString(),from,name,raw,files:use,marked:true});await end;return n}finally{db.close()}})
  .catch(e=>{toast('This version could not be kept: '+((e&&e.message)||e),7000);return null})}
 /* the versions of a deleted project go with it, but only at the next start, as a deletion can be undone until then */
 const GONE='rwforge-gone',gone=()=>{try{const L=JSON.parse(localStorage.getItem(GONE)||'[]');return Array.isArray(L)?L:[]}catch(e){return[]}};
@@ -57,7 +57,8 @@ function render(){const v=W.all.find(q=>q.n===W.n),d=W.diff,none=d&&!d.rows.leng
  ${d.pages.length?`<h3>${d.pages.length} ${d.pages.length>1?'sheets':'sheet'} changed</h3><div class="vpairs wide">${d.pages.map(p=>`<div class="vpair"><b>${esc(p.name)}</b><div>${pic(p.a,'Then')}${pic(p.b,'Now')}</div></div>`).join('')}</div>`:''}`}</div></div>`:`<div class="bd"><p class="sub">${W.bad?'This browser does not let Draftboard keep versions here.':'None yet. A version is kept by itself when you try the game, print it or export it for online play, if something changed.'}</p></div>`}`}
 /* one row as it was: changed back, put in again, or taken out */
 function rowBack(i){const r=W.diff.rows[i],t=(D().data||[]).find(q=>q.id===r.now.id);if(!t)return;const put=t.cols.map((c,j)=>{const k=r.x?r.t.cols.findIndex(x=>colName(x)===colName(c)):-1;return k<0?(r.y?r.y[j]??'':''):r.x[k]??''}),at=r.y?t.rows.indexOf(r.y):-1;if(r.y&&at<0)return look(W.n);before();
- setTable(t,{cols:[...t.cols],rows:!r.x?t.rows.filter((_,j)=>j!==at):r.y?t.rows.map((q,j)=>j===at?put:q):[...t.rows.slice(0,r.t.rows.indexOf(r.x)),put,...t.rows.slice(r.t.rows.indexOf(r.x))]},{});draw();toast(`${title(r)}: ${r.x?'back as it was':'taken out'}`);look(W.n)}
+ const n=r.x?r.t.rows.indexOf(r.x):0,ids=idsOf(t),was=r.x&&(W.all.find(q=>q.n===W.n)||{}).marked?idsOf(r.t)[n]:null,change=(L,x)=>!r.x?L.filter((_,j)=>j!==at):r.y?L.map((q,j)=>j===at?x:q):[...L.slice(0,n),x,...L.slice(n)];
+ setTable(t,{cols:[...t.cols],rows:change(t.rows,put),ids:change(ids,r.y?ids[at]:ids.includes(was)?null:was)},{});draw();toast(`${title(r)}: ${r.x?'back as it was':'taken out'}`);look(W.n)}
 async function act(a){const v=W.all.find(q=>q.n===W.n);
  if(a==='form'){W.form=W.form||{text:'',by:'',v:0};render();$('#vt-text').focus();return}
  if(a==='untell'){W.form=null;render();$('#ver-body [data-ver="form"]').focus();return}
@@ -66,7 +67,7 @@ async function act(a){const v=W.all.find(q=>q.n===W.n);
  if(a==='save'){const had=W.all[0]&&W.all[0].n,n=await keep('hand');if(n)toast(n===had?`Nothing has changed since version ${n}`:`Saved version ${n}`);return openVersions()}
  const files=await filesOf(v).catch(()=>({images:[],fonts:[]}));if(!W||W.pid!==curId())return;
  if(a==='new'){if(await asNew(JSON.parse(v.raw),files,`${v.name}, version ${v.n}`))closeModals()}
- else if(a==='back'){/* what is here now is kept first; without that, going back could lose it */const n=await keep('back');if(!n||W.pid!==curId())return;await bringBack(JSON.parse(v.raw),files);await openVersions();toast(`Version ${v.n} is back. What you had is version ${n}`,6000)}}
+ else if(a==='back'){/* what is here now is kept first; without that, going back could lose it */const n=await keep('back');if(!n||W.pid!==curId())return;await bringBack(JSON.parse(v.raw),files,v.marked);await openVersions();toast(`Version ${v.n} is back. What you had is version ${n}`,6000)}}
 $('#m-ver').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!W)return;const d=b.dataset;if(d.vgone!==undefined){const q=play().toldOf(W.n)[+d.vgone];if(W.sure===q){play().untell(q);W.sure=null}else W.sure=q;render();const f=$(`#ver-body [data-vgone="${d.vgone}"]`);if(f&&W.sure)f.focus();return}W.sure=null;if(d.vn){look(+d.vn);const f=$(`#ver-body [data-vn="${d.vn}"]`);if(f)f.focus()}else if(d.vrow!==undefined)rowBack(+d.vrow);else if(d.ver&&!b.disabled){b.disabled=true;act(d.ver).catch(err=>toast('That did not work: '+((err&&err.message)||err),6000)).finally(()=>{b.disabled=false})}});
 $('#m-ver').addEventListener('input',e=>{const t=e.target,F=W&&W.form;if(t.id==='ver-note')play().write(W.n,t.value);else if(t.id==='vt-by')F.by=t.value;else if(t.id==='vt-v'){F.v=+t.value;F.own=true}
  else if(t.id==='vt-text'){F.text=t.value;const h=headOf(F.text);if(!F.own){F.v=h&&W.all.some(q=>q.n===h.n)?h.n:0;$('#vt-v').value=F.v||''}$('#vt-hint').textContent=hintOf()}});
@@ -74,6 +75,6 @@ $('#m-ver').addEventListener('input',e=>{const t=e.target,F=W&&W.form;if(t.id===
 async function pack(z,pids){const db=await openDb();try{const t=db.transaction(['versions','files']),V=await asked(t.objectStore('versions').getAll()),F=t.objectStore('files'),L=V.filter(v=>pids.includes(v.project)),ids=new Set(L.flatMap(v=>v.files.map(f=>f.id)));for(const id of ids){const r=await asked(F.get(id));if(r)z.file('versions/files/'+id,r.data)}
  return L.map(({raw,...v})=>{const file=`versions/${v.project}-${v.n}.json`;z.file(file,raw);return{...v,file}})}finally{db.close()}}
 /* to: where a project of the backup ended up. A version that is here already stays */
-async function unpack(z,L,to){const ready=[];for(const v of L){try{const raw=await z.file(String(v.file)).async('string');if(!Array.isArray(JSON.parse(raw).els)||!(v.n>0)||!Array.isArray(v.files))continue;const files=[];for(const f of v.files){const q=z.file('versions/files/'+f.id);if(q)files.push({f:{...f,id:String(f.id)},data:await q.async('arraybuffer')})}ready.push({v:{project:to(String(v.project)),n:Math.floor(+v.n),at:String(v.at),from:String(v.from),name:String(v.name),raw,files:files.map(x=>x.f)},files})}catch(e){}}
+async function unpack(z,L,to){const ready=[];for(const v of L){try{const raw=await z.file(String(v.file)).async('string');if(!Array.isArray(JSON.parse(raw).els)||!(v.n>0)||!Array.isArray(v.files))continue;const files=[];for(const f of v.files){const q=z.file('versions/files/'+f.id);if(q)files.push({f:{...f,id:String(f.id)},data:await q.async('arraybuffer')})}ready.push({v:{project:to(String(v.project)),n:Math.floor(+v.n),at:String(v.at),from:String(v.from),name:String(v.name),raw,files:files.map(x=>x.f),marked:v.marked===true},files})}catch(e){}}
  if(!ready.length)return 0;const db=await openDb();let n=0;try{const t=db.transaction(['versions','files'],'readwrite'),V=t.objectStore('versions'),F=t.objectStore('files'),end=done(t);end.catch(()=>{});for(const {v,files} of ready){if(await asked(V.get([v.project,v.n])))continue;for(const x of files)F.put({id:x.f.id,data:x.data});V.add(v);n++}await end;return n}finally{db.close()}}
 return{keep,drop,list,openVersions,pack,unpack}};

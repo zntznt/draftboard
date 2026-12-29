@@ -42,6 +42,7 @@ What it covers, among other things:
 - `d108_two_hands.js`: two players' hands at one screen, one open at a time and handed over covered; nothing on the page tells what is hidden (runs from any checkout)
 - `d109_play_link.js`: a link to a ready game opens it on the table for a visitor, who can make it their own; what is said at the table is seen in front of it (runs from any checkout)
 - `d110_game_link.js`: a designer's own game in a link opens the same in another browser, for a tester; what a harmful or broken link holds does nothing (runs from any checkout)
+- `d111_stranger.js`: a ready game as somebody who follows a link meets it, with a mouse and on a phone: the right button stands out, cards are dragged, the rules can be made larger (runs from any checkout)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

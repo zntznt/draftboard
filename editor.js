@@ -687,7 +687,7 @@ const untouched=()=>doc.name==='Untitled game'&&!doc.els.length&&!(doc.data||[])
 const forget=id=>{if(id===null||id===curId)return;try{localStorage.removeItem(PK(id))}catch(e){}index=readIndex().filter(x=>x.id!==id);try{localStorage.setItem(IDX,JSON.stringify(index))}catch(e){}};
 /* one of the games that are ready, on the table at once, in place of that empty project */
 function playReady(sample,free){const was=curId,blank=untouched(),k=KINDS.find(q=>q[1]===sample),s=RW.STYLES[0];
- createProject({name:k[2],styleName:s.name,style:s.style,sample,board:PTX&&PTX.settings().paper==='letter'?'Letter':'A4'});if(curId===was)return;forget(blank);if(free){doc.tester={v:0,free:sample};saveNow()}PLAY.openPlay();if(free)toast('Play it as it is. To change its cards, rules or look, press Make it yours.',7000)}
+ createProject({name:k[2],styleName:s.name,style:s.style,sample,board:PTX&&PTX.settings().paper==='letter'?'Letter':'A4'});if(curId===was)return;forget(blank);if(free){doc.tester={v:0,free:sample};saveNow()}PLAY.openPlay()}
 /* a link to a ready game opens it on the table, where a visitor plays it before anything else. The address stays, to be passed on; it finds the
    same game again, with what was played, until the visitor makes it their own */
 const linkTo=()=>{const k=(location.hash.match(/^#play=(\w+)$/)||[])[1];return isReady(k)?k:null},unlink=()=>{if(linkTo()||/^#game=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search)};
@@ -1097,7 +1097,7 @@ Palace|5|7|Town||star|2`);
   d.board={...d.board,show:true,w:105,h:148,preset:'Player aid (A6)',name:'Player aid'};presetFmt(d.board);d.data=[L];
   d.els=packSheet([['text',{text:'Player aid',font:'title',size:5,weight:'auto',caps:false,frame:'none'},'Title',1],
    ['steps',{stepW:86,size:3,badge:6.5,items:'Draw | Take 2 cards from the deck.\nBuild | Put 1 card in front of you. Pay its cost by discarding that many cards from your hand.\nKeep | Discard down to 7 cards.'},'Your turn',1],
-   ['text',{text:'Everyone starts with 5 cards.\nWhen someone has 7 buildings, finish the round.\nThe most points wins.',size:3,width:89,weight:500,frame:'none'},'Start and end',1]],d.theme,{x:0,y:0,w:105,h:148},8,5);
+   ['text',{text:'Everyone starts with 5 cards.\nWhen someone has 7 buildings, finish the round.\nThe most points wins.\nAlone? Count your points after 10 turns.',size:3,width:89,weight:500,frame:'none'},'Start and end',1]],d.theme,{x:0,y:0,w:105,h:148},8,5);
   d.els.push(mk('merge',{source:L.id,tpl:'card',bind:{titleText:'name',costText:'cost',artIcon:'icon',tone:'kind'},qtyCol:'copies',nameCol:'name',cols:6,gap:4,cropMarks:true,dieLines:false,faces:'duplex',backFrom:'0',
    tp:{format:'poker',deck:'A',artMode:'icon',textBody:'Points: {points}\n{text}',textBox:true,textRatio:.36,textSize:2.8,cornerIcon:'none',cutMarks:false,bleed:0,sides:startSides(L,'kind')}},{x:125,y:0,name:'Deck'}));
   return'Double-click a card to write on it. Export → Playtest print puts them on your paper.'},
@@ -1132,7 +1132,7 @@ entry: 0104=Blue, 0904=Red`},'Map',1],
     ['steps',{stepW:180,size:3,badge:6.5,items:'Arrive | From turn 2 on, units with this turn’s number enter on their hex.\nMove | Each unit moves up to its last number. One unit to a hex.\nFight | Add up the attack numbers around one enemy unit, divide by its defence, roll one die.'},'Each side’s turn',1],
     ['table',{...pre('Combat results (odds × d6)'),colW:'10',rowH:8.5,size:3.2},'Combat results'],
     ['table',{...pre('Terrain effects (TEC)'),colW:'10,24,17,21',rowH:9,size:3.2,cells:'t:clear | Clear | 1 | —\nt:forest | Forest | 2 | 1L\nt:hills | Hills | 2 | 1L\nt:marsh | Marsh | 3 | 1L\nt:town | Town | 1 | 1L\nt:city | City | 1 | 2L\nh:river | River | +1 | 1L\nh:road | Road | ½ | —'},'Terrain',1],
-    ['text',{text:'A is the attacker, D the defender.\nR: step back one hex. EX: both sides turn over.\nE: turn the unit over. If it is over already, take it off the map.\n1L: use the column one to the left.\nA road crosses the river at no extra cost.\nBlue goes first. Whoever holds Hallin after turn 8 wins.',size:2.8,width:186,weight:500,frame:'none'},'Notes',1]],d.theme,S2,10,6),
+    ['text',{text:'The numbers on a unit are its attack, its defence and how far it moves.\nA is the attacker, D the defender.\nR: step back one hex. EX: both sides turn over.\nE: turn the unit over. If it is over already, take it off the map.\n1L: use the column one to the left.\nA road crosses the river at no extra cost.\nBlue goes first. Whoever holds Hallin after turn 8 wins.',size:2.8,width:186,weight:500,frame:'none'},'Notes',1]],d.theme,S2,10,6),
    mk('merge',{source:L.id,tpl:'counter',bind:{id:'name',type:'type',echelon:'size',tone:'side',hex:'hex',turn:'turn'},qtyCol:'',nameCol:'name',cols:8,gap:0,faces:'duplex',tp:{symbol:'nato',art:'',factors:'{attack}-{defence}-{move}',back:'{weak attack}-{weak defence}-{move}',sides:startSides(L,'side')}},{x:468,y:0,name:'Units'})];
   return'Double-click a unit to change it, and select the map to change that. Export → Playtest print puts it all on your paper.'},
  board(d){const L=startList('dorders','Orders','name|goods|points|icon|copies',`Fishing boat|3 wood|4|fish|3
@@ -1171,7 +1171,7 @@ First|Black|crown|1`),q={x:0,y:0,w:420,h:297},S2={id:'s2',name:'Player aid',pres
    mk('slot',{kind:'poker',count:5,gap:8.5,labels:'Deck,Order,Order,Order,Order',line:'dashed'},{x:35,y:171,name:'Order row'}),
    ...packSheet([['text',{text:'Player aid',font:'title',size:5,weight:'auto',caps:false,frame:'none'},'Title',1],
     ['steps',{stepW:86,size:3,badge:6.5,items:'Place | In turn, put 1 worker on a free space and do what the place says.\nReturn | When all workers are placed, everyone takes theirs back.\nMove on | Move the round marker. After round 6 the game ends.'},'A round',1],
-    ['text',{text:'Everyone starts with 1 order from the deck, 1 wood, 1 grain, 1 brick and 3 workers.\nWith 2 players, leave 1 space empty in the forest, the field and the clay pit.\nThe most points wins.',size:3,width:89,weight:500,frame:'none'},'Start and end',1]],d.theme,S2,8,5),
+    ['text',{text:'Put 4 orders face up in the row.\nEveryone starts with 1 order from the deck, 1 wood, 1 grain, 1 brick and 3 workers.\nWith 2 players, leave 1 space empty in the forest, the field and the clay pit.\nThe most points wins.',size:3,width:89,weight:500,frame:'none'},'Start and end',1]],d.theme,S2,8,5),
    mk('merge',{source:M.id,tpl:'counter',bind:{art:'icon',label:'name',tone:'colour'},qtyCol:'copies',nameCol:'name',cols:8,gap:0,faces:'front',tp:{symbol:'art',factors:'',sides:startSides(M,'colour')}},{x:444,y:170,name:'Pieces'}),
    mk('merge',{source:L.id,tpl:'card',bind:{titleText:'name',costText:'points',artIcon:'icon',textBody:'goods'},qtyCol:'copies',nameCol:'name',cols:6,gap:4,cropMarks:true,dieLines:false,faces:'duplex',backFrom:'0',
     tp:{format:'poker',deck:'O',artMode:'icon',textBox:true,textRatio:.24,textSize:3,cornerIcon:'none',cutMarks:false,bleed:0}},{x:595,y:0,name:'Order deck'})];

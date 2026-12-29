@@ -12,7 +12,7 @@ It is for the stage where a game changes every day and has no graphic designer y
 
 - **Start** from nothing with one click (a deck, counters, a sheet to fill in, a hex map, a board), or open one of five ready games and change it: a card game, a roll-and-write, a board game, a hex wargame and a roleplaying game.
 - **Write in the game.** Double-click a card and type on it, or change any words on a sheet the same way. Paint terrain onto a hex map. Lists from a spreadsheet work too: one row for each card, counter or hex.
-- **Try it.** Draw, turn over and move cards, put counters on the board, roll dice, tick boxes and write numbers on a sheet. Close it, change the game, and carry on from where you were, also after a reload.
+- **Try it.** Draw, turn over and move cards, put counters on the board, roll dice, tick boxes and write numbers on a sheet. A die you make with your own sides is rolled here and cut out of the print. Close it, change the game, and carry on from where you were, also after a reload.
 - **See it in another look.** Switch between 38 styles while the game is on the table, or tick *Draft* for a look that says the game is still open to change.
 - **Remember.** Notes from a try-out stay with the project. Draftboard keeps a version at each try-out, print and online export, shows what changed since, and can bring an old one back.
 - **Play with others.** Print at home on A4 or US Letter at true size, save the pictures for Tabletop Simulator and Screentop, or send a tester one file that opens on the table.

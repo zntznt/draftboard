@@ -48,6 +48,7 @@ timeout 300 node /home/claude/rw-forge-tests/d92_first_step.js | tail -8
 timeout 300 node /home/claude/rw-forge-tests/d93_looks.js | tail -8
 timeout 300 node /home/claude/rw-forge-tests/d94_sheet_first.js | tail -8
 timeout 300 node /home/claude/rw-forge-tests/d95_first_visit.js | tail -8
+timeout 300 node /home/claude/rw-forge-tests/d96_send_to_tester.js | tail -8
 timeout 600 python3 /home/claude/rw-forge-tests/d41_playtest.py | tail -8
 node /home/claude/rw-forge-tests/d42_style_schema.js | tail -8
 timeout 300 python3 /home/claude/rw-forge-tests/d43_style_ui.py | tail -8

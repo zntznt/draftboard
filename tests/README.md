@@ -27,6 +27,7 @@ What it covers, among other things:
 - `d93_looks.js`: a game that is going on is seen in all styles and as a draft, and no mark, card or piece leaves its place, a look can be kept and undone, and the draft look stays readable and prints on the same pages (runs from any checkout)
 - `d94_sheet_first.js`: one click makes a sheet to fill in on any page size, any words on it are changed by a double click, longer words move what is below them, marks go with a part that is changed between two rounds, and token sheets and a single card can be played with (runs from any checkout)
 - `d95_first_visit.js`: a first visit asks what to make, each ready game opens on the table and replaces the empty project, a project somebody has touched stays, and a returning visitor sees the last one (runs from any checkout)
+- `d96_send_to_tester.js`: the file for a tester holds the game and nothing that is only for the designer; in another browser it opens on the table, where nothing in the game can be changed, and notes are kept and copied (runs from any checkout)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

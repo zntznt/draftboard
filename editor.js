@@ -987,7 +987,7 @@ $('#m-export').addEventListener('click',async e=>{const b=e.target.closest('butt
  delete b.dataset.ok;b.disabled=true;const o=b.innerHTML,at=doc,save=f=>{if(doc!==at)throw new Error('another project was opened meanwhile');return DL.save(f)};b.textContent='Working…';fontsAgain();
  /* the window may have been drawn again, or closed, in the meantime */const say=t=>{$('#ex-msg').textContent=t};
  try{if(EX.scope==='send'){const r=await forTester();await save({filename:r.file,data:r.data});say(`${DL.kind==='browser'?'Downloaded':'Saved'} ${r.file}: ${r.note}`);return}
-  if(EX.scope==='play'||EX.scope==='online'){const r=await(EX.scope==='play'?exportPlaytest():PTX.exportOnline());VERS.keep(EX.scope==='play'?'print':'online');await save({filename:r.file,data:r.data});say(`${DL.kind==='browser'?'Downloaded':'Saved'} ${r.file}: ${r.note}`);return}
+  if(EX.scope==='play'||EX.scope==='online'){/* a print says which version it is, so that one is kept first */const n=EX.scope==='play'&&await VERS.keep('print'),r=await(EX.scope==='play'?exportPlaytest(n):PTX.exportOnline());if(EX.scope==='online')VERS.keep('online');await save({filename:r.file,data:r.data});say(`${DL.kind==='browser'?'Downloaded':'Saved'} ${r.file}: ${r.note}`);return}
   const produce=async()=>{let file,data;
   if(EX.scope==='sheets'){const SH=allSheets(),pages=SH.map(q=>({...sceneSVG(exList(),{sheet:q,guides:EX.guides,pdf:EX.fmt==='pdf',paper:EX.paper}),name:q.name}));
    if(EX.fmt==='pdf'){data=await toPDF(pages);file=baseName()+'.pdf'}else{await loadJS('vendor/jszip.min.js');const z=new window.JSZip(),used={};
@@ -2030,7 +2030,7 @@ try{refreshAll()}catch(e){const bad=doc.name;let up=false;for(const x of [...ind
  if(!up){doc=newDoc('Untitled game','Clean Euro');curId=newPid();fixIds();track(doc,curId,true);refreshAll()}setTimeout(()=>toast(`“${bad}” is damaged and cannot be opened. It is still stored`,9000),300)}
 requestAnimationFrame(()=>fit());
 const PTX=window.DBPlaytest?window.DBPlaytest({sceneSVG,allSheets,toPDF,visRaster,saveSoon:()=>{edited=true;saveSoon()},slug,r2,RW,KEY,loadJS,EX,aabb,built,loosen,toPNG,fmtOf,panelsOf,placed:onPage,doc:()=>doc,layout:LAYOUT,fontsIn}):null;
-const playtestOptions=()=>PTX.playtestOptions(),playtestChange=t=>PTX?PTX.playtestChange(t):false,exportPlaytest=()=>PTX.exportPlaytest();
+const playtestOptions=()=>PTX.playtestOptions(),playtestChange=t=>PTX?PTX.playtestChange(t):false,exportPlaytest=n=>PTX.exportPlaytest(n);
 /* another project in place of the open one while fn runs, for a look at it; fn must not wait for anything */
 function asDoc(d,fn){const was=doc,use=x=>{doc=x;syncData.k=null;syncSizes();syncData();RW.setIcons(x.icons||{})};try{use(d);return fn()}finally{use(was)}}
 const whole=d=>{normSheets(d);d.theme={...RW.STYLE_DEF,...d.theme};d.icons=cleanIcons(d.icons);return d},withFiles=async(d,f)=>{const ren=new Map(),said=await importImages(d,f.images)+await importFonts(f.fonts,ren);refont(d,ren);return said};

@@ -65,19 +65,19 @@ const { open } = require('./support/browser.js');
 
     /* ---- only what changed ---- */
     const plain = await page.evaluate(() => { __playtest.playtestChange({ id: 'pt-since', value: '0' }); return new DOMParser().parseFromString(__playtest.playtestOptions(), 'text/html').querySelector('#pt-since').textContent; });
-    ok(/Only what changed since v1: 7 pieces to print, 4 to take out/.test(plain), `offers "${plain}"`);
+    ok(/Only what changed since print 1: 7 pieces to print, 4 to take out/.test(plain), `offers "${plain}"`);
     r = await print(1);
-    ok(names(r) === CHANGED && r.pages.length === 1, `changed since v1: ${JSON.stringify(r.pages)}`);
+    ok(names(r) === CHANGED && r.pages.length === 1, `changed since print 1: ${JSON.stringify(r.pages)}`);
     ok(/Take out of the old deck: Keeper \(2\), Fog bank, Smugglers\./.test(r.note) && /Take out of the old deck/.test(r.says), `the note says "${r.note}"`);
-    ok(!/Not printed/.test(r.says) && /changed since v1/.test(r.says), 'the dialog does not describe a print of changes');
+    ok(!/Not printed/.test(r.says) && /changed since print 1/.test(r.says), 'the dialog does not describe a print of changes');
     r = await print(1);
-    ok(r.choices[1] === 'Only what changed since v2: nothing to print (off)' && names(r) === CHANGED, `after v2: ${JSON.stringify(r.choices)}, ${names(r)}`);
+    ok(r.choices[1] === 'Only what changed since print 2: nothing to print (off)' && names(r) === CHANGED, `after v2: ${JSON.stringify(r.choices)}, ${names(r)}`);
 
     /* sorting changes nothing; a new style changes every card */
     await paste(text(H2, [...two].reverse()));
     ok(/no rows changed/.test(await toast()), `a sorted list says "${await toast()}"`);
     r = await print(3).catch(e => String(e));
-    ok(/nothing to print has changed since v3/.test(r) && await page.evaluate(() => __forge.doc().playtest.v) === 3, `a sorted list: ${JSON.stringify(r).slice(0, 200)}`);
+    ok(/nothing to print has changed since print 3/.test(r) && await page.evaluate(() => __forge.doc().playtest.v) === 3, `a sorted list: ${JSON.stringify(r).slice(0, 200)}`);
     await page.evaluate(() => { __forge.doc().theme.accent = '#123456'; __forge.draw(); });
     r = await print(3);
     ok(names(r).split(',').length === 19, `a new colour reprints ${names(r).split(',').length} of 19`);

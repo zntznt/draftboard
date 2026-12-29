@@ -44,6 +44,7 @@ What it covers, among other things:
 - `d110_game_link.js`: a designer's own game in a link opens the same in another browser, for a tester; what a harmful or broken link holds does nothing (runs from any checkout)
 - `d111_stranger.js`: a ready game as somebody who follows a link meets it, with a mouse and on a phone: the right button stands out, cards are dragged, the rules can be made larger (runs from any checkout)
 - `d112_same_piece.js`: a piece on the table stays the same one when its list is sorted, renamed or pasted again, and it asks before one in play goes (runs from any checkout)
+- `d113_one_number.js`: an unchanged list that is imported again makes no version, a print says which design and which print it is, and notes from paper find their version (runs from any checkout)
 - `d29_mark.py`: pencil contrast on write-in areas, minimum write-in sizes
 - `d30_icons.py`: icon recognisability under blur
 - `d32_die.py`: die-line layers, page formats, sticker sheets, nicks

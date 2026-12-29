@@ -25,7 +25,7 @@ It is for the stage where a game changes every day and has no graphic designer y
 
 ## In more detail
 
-**Printing.** Export → Playtest print lays the sheets out on A4 or US Letter at 100% (copies per page, tiles for anything bigger, cut guides), stamps each page with a draft version and a 50 mm scale bar, and can print the same pages in two to four styles under blind letters with a feedback page and a separate key. After an edit it can print only the pages, cards and counters that changed since an earlier version. Tiles with nothing but white paper stay out unless you ask for them, and are named. A print test page puts type at 1.6 to 3.2 mm, line weights, pencil grounds and the palette on your own printer and paper, since only a real print shows what toner saving or a copier does.
+**Printing.** Export → Playtest print lays the sheets out on A4 or US Letter at 100% (copies per page, tiles for anything bigger, cut guides), stamps each page with the number of the design and of the print and a 50 mm scale bar, and can print the same pages in two to four styles under blind letters with a feedback page and a separate key. After an edit it can print only the pages, cards and counters that changed since an earlier version. Tiles with nothing but white paper stay out unless you ask for them, and are named. A print test page puts type at 1.6 to 3.2 mm, line weights, pencil grounds and the palette on your own printer and paper, since only a real print shows what toner saving or a copier does.
 
 **Playing at a distance.** Export → Play online saves the game as pictures: each sheet, each deck in a grid with its back, and the counters, with a text file that says what to fill in for each in Tabletop Simulator and Screentop.
 

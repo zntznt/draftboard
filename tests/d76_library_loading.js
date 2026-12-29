@@ -68,7 +68,7 @@ const { open } = require('./support/browser.js');
       await page.click('#vis-blur'); await ends(); s = await blurSays(); ok(good(s), `the test there: ${s}`);
     });
 
-    for (const [f, scope, fmt, file] of [['jspdf.umd', 'all', 'pdf', 'first.pdf'], ['svg2pdf.umd', 'play', 'pdf', 'first-playtest-v1.pdf'], ['jszip', 'each', 'svg', 'first.zip'], ['jszip', 'online', 'svg', /\.zip$/], ['fonts/Archivo', 'all', 'png', 'first.png']]) await part(`export fail ${f} ${scope}`, async () => {
+    for (const [f, scope, fmt, file] of [['jspdf.umd', 'all', 'pdf', 'first.pdf'], ['svg2pdf.umd', 'play', 'pdf', 'first-design-1-print-1.pdf'], ['jszip', 'each', 'svg', 'first.zip'], ['jszip', 'online', 'svg', /\.zip$/], ['fonts/Archivo', 'all', 'png', 'first.png']]) await part(`export fail ${f} ${scope}`, async () => {
       rule(new RegExp('/' + f), 'fail'); await clean(); let r = await exported(scope, fmt); ok(!r[0] && /^Export failed: .* did not load\. Check the connection and try again$/.test(r[1]), `${f} fails for ${scope}: ${r}`);
       mode = null; r = await exported(scope, fmt); ok(r[0] && r[0].match(file), `${f} is there again for ${scope}: ${r}`);
     });
@@ -106,7 +106,7 @@ const { open } = require('./support/browser.js');
     });
     await part('export slow font', async () => {
       rule(/fonts\/Limelight/, 'hold'); await page.clock.install(); await clean(); await face('Limelight'); const got = page.waitForEvent('download', { timeout: 20000 }).then(d => d.suggestedFilename(), () => null); await ask('play', 'pdf');
-      for (let i = 0; i < 4; i++) { await page.waitForTimeout(400); await page.clock.fastForward(61000); } await page.waitForTimeout(1000); const said = await page.textContent('#toast'); ok(await got === 'first-playtest-v1.pdf' && /Limelight did not load, so the text prints in Helvetica/.test(said), `a font that never comes: ${await got}, "${said}"`);
+      for (let i = 0; i < 4; i++) { await page.waitForTimeout(400); await page.clock.fastForward(61000); } await page.waitForTimeout(1000); const said = await page.textContent('#toast'); ok(await got === 'first-design-1-print-1.pdf' && /Limelight did not load, so the text prints in Helvetica/.test(said), `a font that never comes: ${await got}, "${said}"`);
     });
 
     /* what went wrong is said where the user is: in the window drawn again, or in a toast when it is closed. An edit or a new id for the same project does not stop an export */

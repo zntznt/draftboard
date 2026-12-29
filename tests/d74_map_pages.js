@@ -62,14 +62,14 @@ const { open } = require('./support/browser.js');
       ok(now && need.every(k => got.includes(k)), `${name}: pixels differ on ${now}, prints ${r.tiles || r.error}`);
       ok(got.length <= most && got.length - need.length <= 1, `${name}: ${got.length} pages (${r.tiles}) where ${now} differ`);
       ok(got.every(k => (r.note || '').includes('tile ' + k)) && r.pages.every(p => same(p, all.pages.find(q => q.tile[0] === p.tile[0]))), `${name}: "${r.note}"`);
-      const again = await print(2); ok(/nothing to print has changed since v2/.test(again.error || ''), `${name}: after it, ${again.tiles} print again`);
+      const again = await print(2); ok(/nothing to print has changed since print 2/.test(again.error || ''), `${name}: after it, ${again.tiles} print again`);
     }
 
     /* ---- pages that fill up or empty out ---- */
     await start(); await print(); await edit("els.push(__ed.mk('text',{text:'Reinforcements'},{x:400,y:560}))"); px = await look(); r = await print(1);
     ok(r.tiles === 'D2' && /New: .*tile D2\./.test(r.note), `an empty page with new text: ${r.tiles}, "${r.note}"`);
     await edit('els.pop()'); const off = await print(2);
-    ok(/nothing to print, 1 to take out$/.test(off.choices.find(c => /since v2/.test(c)) || '') && /No longer used: .*tile D2\./.test(off.says) && /nothing to print has changed/.test(off.error), `a page emptied: ${off.choices}, "${off.error}"`);
+    ok(/nothing to print, 1 to take out$/.test(off.choices.find(c => /since print 2/.test(c)) || '') && /No longer used: .*tile D2\./.test(off.says) && /nothing to print has changed/.test(off.error), `a page emptied: ${off.choices}, "${off.error}"`);
     await start(); await print(); await edit("els[0].p.cols=9;els[0].p.rows=9"); px = await look(); r = await print(1);
     ok(r.tiles.split(',').every(k => px[k][1]) && list(px, 1).split(',').filter(k => px[k][0]).every(k => r.tiles.includes(k)) && /No longer used: /.test(r.note), `a smaller map: ink on ${list(px, 1)}, prints ${r.tiles}, "${r.note}"`);
     /* asked for afterwards, the pages left out are all still to print */
@@ -93,13 +93,13 @@ const { open } = require('./support/browser.js');
     px = await look({ paper: 'letter' }); ok(r.tiles === list(px, 1) && [215.9, 279.4].includes(r.pages[0].W), `on other paper, all pages: ${r.tiles}, with ink are ${list(px, 1)}`);
     await start({}, { style: { page: 'dotgrid' } }); await print(0, { lowInk: true }); px = await look({ lowInk: true });
     r = await print(1); const rest = Object.keys(px).filter(k => !px[k][1]).join();
-    ok(rest && r.tiles === rest && /v1 was printed in low ink/.test(r.says), `left out in low ink, then printed in full: ${r.tiles}, not ${rest}; "${r.says.slice(0, 300)}"`);
-    await start(); await print(); await edit(T + ".replace('hill: 1212','forest: 1212')"); r = await print(1, { lowInk: true }); ok(r.pages && r.pages.length <= 2 && /v1 was printed without low ink/.test(r.says), `one hex, now in low ink: ${r.tiles}`);
+    ok(rest && r.tiles === rest && /Print 1 was made in low ink/.test(r.says), `left out in low ink, then printed in full: ${r.tiles}, not ${rest}; "${r.says.slice(0, 300)}"`);
+    await start(); await print(); await edit(T + ".replace('hill: 1212','forest: 1212')"); r = await print(1, { lowInk: true }); ok(r.pages && r.pages.length <= 2 && /Print 1 was made without low ink/.test(r.says), `one hex, now in low ink: ${r.tiles}`);
     await start(); r = await print(0, { compare: ['Swiss Grid'] }); ok(r.pages === undefined || r.pages.length === 17, `styles to compare keep all pages: ${r.tiles || r.error}`);
 
     /* ---- a print noted before pages had marks: still known, and one edit counts as before ---- */
     await start(); await print(); await page.evaluate(() => { __forge.doc().playtest.decks.forEach(d => { d.pages = d.pages.map(p => p.slice(0, 3)); }); });
-    r = await print(1); ok(/nothing to print has changed since v1/.test(r.error || ''), `an unchanged map after the update: ${r.tiles}`);
+    r = await print(1); ok(/nothing to print has changed since print 1/.test(r.error || ''), `an unchanged map after the update: ${r.tiles}`);
     await edit(T + ".replace('hill: 1212','forest: 1212')"); r = await print(1); ok(r.tiles === inked, `an older print and one edit: ${r.tiles}`);
     /* the crop marks are part of the page: with the guides off, only the pages that had some */
     await page.evaluate(() => { __ed.EX.guides = true; }); await start({}, { board: { bleed: 3 } }); await look(); await print(); await page.evaluate(() => { __ed.EX.guides = false; }); px = await look(); r = await print(1); const went = list(px, 0).split(',').filter(k => k && px[k][1]); ok(went.every(k => r.tiles.includes(k)), `guides off: pixels differ on ${went}, prints ${r.tiles || r.error}`);

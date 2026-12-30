@@ -329,7 +329,7 @@ const tables=(mode,ask)=>new Promise((ok,no)=>{const r=indexedDB.open('rwforge-t
 const KEPT=['hands','from','placed','many','v','view','deck','pile','hand','down','out','at','ink','dice','roll','nd','die','n','pen','look'],going=()=>!!G&&(G.going||Object.values(G.pasts).some(L=>L.length)),plan=({id,i,name,w,h,spots,spaces,parts})=>({id,i,name,w,h,spots,spaces,parts});
 let keepT=0;
 /* without room or a database a game lasts as long as the page, as before */
-function keepTable(){clearTimeout(keepT);if(!going()||rawOf(G.pid)===null)return;const t={id:G.pid,board:plan(G.board),papers:G.papers.map(plan),bits:new Map([...G.bits].map(([k,p])=>[k,{w:p.w,h:p.h,name:p.name,home:p.home}]))};for(const k of KEPT)t[k]=G[k];return tables('readwrite',s=>s.put(t)).catch(()=>{})}
+function keepTable(){clearTimeout(keepT);if(G&&G.kept&&!going()){/* every move was taken back. Only what this page kept: another tab may have a game of its own */G.kept=false;return tables('readwrite',s=>s.delete(G.pid)).catch(()=>{})}if(!going()||rawOf(G.pid)===null)return;G.kept=true;const t={id:G.pid,board:plan(G.board),papers:G.papers.map(plan),bits:new Map([...G.bits].map(([k,p])=>[k,{w:p.w,h:p.h,name:p.name,home:p.home}]))};for(const k of KEPT)t[k]=G[k];return tables('readwrite',s=>s.put(t)).catch(()=>{})}
 for(const t of ['pointerup','click','keydown','change'])$('#m-play').addEventListener(t,()=>{clearTimeout(keepT);keepT=setTimeout(keepTable,200)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)keepTable()});
 /* the tables of projects that are gone */

@@ -131,5 +131,10 @@ function edgeDensity(img,K,tile){const W=img.width,H=img.height,D=img.data,N=W*H
 const FOLD=.5;
 function foldChecks(texts,folds){const on=texts.filter(t=>folds.some(([a,b,c,d])=>a===c?t.L<a+FOLD&&t.R>a-FOLD&&t.B>b&&t.T<d:t.T<b+FOLD&&t.B>b-FOLD&&t.R>a&&t.L<c));
  return on.length?[{check:'fold',gate:false,model:'folding the sheet',condition:'text clear of the folds',msg:`a fold runs through \u201c${on[0].s.trim().slice(0,18)}\u201d${on.length>1?` and ${on.length-1} more`:''}`,fix:'move it into one panel',at:null}]:[]}
-window.DBChecks={foldChecks,edgeDensity,CLUTTER_REF,refPct,markChecks,lineChecks,pieceChecks,collisionChecks,cueChecks,toneGroups,duplexChecks,NOWRITE,constants:{DUPLEX,CUE_CR,LINE_MIN,BLEED,SAFE,PENCIL_Y,MARK_CR,BOX_MIN}};
+/* words that hang over the edge of the paper are not printed, and on the canvas they look as if they were. A card that bleeds has none there */
+const OVER=.5;
+function edgeChecks(texts,sheets){const cut=[];let name='';if(!texts.length)return cut;const on=(t,q)=>t.L<q.x+q.w&&t.R>q.x&&t.T<q.y+q.h&&t.B>q.y,home=sheets.filter(q=>texts.some(t=>on(t,q)));if(!home.length)return cut;
+ texts.forEach(t=>{if(t.s.trim()&&!sheets.some(q=>t.L>=q.x-OVER&&t.R<=q.x+q.w+OVER&&t.T>=q.y-OVER&&t.B<=q.y+q.h+OVER))cut.push(t)});name=home[0].name;
+ return cut.length?[{check:'edge',gate:true,model:'paper',condition:'every word inside its edge',msg:`\u201c${cut[0].s.trim().slice(0,18)}\u201d${cut.length>1?` and ${cut.length-1} more`:''} hang${cut.length>1?'':'s'} over the edge of \u201c${name}\u201d and will not print`,fix:'make it smaller, move it, or put part of it on another sheet',at:null}]:[]}
+window.DBChecks={foldChecks,edgeChecks,edgeDensity,CLUTTER_REF,refPct,markChecks,lineChecks,pieceChecks,collisionChecks,cueChecks,toneGroups,duplexChecks,NOWRITE,constants:{DUPLEX,CUE_CR,LINE_MIN,BLEED,SAFE,PENCIL_Y,MARK_CR,BOX_MIN}};
 })();

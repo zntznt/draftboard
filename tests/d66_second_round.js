@@ -68,7 +68,7 @@ const { open } = require('./support/browser.js');
     ok(/Only what changed since print 1: 7 pieces to print, 4 to take out/.test(plain), `offers "${plain}"`);
     r = await print(1);
     ok(names(r) === CHANGED && r.pages.length === 1, `changed since print 1: ${JSON.stringify(r.pages)}`);
-    ok(/Take out of the old deck: Keeper \(2\), Fog bank, Smugglers\./.test(r.note) && /Take out of the old deck/.test(r.says), `the note says "${r.note}"`);
+    ok(/Take out of the old set: Keeper ×2, Fog bank, Smugglers\./.test(r.note) && /Take out of the old set/.test(r.says), `the note says "${r.note}"`);
     ok(!/Not printed/.test(r.says) && /changed since print 1/.test(r.says), 'the dialog does not describe a print of changes');
     r = await print(1);
     ok(r.choices[1] === 'Only what changed since print 2: nothing to print (off)' && names(r) === CHANGED, `after v2: ${JSON.stringify(r.choices)}, ${names(r)}`);
@@ -267,7 +267,7 @@ const { open } = require('./support/browser.js');
     await print();
     await page.evaluate(() => { const e = __forge.doc().els[0]; e.p.units = 'arm XX 7/III 8-5-8\ninf XX 12/II 4-4-7'; __forge.draw(); });
     r = await print(1);
-    ok(r.pages.map(p => p.length).join() === '1,1' && /Take out of the old deck: 12\/II\./.test(r.note), `one changed counter: ${JSON.stringify(r.pages)}, "${r.note}"`);
+    ok(r.pages.map(p => p.length).join() === '1,1' && /Take out of the old set: 12\/II\./.test(r.note), `one changed counter: ${JSON.stringify(r.pages)}, "${r.note}"`);
 
     /* ---- another project does not inherit the choice ---- */
     await start();

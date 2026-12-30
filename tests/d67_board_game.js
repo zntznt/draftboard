@@ -147,7 +147,7 @@ const { open } = require('./support/browser.js');
     ok(!/Nothing to take out/.test(r.note), `the note says "${r.note}"`);
     await edit("els[2].p.count=6;els[3].p.units='inf XX 1/I 1-1-1\\ninf XX 2/I 2-2-3'");
     r = await print(1);
-    ok(r.n === 3 && /2 pages and 1 piece to print, 1 to take out/.test(r.choices.join()) && /Replace .*Mat\. Take out of the old deck: 2\/I\./.test(r.note), `board, mat and counter: ${r.n} pages, "${r.note}", ${r.choices}`);
+    ok(r.n === 3 && /2 pages and 1 piece to print, 1 to take out/.test(r.choices.join()) && /Replace .*Mat\. Take out of the old set: 2\/I\./.test(r.note), `board, mat and counter: ${r.n} pages, "${r.note}", ${r.choices}`);
     r = await print(2, { lowInk: true });
     ok(r.n === 2, `in low ink ${r.n} pages`);
     /* moved from one tile to another: both change. The name of a sheet, its place on the canvas and a group are not on paper */
@@ -169,7 +169,7 @@ const { open } = require('./support/browser.js');
     /* a sheet of cards is only there to be cut up */
     await start(page1 + "[mk('card',{titleText:'One'},{x:20,y:20}),mk('card',{titleText:'Two'},{x:100,y:20})]");
     await edit("els[0].p.titleText='Three'"); r = await print(1);
-    ok(r.n === 1 && /1 piece to print, 1 to take out/.test(r.choices.join()) && /Take out of the old deck: One\./.test(r.note), `one of two cards: ${JSON.stringify(r).slice(0, 240)}`);
+    ok(r.n === 1 && /1 piece to print, 1 to take out/.test(r.choices.join()) && /Take out of the old set: One\./.test(r.note), `one of two cards: ${JSON.stringify(r).slice(0, 240)}`);
     /* paper without a sheet, new and deleted sheets */
     await start(page1 + "[mk('hex',{},{x:20,y:20}),mk('hex',{},{x:420,y:420})]", 'None');
     await edit("D.theme.paper='#ffe0a0'"); r = await print(1);
